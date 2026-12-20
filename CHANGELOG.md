@@ -21,6 +21,12 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - Points go back by themselves when something can't be done. Bits can't be given back, so a reward for Bits is paused then.
 - A command, timer or reward can do more things, in the order you choose: say something, play a sound of Sound effects, show an alert of the
   OBS overlay, go to the next song, count, set a counter, or wait.
+- Things in OBS too: show or hide a source, turn a filter on or off, go to a scene and back, play a video, change a text, mute a
+  microphone, save a replay, or put a marker in the recording. And six effects that need nothing in OBS: Shake, Zoom in, Upside
+  down, Black and white, Spin and Very small. Everything goes back by itself after the time you chose; effects on the same source
+  wait for each other. Needs OBS overlay 1.6.0, connected with OBS (its page Scenes).
+- While OBS isn't connected, or a source isn't there anymore, a reward with something in OBS gives the points back, and one for Bits
+  is paused. “Put everything back in OBS” on the page Overview is there in case something stayed changed.
 - Counters that can start again with every stream, have a number for each game, and be shared by more commands.
 - Mods can add, change and remove commands in chat, with !addcom, !editcom and !delcom. Those are in the list too: change their
   names and what they answer, or make them only for you.

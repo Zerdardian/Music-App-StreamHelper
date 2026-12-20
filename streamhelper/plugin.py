@@ -25,6 +25,7 @@ import time
 
 from .actions import Counters
 from .commands import Commands
+from .obscard import needs_obs
 from .keywords import Keywords
 from .ours import OurCommands
 from .rewardpage import WaitingBlock
@@ -149,6 +150,9 @@ class StreamHelper:
             if twitch is not None:
                 twitch.join(self.api.id, self)
             self.status_changed()
+        effects = self.effects
+        if effects is not None and (self.api.id in effects.wanted) != self.uses_obs():
+            effects.use(self.api.id, self.api.id not in effects.wanted)
         self.rewards_list.look_again()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
@@ -177,6 +181,16 @@ class StreamHelper:
         """The alerts of the OBS overlay, or None."""
         alerts = self.api.shared("obs", "alerts")
         return alerts if hasattr(alerts, "variations") else None
+
+    @property
+    def effects(self):
+        """What OBS overlay does in OBS, or None."""
+        effects = self.api.shared("obs", "effects")
+        return effects if hasattr(effects, "do") else None
+
+    def uses_obs(self):
+        them = (*self.items, *self.settings["after_rewards"].values(), *self.settings["standard"].values())
+        return any(needs_obs(action) for item in them for action in item.get("do", ()))
 
     def request_word(self):
         """How to request a song now, or "" while that's closed."""

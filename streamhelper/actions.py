@@ -8,6 +8,16 @@ An action is a dict with "do" and:
     set         to: what the counter becomes; it can have {text} in it
     wait        seconds
     next        (the next song)
+In OBS, done by OBS overlay (see its effects.py; scene "" is the scene that's on; seconds: how long, before it goes back):
+    effect      look (shake, zoom, flip, gray, spin or small), scene, source, seconds
+    source      scene, source, show (True or False), seconds (0: it stays)
+    filter      source, filter, on, seconds (0: it stays)
+    scene       scene, seconds (0: it stays)
+    media       scene, source (a video: it plays, and is hidden at the end)
+    text        source, text, seconds (0: it stays)
+    mute        source, seconds
+    replay      (save the replay buffer)
+    marker      text (a chapter in the recording)
 
 What has them (an "item") is a dict in the settings with "id", "on", "do" (the list), and a counter: "count", or with
 "per_game" one for each game in "games"; "zero": it starts again with every stream; "counter": the id of another item, to use
@@ -21,7 +31,10 @@ import uuid
 from .words import ABOUT_THEM, fill, uptime
 
 KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show an alert", "next": "Next song",
-         "count": "Count up", "set": "Set the counter", "wait": "Wait"}
+         "count": "Count up", "set": "Set the counter", "wait": "Wait",
+         "effect": "OBS: an effect", "source": "OBS: show or hide a source", "filter": "OBS: turn a filter on or off",
+         "scene": "OBS: go to a scene", "media": "OBS: play a video", "text": "OBS: change a text", "mute": "OBS: mute a microphone",
+         "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording"}
 WAYS = {"message": "As a message", "reply": "As a reply", "announce": "As an announcement"}
 ALERT_SECONDS = 5
 HIGHEST = 1_000_000_000         # of a counter
@@ -31,7 +44,11 @@ ANY = "any"
 def new_action(kind):
     return {"do": kind, **{"say": {"texts": [], "way": "message"}, "sound": {"what": "all", "name": ""},
                            "alert": {"look": "card", "title": "", "text": ""}, "count": {"by": 1}, "set": {"to": "{text}"},
-                           "wait": {"seconds": 2}}.get(kind, {})}
+                           "wait": {"seconds": 2}, "effect": {"look": "shake", "scene": "", "source": "", "seconds": 5},
+                           "source": {"scene": "", "source": "", "show": True, "seconds": 5},
+                           "filter": {"source": "", "filter": "", "on": True, "seconds": 5}, "scene": {"scene": "", "seconds": 10},
+                           "media": {"scene": "", "source": ""}, "text": {"source": "", "text": "{user}", "seconds": 0},
+                           "mute": {"source": "", "seconds": 5}, "marker": {"text": "{user}"}}.get(kind, {})}
 
 
 def say(*texts, way="message"):
@@ -118,7 +135,7 @@ class Run:
             if action["do"] == "wait":
                 self.api.after(int(action["seconds"] * 1000), lambda: self.step(place + 1))
                 return
-            getattr(self, "_" + action["do"])(action)
+            getattr(self, "_" + action["do"], self._obs)(action)
 
     # ------------------------------------------------------------ the actions
     def _say(self, action):
@@ -152,6 +169,19 @@ class Run:
         # ({user} stays in the line under it: the alert gives the name its own colour.)
         alerts.show(fill(action["title"], self.values)[:100], fill(action["text"], {**self.values, "user": "{user}"})[:150],
                     self.who, "!", seconds=ALERT_SECONDS, variation=look)
+
+    def _obs(self, action):
+        effects = self.plugin.effects
+        if effects is None:
+            self.told("Nothing in OBS: the plugin OBS overlay isn't on, or it's older than 1.6.0.")
+            return
+        kind = KINDS[action["do"]].removeprefix("OBS: ")
+
+        def done(problem):
+            if problem:
+                self.api.log(f"{kind}: {problem}")
+            self.told(f"In OBS: {problem}" if problem else f"In OBS: {kind}.")
+        effects.do({**action, **{key: fill(action[key], self.values)[:500] for key in ("text",) if key in action}}, done)
 
     def _next(self, action):
         self.api.next_song()

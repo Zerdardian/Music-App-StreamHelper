@@ -13,6 +13,7 @@ Twitch has no way to give Bits back. So one for Bits is paused while something t
 import time
 
 from .actions import Run, new_item
+from .obscard import needs_obs
 
 FROM = {"twitch": "Songs", "soundeffects": "Sounds", "linked": "From Twitch"}
 LONGEST_NAME, LONGEST_ABOUT = 45, 200           # what Twitch allows
@@ -185,6 +186,15 @@ class Rewards:
                     return why
             if action["do"] == "alert" and self.plugin.alerts is None:
                 return "the plugin OBS overlay is off"
+            if needs_obs(action):
+                effects = self.plugin.effects
+                if effects is None:
+                    return "the plugin OBS overlay is off"
+                if not effects.connected:
+                    return "OBS isn't connected"
+                why = effects.problem(action)
+                if why:
+                    return why
         return ""
 
     def _is_closed(self, item, why):

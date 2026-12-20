@@ -12,6 +12,8 @@ program next to it.
   until you say that it's done.
 - **More than a text**: a command, timer or reward does a list of things, one after the other. It says one of several texts, plays a sound,
   shows an alert on your stream, goes to the next song, waits, or counts.
+- **In OBS**: show a source or a video, turn on a filter, go to a scene, change a text, mute your microphone, save a replay. Or shake,
+  zoom, spin or flip your camera, without making anything in OBS first. It all goes back by itself.
 - **Counters**, with {count} in a text. They can start again with every stream, have a number for each game, and be shared by more
   commands.
 - **Words** that are filled in: {user}, {target}, {song}, {game}, {uptime}, {random:1-6} and more. Type { to see them all.
@@ -28,7 +30,7 @@ It needs Music Player 1.21.0 or newer.
 3. Turn it on. Everything is in **Settings › Plugins › Stream helper**.
 
 It has no login of its own: the plugin **Twitch** (it comes with the player) reads your chat and talks in it. For sounds, also add
-[Sound effects](https://github.com/Zerdardian/Music-App-SoundEffects) 1.1.0 or newer; for alerts, turn on **OBS overlay**.
+[Sound effects](https://github.com/Zerdardian/Music-App-SoundEffects) 1.1.0 or newer; for alerts and things in OBS, turn on **OBS overlay** (for OBS, also fill in its password on its page **Scenes**).
 
 Do you use another bot with the same commands, timers or rewards? Turn them off there, or your viewers get everything twice.
 

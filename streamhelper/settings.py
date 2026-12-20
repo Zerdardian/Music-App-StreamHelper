@@ -136,13 +136,26 @@ class SettingsPages:
         self._note(box, "No command answers and no timer runs, and all rewards are paused on Twitch, until you turn this off.")
         self._head(page, "ONE WAY OF WORKING")
         self._note(page, "A viewer types a command or uses a reward, or a timer's time has come. Then one or more things happen, in the order that you choose: "
-                         "say something in chat, play a sound, show an alert, go to the next song, or count.")
+                         "say something in chat, play a sound, show an alert, do something in OBS, go to the next song, or count.")
         self._head(page, "WHAT IT USES")
         self.uses = ttk.Label(page, justify="left", wraplength=WIDTH)
         self.uses.pack(anchor="w")
+        row = ttk.Frame(page)
+        row.pack(anchor="w", pady=(8, 0))
+        ttk.Button(row, text="Put everything back in OBS", takefocus=0, command=self._put_back).pack(side="left")
+        self.put_back = ttk.Label(row, style="Muted.TLabel", text="If an effect didn't go back as it was.")
+        self.put_back.pack(side="left", padx=10)
         self._head(page, "FROM ANOTHER BOT?")
         self._note(page, "If Streamer.bot or another bot has the same commands, timers and rewards now, turn them off there. Otherwise your viewers get "
                          "everything twice.")
+
+    def _put_back(self):
+        effects = self.plugin.effects
+        if effects is None or not effects.connected:
+            self.put_back.configure(text="OBS isn't connected now: it's put back when it is.")
+        else:
+            n = effects.put_back()
+            self.put_back.configure(text=f"Put back {n} effect{'s' * (n != 1)}." if n else "Nothing had to be put back.")
 
     # ------------------------------------------------------------ Commands
     def _commands(self, page):
@@ -339,7 +352,8 @@ class SettingsPages:
         self.uses.configure(text="\n".join((
             f"Twitch: your chat ({'connected' if plugin.connected else 'not connected'})",
             f"Sound effects: the sounds ({'on' if plugin.player is not None else 'off, or older than 1.1.0'})",
-            f"OBS overlay: the alerts ({'on' if plugin.alerts is not None else 'off'})")))
+            f"OBS overlay: the alerts ({'on' if plugin.alerts is not None else 'off'}), and what happens in OBS "
+            f"({'connected' if plugin.effects is not None and plugin.effects.connected else 'not connected' if plugin.effects else 'off, or older than 1.6.0'})")))
         self.apart.set(f"{settings['apart']} minutes")
         self._fill_commands()
         self.time_passed()

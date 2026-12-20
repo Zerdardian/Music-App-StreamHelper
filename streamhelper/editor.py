@@ -9,6 +9,7 @@ from . import webhook
 from .actions import ANY, KINDS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, word, words
 from .keywords import NOT, sentences
+from .obscard import ObsCard, needs_obs, obs_problem
 from .textbox import TextBox, entry
 from .textcard import TextCard
 from .words import ALWAYS, VIEWER
@@ -16,7 +17,8 @@ from .words import ALWAYS, VIEWER
 SIZE = (960, 700)
 LEFT = 360                      # the width of that side
 RED = "#ff6b6b"
-STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a"}
+STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a",
+           **dict.fromkeys(("effect", "source", "filter", "scene", "media", "text", "mute", "replay", "marker"), "#a98bff")}
 WAITS = {0: "None", 5: "5 seconds", 10: "10 seconds", 15: "15 seconds", 20: "20 seconds", 30: "30 seconds", 60: "1 minute",
          120: "2 minutes", 300: "5 minutes", 900: "15 minutes", 3600: "1 hour"}
 EVERY = (5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120)
@@ -24,6 +26,7 @@ AFTER = (0, 5, 10, 15, 20, 30, 50, 100)
 PAUSES = (1, 2, 3, 5, 10, 20, 30, 60)
 OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
 MENU = (("say",), ("sound",), ("alert",), ("next",), ("count", "set", "wait"))
+OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
 MOST_ACTIONS = 20
 
 
@@ -47,8 +50,15 @@ class Choice(ttk.Combobox):
     def value(self):
         return self.choices[self.current()]
 
+    def refill(self, choices):
+        """Other choices; the first, if what was chosen isn't one."""
+        now = self.value
+        self.choices = list(choices) or [""]
+        self.configure(values=list(choices.values()) or ["Choose…"])
+        self.current(self.choices.index(now) if now in self.choices else 0)
 
-class Card:
+
+class Card(ObsCard):
     """One action on the right. get() gives it as it is now; problem: why it can't stay like this, or ""."""
 
     def __init__(self, editor, action):
@@ -153,6 +163,8 @@ class Card:
 
     def problem(self):
         now = self.get()
+        if needs_obs(now):
+            return obs_problem(now)
         if now["do"] == "say" and not now["texts"]:
             return "Type what it should say, or take that out with ✕."
         if now["do"] == "alert" and not now["title"]:
@@ -215,6 +227,10 @@ class Editor:
         for action in item["do"] or self.BEGIN:
             self.cards.append(Card(self, action))
         self._order()
+        effects = plugin.effects
+        if effects is not None:
+            effects.use(self, True)             # (connects with OBS while it's open, also if nothing used OBS yet)
+            effects.look(self._obs_known)
 
         self._left_button(buttons)
         ttk.Button(buttons, text="Save", style="Accent.TButton", command=self.save).pack(side="right")
@@ -367,6 +383,14 @@ class Editor:
                 menu.add_separator()
             for kind in kinds:
                 menu.add_command(label=KINDS[kind], command=lambda kind=kind: self.add(kind))
+        obs = tk.Menu(menu, tearoff=False)
+        for n, kinds in enumerate(OBS_MENU):
+            if n:
+                obs.add_separator()
+            for kind in kinds:
+                obs.add_command(label=KINDS[kind], command=lambda kind=kind: self.add(kind))
+        menu.add_separator()
+        menu.add_cascade(label="In OBS", menu=obs)
         menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
 
     # ------------------------------------------------------------ done
@@ -429,7 +453,21 @@ class Editor:
             self.close()
             self.plugin.remove(self.item)
 
+    def _obs_known(self):
+        """OBS told what it has: the cards about it show that in their lists."""
+        if not self.win.winfo_exists():
+            return
+        for at, card in enumerate(self.cards):
+            if isinstance(card, Card) and needs_obs(card.action):
+                action = card.get()
+                card.frame.destroy()
+                self.cards[at] = Card(self, action)
+        self._order()
+
     def close(self):
+        effects = self.plugin.effects
+        if effects is not None:
+            effects.use(self, False)
         self.win.destroy()
 
 
