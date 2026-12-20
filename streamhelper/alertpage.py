@@ -12,8 +12,7 @@ ORANGE, GREEN, YELLOW = "#e0a030", "#1db954", "#f2b84b"
 WIDTH = 600
 RULES = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…” and show them after"),
          ("together", "A raid or many gifts count as one alert"), ("automod", "Don't show names that Twitch's AutoMod stops"),
-         ("softer", "Make the music softer meanwhile"), ("sounds_here", "Also show the sounds of Sound effects here"),
-         ("pictures", "Their profile picture from Twitch, instead of the sign"))
+         ("softer", "Make the music softer meanwhile"), ("sounds_here", "Also show the sounds of Sound effects here"))
 ALSO = {"say": "Say", "sound": "Sound", "alert": "Alert", "if": "If", "var": "Variable", "next": "Music", "wait": "Wait",
         "count": "Count", "set": "Count"}
 

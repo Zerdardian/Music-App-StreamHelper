@@ -59,6 +59,11 @@ class AlertEditor(Editor):
         self.sound.pack(side="right", padx=(0, 6))
         self.tint = Choice(self._row(left, "Colour of a Spire card"), TINTS, one.get("tint", "red"), 23)
         self.tint.pack(side="right")
+        self.picture = None
+        if self.kind != "goal":             # (a goal has no viewer)
+            self.picture = tk.BooleanVar(self.win, one.get("picture", True))
+            ttk.Checkbutton(left, text="Their profile picture from Twitch, instead of the sign", variable=self.picture, takefocus=0
+                            ).pack(anchor="w", pady=(0, 7))
         self._head(left, "TRY IT WITH")
         kept, self.tries = {**EXAMPLE, **one.get("try", {})}, {}
         for key, name, quick in TRY[self.kind]:
@@ -128,6 +133,8 @@ class AlertEditor(Editor):
         now = {"do": [card.get() for card in self.cards], "on": self.on.get(), "look": self.look.value,
                "text": " ".join(self.name.get().split())[:200], "sound": self.sound.value, "tint": self.tint.value,
                "try": {**self.item.get("try", {}), **self._try_values()}}
+        if self.picture is not None:
+            now["picture"] = self.picture.get()
         if self.tick is not None:
             now[TICKS[self.kind][0]] = self.tick.get()
         if self.least is not None:

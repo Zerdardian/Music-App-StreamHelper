@@ -45,7 +45,7 @@ What's new in the Stream helper plugin for Music Player, newest first.
   Sound effects here” for one source for everything.
 - Try an alert with your own amounts: in its window, “Try it with” has the name, months, subs, viewers or Bits, with quick
   numbers such as 1, 6, 12 and 24 months. Try on the page Alerts uses them too.
-- Alerts show the viewer's profile picture from Twitch (untick “Their profile picture from Twitch” on the page Alerts for the sign). With the new Spire card (OBS overlay 1.6.0) the name is on the card's banner,
+- Alerts show the viewer's profile picture from Twitch (each alert but the goal has a tick for it in its window: untick “Their profile picture from Twitch” for the sign). With the new Spire card (OBS overlay 1.6.0) the name is on the card's banner,
   a resub is an upgraded card (“PixelFox+”), and each alert has its own card colour.
 - With the look Blocky (OBS overlay 1.6.0), gifts from 10 and Bits from 1000 get the purple “Challenge complete!”, and smaller
   amounts of Bits are counted in their slot.

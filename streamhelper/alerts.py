@@ -3,7 +3,8 @@ shown in the OBS overlay's own source for them (/events), with a sound of Sound 
 like that of a command.
 
 An alert is an item (see actions.py) in the settings ("alerts": {kind: item}) with "on", "look" (a variation of the OBS overlay),
-"text" (under the title, with {words}), "tint" (the colour of the Spire card), "try" (what Try uses: see TRY), "sound" (of Sound effects: sound:id, group:name or all; "find:Name" until the sound
+"text" (under the title, with {words}), "tint" (the colour of the Spire card), "picture" (the viewer's profile picture from Twitch
+instead of the sign; not for a goal, which has no viewer), "try" (what Try uses: see TRY), "sound" (of Sound effects: sound:id, group:name or all; "find:Name" until the sound
 with that name is found; "" none), "least" (months, subs, Bits or viewers; 0: always), "again" (subs: also resubs) and
 "shoutout" (raids). Its "do" is what happens after the alert. {last.follower} and the like are in "last_alerts".
 """
@@ -45,7 +46,7 @@ MOST_PICTURES = 60
 LEAST = {"sub": "months", "gift": "subs", "bits": "Bits", "raid": "viewers"}   # what "least" counts
 AMOUNT = {"sub": "months", "gift": "number", "bits": "bits", "raid": "number"}
 BIGGEST_FIRST = {"raid": 5, "goal": 4, "gift": 3, "bits": 2, "sub": 1, "follow": 0}
-RULES = {"one_by_one": True, "together": True, "softer": True, "hold_break": True, "automod": True, "sounds_here": False, "pictures": True}
+RULES = {"one_by_one": True, "together": True, "softer": True, "hold_break": True, "automod": True, "sounds_here": False}
 # What Twitch has to allow (see the plugin Twitch's account.py): raids need nothing.
 SCOPES = {"follow": ("moderator:read:followers",), "sub": ("channel:read:subscriptions",), "gift": ("channel:read:subscriptions",),
           "bits": ("bits:read",), "goal": ("channel:read:goals",)}
@@ -69,7 +70,7 @@ MOST_WAITING = 100
 
 def new_alert(kind):
     return new_item(**{"id": "alert:" + kind, "name": KINDS[kind], "kind": kind, "on": True, "look": "card", "text": "", "sound": "",
-                       "least": 0, "again": True, "shoutout": False, "tint": "red", "try": dict(EXAMPLE), **STANDARD[kind]})
+                       "least": 0, "again": True, "shoutout": False, "tint": "red", "picture": kind != "goal", "try": dict(EXAMPLE), **STANDARD[kind]})
 
 
 class Alerts:
@@ -80,8 +81,10 @@ class Alerts:
         self._raid_at = 0.0
         self._pictures = {}             # name -> (bytes, kind) or None
         settings = plugin.settings
-        settings["alerts"] = {kind: {**new_alert(kind), **settings["alerts"].get(kind, {}), "id": "alert:" + kind, "kind": kind}
-                              for kind in KINDS}
+        # (The picture was one tick for all alerts on the page Alerts: each has its own now, as that one was.)
+        was = settings["alert_rules"].pop("pictures", True)
+        settings["alerts"] = {kind: {**new_alert(kind), **({} if was else {"picture": False}), **settings["alerts"].get(kind, {}),
+                                     "id": "alert:" + kind, "kind": kind} for kind in KINDS}
         settings["alert_rules"] = {**RULES, **settings["alert_rules"]}
 
     # ------------------------------------------------------------ the settings
@@ -262,7 +265,7 @@ class Alerts:
         """First the viewer's profile picture from Twitch, if there is one (not too long)."""
         name, channel = about["user"], getattr(self.plugin.twitch, "channel", None)
         key = name.casefold()
-        if not name or name == ANONYMOUS or channel is None or self.obs is None or not self.rule("pictures"):
+        if not name or name == ANONYMOUS or channel is None or self.obs is None or not one.get("picture", True):
             self._show(about, one, told, test, queued)
             return
         if key in self._pictures:
