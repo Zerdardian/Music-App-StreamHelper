@@ -496,18 +496,30 @@ class Webhook:
         self.link = entry(editor.colors, left, kept.get("link", ""))
         self.link.pack(fill="x", ipady=3)
         ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="Discord: the settings of a channel › Integrations › "
-                  "Webhooks › Copy Webhook URL. Keep this link to yourself.").pack(anchor="w", pady=(4, 6))
-        self.text = entry(editor.colors, left, kept.get("text") or webhook.TEXT)
-        self.text.pack(fill="x", ipady=3)
-        plugin.api.field_menu(self.text, webhook.WORDS)
+                  "Webhooks › Copy Webhook URL. Keep this link to yourself. No name: that of the webhook.").pack(anchor="w", pady=(4, 6))
+        self.text = self._entry(left, "It says", kept.get("text") or webhook.TEXT)
+        self.name = self._entry(left, "Name", kept.get("name", webhook.NAME))
+        self.picture = tk.BooleanVar(editor.win, kept.get("picture", True))
+        ttk.Checkbutton(left, text="With the Twitch picture of who made it", variable=self.picture, takefocus=0).pack(anchor="w")
         row = ttk.Frame(left)
         row.pack(fill="x", pady=(6, 0))
         ttk.Button(row, text="Send a test", takefocus=0, command=self._test).pack(side="left")
         self.told = ttk.Label(row, style="Muted.TLabel", wraplength=230, justify="left")
         self.told.pack(side="left", padx=10)
 
+    def _entry(self, left, about, text):
+        row = ttk.Frame(left)
+        row.pack(fill="x", pady=(0, 5))
+        ttk.Label(row, text=about, width=8).pack(side="left")
+        box = entry(self.editor.colors, row, text)
+        box.pack(side="left", fill="x", expand=True, ipady=3)
+        self.editor.plugin.api.field_menu(box, webhook.WORDS)
+        return box
+
     def now(self):
-        return {"link": self.link.get().strip(), "text": " ".join(self.text.get().split()) or webhook.TEXT}
+        """(No name: that of the webhook.)"""
+        return {"link": self.link.get().strip(), "text": " ".join(self.text.get().split()) or webhook.TEXT,
+                "name": " ".join(self.name.get().split()), "picture": bool(self.picture.get())}
 
     def problem(self):
         return webhook.problem(self.now()["link"])
@@ -520,7 +532,7 @@ class Webhook:
         wrong = self.problem() or ("" if now["link"] else "Paste the link first.")
         self.told.configure(text=wrong or "Sending…")
         if not wrong:
-            plugin.stream_commands.to_webhook({"user": plugin.streamer, "link": "https://www.twitch.tv/" + plugin.streamer, "title": "A test"}, now,
+            plugin.stream_commands.to_webhook({"user": plugin.streamer, "link": "https://www.twitch.tv/" + plugin.streamer, "title": "A test"}, "", now,
                                               lambda problem: self.told.winfo_exists() and self.told.configure(text=problem or "Sent!"))
 
 

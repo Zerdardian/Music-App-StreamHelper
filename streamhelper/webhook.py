@@ -5,10 +5,11 @@ import re
 import urllib.error
 import urllib.request
 
-TEXT = "{user} made a clip: {link}"
+TEXT, NAME = "{user} made a clip: {link}", "{user}"
 WORDS = [("user", "who made it"), ("link", "the link of the clip"), ("title", "the title of the clip")]
 DISCORD = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+(?:\?.*)?")
-LONGEST = 1900                  # (Discord takes 2000 characters)
+LONGEST, LONGEST_NAME = 1900, 80       # (Discord takes 2000 characters)
+NOT_A_NAME = re.compile(r"discord|clyde", re.I)      # (Discord refuses these)
 
 
 def problem(link):
@@ -25,9 +26,10 @@ def plain(value):
     return str(value).replace("@", "@\u200b")
 
 
-def send(link, text, values):
-    """(In the background.) OSError with what's wrong."""
-    body = {"content": text[:LONGEST]}
+def send(link, text, values, name="", picture=""):
+    """(In the background.) name and picture: of who says it on Discord, "": those of the webhook. OSError with what's wrong."""
+    name = " ".join(NOT_A_NAME.sub("", name).split())[:LONGEST_NAME]
+    body = {"content": text[:LONGEST], **({"username": name} if name else {}), **({"avatar_url": picture} if picture else {})}
     if not DISCORD.fullmatch(link):
         body.update(text=text[:LONGEST], **values)
     asked = urllib.request.Request(link, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "MusicPlayer/1"}, method="POST")

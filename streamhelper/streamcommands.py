@@ -95,24 +95,33 @@ class StreamCommands:
                 reply("offline") if problem == "offline" else self._problem(problem, reply)
                 return
             reply("done", True, **clip)
-            self.to_webhook({"user": message["user"], **clip})
+            self.to_webhook({"user": message["user"], **clip}, message["user_id"])
         # (Twitch needs a few seconds. Only say so if there's something to wait for.)
         if self.plugin.live and self.plugin.twitch.can("clips:edit"):
             reply("start")
         self.channel.clip(rest, made)
 
-    def to_webhook(self, values, kept=None, told=lambda problem: None):
-        """kept: {"link", "text"}, None: as it was saved."""
+    def to_webhook(self, values, user_id="", kept=None, told=lambda problem: None):
+        """user_id: of values["user"]. kept: {"link", "text", "name", "picture"}, None: as it was saved."""
         kept = kept or self.plugin.ours.setting("clip", "webhook") or {}
         if not kept.get("link"):
             return
-        text = self.plugin.ours._fill(kept.get("text") or webhook.TEXT, {name: webhook.plain(value) for name, value in values.items()})
+        fill = self.plugin.ours._fill
+        text = fill(kept.get("text") or webhook.TEXT, {word: webhook.plain(value) for word, value in values.items()})
+        name = fill(kept.get("name", webhook.NAME), values)
 
         def done(_, error):
             if error is not None:
                 self.api.log(f"the webhook didn't work: {type(error).__name__}")
             told("" if error is None else str(error) or "It didn't work.")
-        self.api.run_in_background(lambda: webhook.send(kept["link"], text, values), done)
+
+        def send(viewer, problem):              # (without a picture if Twitch doesn't answer)
+            picture = viewer["picture"] if viewer else ""
+            self.api.run_in_background(lambda: webhook.send(kept["link"], text, values, name, picture), done)
+        if kept.get("picture", True) and self.plugin.twitch is not None:
+            self.channel.viewer(values["user"], send, user_id=user_id)
+        else:
+            send(None, "")
 
     def _may_change(self, key, message):
         return "broadcaster" in message["roles"] or message["mod"] and self.plugin.ours.setting(key, "mods")
