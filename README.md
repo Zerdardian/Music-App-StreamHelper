@@ -1,6 +1,6 @@
 # Stream helper for Music Player
 
-A plugin for [Music Player](https://github.com/Zerdardian/Music-App): your own chat commands and timers on Twitch, without another
+A plugin for [Music Player](https://github.com/Zerdardian/Music-App): your own chat commands, timers and rewards on Twitch, without another
 program next to it.
 
 - **Commands**, such as !discord, !hug or !death. Choose who can use one, how long it waits, and other names for it.
@@ -8,7 +8,9 @@ program next to it.
   other names, choose who can use them, or let more happen after them, such as an alert.
 - **Keywords**: a command can also answer when somebody says something, such as “where is your discord”.
 - **Timers**: a message every so many minutes, but only when viewers have chatted, and only while you stream if you like.
-- **More than a text**: a command or timer does a list of things, one after the other. It says one of several texts, plays a sound,
+- **Rewards**: everything for channel points and Bits in one list, also song requests and sounds. Make your own, and let a reward wait
+  until you say that it's done.
+- **More than a text**: a command, timer or reward does a list of things, one after the other. It says one of several texts, plays a sound,
   shows an alert on your stream, goes to the next song, waits, or counts.
 - **Counters**, with {count} in a text. They can start again with every stream, have a number for each game, and be shared by more
   commands.
@@ -27,9 +29,9 @@ It needs Music Player 1.21.0 or newer.
 It has no login of its own: the plugin **Twitch** (it comes with the player) reads your chat and talks in it. For sounds, also add
 [Sound effects](https://github.com/Zerdardian/Music-App-SoundEffects) 1.1.0 or newer; for alerts, turn on **OBS overlay**.
 
-Do you use another bot with the same commands or timers? Turn them off there, or your viewers get everything twice.
+Do you use another bot with the same commands, timers or rewards? Turn them off there, or your viewers get everything twice.
 
-The player tells you when there's a newer version, on that same page. Your commands and timers stay.
+The player tells you when there's a newer version, on that same page. Your commands, timers and rewards stay.
 
 ## Make the zip file
 

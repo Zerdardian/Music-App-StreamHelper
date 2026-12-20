@@ -91,7 +91,7 @@ class Card:
 
     def _say(self):
         editor, action = self.editor, self.action
-        ways = WAYS if editor.VIEWER else {way: text for way, text in WAYS.items() if way != "reply"}
+        ways = WAYS if editor.REPLY else {way: text for way, text in WAYS.items() if way != "reply"}
         way = Choice(self.head, ways, action["way"] if action["way"] in ways else "message", 18)
         way.pack(side="right", padx=8)
         box = TextBox(editor.colors, self.page, action["texts"], max(3, min(6, len(action["texts"]) + 1)))
@@ -166,6 +166,8 @@ class Editor:
     BEGIN = (new_action("say"),)            # what a new one does
     MENU, NUMBER = MENU, 1                  # what can be added, and the number of the first one
     HIGH = SIZE[1]
+    START = "WHAT STARTS IT"
+    REPLY = True                            # is there a message to reply to?
 
     def __init__(self, plugin, over, item):
         self.plugin, self.item = plugin, item
@@ -187,7 +189,7 @@ class Editor:
         right = ttk.Frame(whole)
         right.pack(side="left", fill="both", expand=True, padx=(30, 0))
 
-        self._head(left, "WHAT STARTS IT", 0)
+        self._head(left, self.START, 0)
         self._starts(left)
         self._more(left)
 
@@ -458,7 +460,7 @@ class CommandEditor(Editor):
 
 
 class TimerEditor(Editor):
-    WHAT, LIST, VIEWER = "timer", "timers", False
+    WHAT, LIST, VIEWER, REPLY = "timer", "timers", False, False
 
     def _starts(self, page):
         item = self.item

@@ -1,15 +1,18 @@
-"""Stream helper plugin: the streamer's own commands in chat, and timers. The plugin Twitch does the talking, Sound effects
+"""Stream helper plugin: the streamer's own commands in chat, timers and rewards. The plugin Twitch does the talking, Sound effects
 plays the sounds and OBS overlay shows the alerts, so nothing here has a login of its own.
 
-    actions.py    what a command or timer does: say something, count, play a sound, …; and the counters
+    actions.py    what a command, timer or reward does: say something, count, play a sound, …; and the counters
     words.py      the {words} in texts
     commands.py   the commands, also changing them from chat
     keywords.py   commands that also answer to something that's said
     standard.py   the commands of the Twitch plugin and Sound effects, which are in the same list
     timers.py     the timers
+    rewards.py    all rewards for channel points and Bits, also those of other plugins
     examples.py   commands and timers to start from, and reading those of another bot
-    settings.py   the pages in Settings: Overview, Commands and Timers
+    settings.py   the pages in Settings: Overview, Commands, Timers and Rewards
+    rewardpage.py that last one, and the block with rewards that wait for the user
     editor.py     the window to change a command or timer
+    rewardeditor.py  and that for a reward
     table.py      the lists on those pages
     textcard.py   the texts of a standard command, in its window
     textbox.py    a box for texts
@@ -21,6 +24,8 @@ import time
 from .actions import Counters
 from .commands import Commands
 from .keywords import Keywords
+from .rewardpage import WaitingBlock
+from .rewards import Rewards
 from .settings import PAGES, SettingsPages
 from .standard import Standard
 from .timers import Timers
@@ -38,6 +43,10 @@ DEFAULTS = {
     "standard": {},             # what's different here for the commands of other plugins, see standard.py
     "timers": [],               # see timers.py
     "live_timers": True,
+    "rewards": [],              # see rewards.py
+    "after_rewards": {},        # what else happens after those of other plugins
+    "reward_rules": {},         # when they're paused, if it's different from RULES there
+    "waiting": [],              # uses of rewards that the user has to do something for
     "not_away": True,           # not during “Starting soon…” and a break
     "keep_apart": True,         # never two within
     "apart": 5,                 # minutes
@@ -51,12 +60,14 @@ class StreamHelper:
         self.page = self.twitch = None
         self._save = self._live = False
         self._last = {}                 # texts -> the one that was picked the last time
-        self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, **api.load_settings({})}
+        self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
+                         "reward_rules": {}, "waiting": [], **api.load_settings({})}
         self.counters = Counters(self)
         self.standard = Standard(self)
         self.chat = Commands(self)
         self.keywords = Keywords(self)
         self.timers = Timers(self)
+        self.rewards_list = Rewards(self)
         self._look()
 
     def save(self):
@@ -74,6 +85,8 @@ class StreamHelper:
         self.settings.update(values)
         if paused != self.settings["paused"]:
             self.timers.restart()
+            if hasattr(self.twitch, "paused_changed"):
+                self.twitch.paused_changed()
         self.changed()
 
     def changed(self):
@@ -87,13 +100,13 @@ class StreamHelper:
 
     @property
     def items(self):
-        return self.settings["commands"] + self.settings["timers"]
+        return self.settings["commands"] + self.settings["timers"] + self.settings["rewards"]
 
     def item(self, iid):
         return next((item for item in self.items if item["id"] == iid), None)
 
     def remove(self, item):
-        for name in ("commands", "timers"):
+        for name in ("commands", "timers", "rewards"):
             self.settings[name] = [one for one in self.settings[name] if one["id"] != item["id"]]
         for other in self.items:                # (those that used its counter go on with their own)
             if other["counter"] == item["id"]:
@@ -101,7 +114,7 @@ class StreamHelper:
         self.changed()
 
     def keep(self, name, item):
-        """Put it in the list ("commands" or "timers"), or in the place of what it was."""
+        """Put it in the list ("commands", "timers" or "rewards"), or in the place of what it was."""
         them = self.settings[name]
         at = next((n for n, one in enumerate(them) if one["id"] == item["id"]), None)
         if at is None:
@@ -128,6 +141,7 @@ class StreamHelper:
             if twitch is not None:
                 twitch.join(self.api.id, self)
             self.status_changed()
+        self.rewards_list.look_again()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
             self.save_soon()
@@ -162,7 +176,7 @@ class StreamHelper:
         return requests()["command"] if callable(requests) else ""
 
     # ------------------------------------------------------------ what the Twitch plugin asks and tells (see its extras.py)
-    manages = True              # all commands are in our list, so those plugins hide their own pages
+    manages = True              # all commands and rewards are in our lists, so those plugins hide their own pages
 
     @property
     def paused(self):
@@ -181,7 +195,30 @@ class StreamHelper:
         self.standard.worked(word, rest, message, values)
 
     def rewards(self):
-        return {}
+        return self.rewards_list.for_twitch(False)
+
+    def powerups(self):
+        return self.rewards_list.for_twitch(True)
+
+    def reward_synced(self, key, values):
+        self.rewards_list.synced(key, values)
+
+    powerup_synced = reward_synced
+
+    def reward_used(self, key, use):
+        self.rewards_list.used(key, use)
+
+    def powerup_used(self, key, use):
+        self.rewards_list.used(key, use, use["bits"])
+
+    def powerups_linked(self):
+        return [iid.partition(":")[2] for iid, item in self.settings["after_rewards"].items() if iid.startswith("linked:") and item["do"]]
+
+    def linked_used(self, twitch_id, use):
+        self.rewards_list.linked_used(twitch_id, use)
+
+    def reward_worked(self, owner, key, use, values):
+        self.rewards_list.worked(owner, key, use, values)
 
     def commands(self):
         return self.chat.words()
@@ -223,6 +260,7 @@ def activate(api):
     global _plugin
     _plugin = StreamHelper(api)
     api.add_settings(PAGES, _plugin.make_pages)
+    api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)
 
 
 def deactivate(api):

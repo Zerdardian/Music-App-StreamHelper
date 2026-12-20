@@ -10,7 +10,9 @@ ALWAYS = [("count", "the counter"), ("random", "1 to 100, or {random:1-6}, {rand
           ("game", "the game of your stream"), ("uptime", "how long you've been live"), ("request", "how to request a song, such as !sr")]
 VIEWER = [("user", "who typed it"), ("target", "the name after it, or who typed it"), ("text", "all they typed after it"),
           ("their_game", "what {target} streamed last"), ("their_link", "the channel of {target}")]
-FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s)\}" % "|".join(name for name, _ in ALWAYS + VIEWER))
+REWARD = [("reward", "the name of the reward"), ("price", "what it cost, such as “100 Bits”")]
+SOUND = [("sound", "the sound that played")]
+FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s)\}" % "|".join(name for name, _ in ALWAYS + VIEWER + REWARD + SOUND))
 ABOUT_THEM = ("{their_game}", "{their_link}")       # Twitch has to be asked for these
 
 

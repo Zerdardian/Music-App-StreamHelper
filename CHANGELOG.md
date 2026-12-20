@@ -8,15 +8,22 @@ What's new in the Stream helper plugin for Music Player, newest first.
   Change their name, give them other names, choose who can use them and how long they wait, and add things that happen after it worked.
 - Keywords: a command can also answer when somebody says a word or a short sentence, such as “where is your discord”, anywhere in a
   message or as the whole message. At most once in 30 seconds, and not for !sr, !wrongsong, !skip and !requests.
-- The texts of those commands are in their window too. Meanwhile the pages with commands of Twitch and Sound effects are hidden; they're
+- The texts of those commands are in their window too. Meanwhile the pages with commands and rewards of Twitch and Sound effects are hidden; they're
   back when you turn Stream helper off.
 - Timers: every so many minutes, after a number of messages from viewers. Not while you're offline, during “Starting soon…” or
   “Break…”, or too soon after another timer. A timer can also wait until song requests are open.
-- A command or timer can do more things, in the order you choose: say something, play a sound of Sound effects, show an alert of the
+- Rewards: all rewards on your channel are in one list, for channel points and for Bits. Song requests, skipping, sounds, and the
+  Power-ups you made on Twitch yourself. Change their name, price, cooldown, how often they can be used in a stream, their
+  description and what they say, and add things that happen after they worked.
+- Make your own rewards, for points or Bits: they do the same things as a command, and viewers can type something with them.
+- A reward can wait until you say that it's done, such as “Pick my shirt”. Those are on the page Rewards and in a new block for the
+  player's window, with Done and Points back. They wait on Twitch too, so closing the player is fine.
+- Points go back by themselves when something can't be done. Bits can't be given back, so a reward for Bits is paused then.
+- A command, timer or reward can do more things, in the order you choose: say something, play a sound of Sound effects, show an alert of the
   OBS overlay, go to the next song, count, set a counter, or wait.
 - Counters that can start again with every stream, have a number for each game, and be shared by more commands.
 - Mods can add, change and remove commands in chat, with !addcom, !editcom and !delcom.
 - Examples to start from, and importing commands from a text or CSV file. The words of Nightbot, StreamElements and Streamer.bot are
   changed into ours.
-- “Pause everything” on the page Overview, and “Try it” in the window of each command and timer.
+- “Pause everything” on the page Overview, and “Try it” in the window of each command, timer and reward.
 - Needs Music Player 1.21.0.

@@ -19,7 +19,7 @@ class TextCard:
         self.editor, self.owner = editor, owner
         c = self.colors = editor.colors
         self.frame = tk.Frame(editor.inside, bg=c["PANEL"])
-        tk.Frame(self.frame, bg=COLOR[command["owner"]], width=3).pack(side="left", fill="y")
+        tk.Frame(self.frame, bg=COLOR.get(command["owner"], "#9b7fe0"), width=3).pack(side="left", fill="y")
         page = self.page = tk.Frame(self.frame, bg=c["PANEL"])
         page.pack(side="left", fill="both", expand=True, padx=12, pady=(7, 10))
         head = tk.Frame(page, bg=c["PANEL"])

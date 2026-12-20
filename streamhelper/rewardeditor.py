@@ -1,0 +1,259 @@
+"""The window to change a reward: on the left what it is on Twitch, on the right the list of what happens. For those of other plugins,
+what they do comes first; a Power-up that was made on Twitch can only get things that happen here."""
+
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from .actions import Run, new_item
+from .editor import LEFT, WAITS, Choice, Editor, StandardEditor
+from .editor import MENU as ACTIONS
+from .rewards import LEAST_BITS, LONGEST_ABOUT, LONGEST_NAME, MOST_BITS, MOST_POINTS
+from .textbox import TextBox, entry
+from .textcard import COLOR, TextCard
+from .words import ALWAYS, REWARD, SOUND, VIEWER
+
+COOLDOWNS = {**WAITS, 600: "10 minutes", 1800: "30 minutes", 7200: "2 hours"}
+COOLDOWNS = {seconds: COOLDOWNS[seconds] for seconds in sorted(COOLDOWNS)}
+TIMES = {0: "No limit", 1: "Once", **{n: f"{n} times" for n in (2, 3, 5, 10, 25, 50)}}
+KIND = {False: "★ points", True: "◆ Bits"}
+ABOUT = {"user": "who used it", "text": "what they typed with it", "target": "the name they typed, or who used it", "count": "how often it was used"}
+
+
+class PlaysCard:
+    """What Sound effects plays for it."""
+
+    def __init__(self, editor, one):
+        c, player = editor.colors, editor.plugin.rewards_list.player
+        self.frame = tk.Frame(editor.inside, bg=c["PANEL"])
+        tk.Frame(self.frame, bg=COLOR["soundeffects"], width=3).pack(side="left", fill="y")
+        page = tk.Frame(self.frame, bg=c["PANEL"])
+        page.pack(side="left", fill="both", expand=True, padx=12, pady=(7, 10))
+        head = tk.Frame(page, bg=c["PANEL"])
+        head.pack(fill="x")
+        tk.Label(head, text="1", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 10)).pack(side="left")
+        tk.Label(head, text=one["title"], bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).pack(side="left", padx=8)
+        linked = one["owner"] == "linked"
+        choices = {**({"": "No sound"} if linked else {}), **(player.plays() if player is not None else {})}
+        self.box = Choice(page, choices, one["plays"], 44, unknown=lambda plays: "A sound that's gone")
+        self.box.pack(anchor="w", pady=(7, 0))
+        text = "With the texts and the alert of Sound effects." if player is not None else "Turn on the plugin Sound effects to choose a sound."
+        tk.Label(page, text=text, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9)).pack(anchor="w", pady=(4, 0))
+
+
+class RewardEditor(Editor):
+    WHAT, LIST, START, REPLY, HIGH = "reward", "rewards", "ON TWITCH", False, 760
+
+    def __init__(self, plugin, over, one, fresh=False):
+        """fresh: one of Sound effects that was just made: it's taken away again if it isn't saved."""
+        self.rewards, self.owner, self.fresh = plugin.rewards_list, one.get("owner", ""), fresh
+        self.texts = self.plays = None
+        if self.owner:
+            self.BEGIN, self.NUMBER = (), 2
+            self.MENU = tuple(kinds for kinds in ACTIONS if "count" not in kinds) + (("wait",),)
+        super().__init__(plugin, over, one)
+
+    @property
+    def words(self):
+        known = [(name, ABOUT.get(name, about)) for name, about in (*VIEWER, *REWARD, *(SOUND if self.owner == "soundeffects" else ()), *ALWAYS)]
+        return [(name, "the song it's about" if name == "song" and self.owner == "twitch" else about) for name, about in known]
+
+    # ------------------------------------------------------------ the left side
+    def _starts(self, page):
+        one = self.item
+        self.name = self._field(page, "Name", one["name"])
+        row = self._row(page, "Price")
+        self.kind = None
+        if not self.owner:
+            self.kind = Choice(row, KIND, one["bits"], 12, self._other_kind)
+            self.kind.pack(side="right")
+        else:
+            ttk.Label(row, text=KIND[one["bits"]], width=13).pack(side="right")
+        self.price = entry(self.colors, row, str(one["price"]), 9)
+        self.price.pack(side="right", padx=8, ipady=3)
+        self.cooldown = self.most = self.who = self.about = None
+        if self.owner == "linked":
+            for box in (self.name, self.price):
+                box.configure(state="disabled")
+            ttk.Label(page, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="You made this one on Twitch, so you change its name, price "
+                      "and cooldown there, and the player can't pause it.").pack(anchor="w", pady=(4, 0))
+            return
+        self.cooldown = Choice(self._row(page, "Cooldown"), COOLDOWNS, one["cooldown"], 23, unknown=lambda n: f"{n} seconds")
+        self.most = Choice(self._row(page, "Per stream"), TIMES, one["most"], 23, unknown=lambda n: f"{n} times")
+        for box in (self.cooldown, self.most):
+            box.pack(side="right")
+        if "whos" in one:
+            self.who = Choice(self._row(page, "Who can use it"), one["whos"], one["who"], 23)
+            self.who.pack(side="right")
+        if not self.owner or "prompt" in one:
+            self.about_label = ttk.Label(page, text="Description")
+            self.about_label.pack(anchor="w", pady=(2, 4))
+            self.about = TextBox(self.colors, page, [one["prompt"] if self.owner else one["about"]], 3)
+            self.about.box.pack(fill="x", pady=(0, 6))
+            self.about.box.bind("<Return>", lambda e: "break")
+        if not self.owner:
+            self.asks = tk.BooleanVar(self.win, one["asks"])
+            ttk.Checkbutton(page, text="Viewers type something with it", variable=self.asks, takefocus=0, command=self._other_kind).pack(anchor="w")
+            self._other_kind()
+
+    def _other_kind(self):
+        """Power-ups have no description: only what's asked."""
+        bits, asks, box = self.kind.value, self.asks.get(), self.about.box
+        self.about_label.configure(text="Description" if not bits else "What they have to type" if asks else "Power-ups have no description on Twitch")
+        off = bits and not asks
+        box.configure(state="disabled" if off else "normal", fg=self.colors["MUTED" if off else "FG"])
+
+    def _more(self, left):
+        one = self.item
+
+        def text(about):
+            ttk.Label(left, style="Muted.TLabel", text=about, wraplength=LEFT - 10, justify="left").pack(anchor="w")
+        if not self.owner:
+            self._head(left, "WHEN IS IT DONE?")
+            self.waits = tk.BooleanVar(self.win, one["waits"])
+            for value, about in ((False, "When everything on the right happened"), (True, "When I say so")):
+                ttk.Radiobutton(left, text=about, variable=self.waits, value=value, takefocus=0).pack(anchor="w", pady=(0, 3))
+            text("Then it waits on the page Rewards, and in a block for the player's window (Settings › Layout).")
+            self._head(left, "IF IT CAN'T BE DONE")
+            text("Is Sound effects off, or the line full? Then viewers get their points back by themselves. Bits can't be given back, so "
+                 "one for Bits is paused while something is missing.")
+            return
+        if "more" in one:
+            title, about, button, does = one["more"]
+            self._head(left, title)
+            text(about)
+            ttk.Button(left, text=button, takefocus=0, command=lambda: self.save() and does()).pack(anchor="w", pady=(8, 0))
+        self._head(left, {"twitch": "A STANDARD REWARD", "linked": "MADE ON TWITCH"}.get(self.owner, "FROM SOUND EFFECTS"))
+        text("What it does can't be taken out, but you can add things after it. Those only happen if it worked." if self.owner == "twitch" else
+             "Choose what happens when a viewer uses it." if self.owner == "linked" else
+             "You can add things after the sound. Those only happen if it plays. This reward is also in the window of that sound." if
+             one["plays"].startswith("sound:") else "You can add things after the sound. Those only happen if it plays.")
+
+    # ------------------------------------------------------------ the right side
+    def _first(self):
+        if self.owner == "twitch":
+            self.texts = TextCard(self, self.item, self.rewards.owner("twitch"))
+            self.texts.frame.pack(fill="x", pady=(0, 6))
+            command = self.plugin.standard.get("twitch:" + self.item["same"])
+            if command is not None:
+                row = tk.Frame(self.texts.page, bg=self.colors["PANEL"])
+                row.pack(fill="x", pady=(9, 0))
+                tk.Label(row, text=f"Everything else it says is the same as for {command['name']}.", bg=self.colors["PANEL"],
+                         fg=self.colors["MUTED"], font=("Segoe UI", 9)).pack(side="left")
+                ttk.Button(row, text=f"Texts of {command['name']}…", takefocus=0, command=self._others).pack(side="right")
+        elif self.owner:
+            self.plays = PlaysCard(self, self.item)
+            self.plays.frame.pack(fill="x", pady=(0, 6))
+        else:
+            low = tk.Frame(self.inside, bg=self.colors["BG"])
+            low.pack(side="bottom", fill="x")
+            self._words_list(low)
+
+    def _others(self):
+        command = self.plugin.standard.get("twitch:" + self.item["same"])
+        child = StandardEditor(self.plugin, self.win, command)
+
+        def closed(event):
+            if event.widget is child.win and self.win.winfo_exists():
+                self.win.grab_set()
+        child.win.bind("<Destroy>", closed, add="+")
+
+    def _left_button(self, buttons):
+        if self.owner == "twitch":
+            ttk.Button(buttons, text="Back to standard…", command=self._reset).pack(side="left")
+        elif self.owner == "soundeffects" and not self.fresh or not self.owner and not self.new:
+            ttk.Button(buttons, text="Remove…", command=self._remove).pack(side="left")
+
+    def _reset(self):
+        if messagebox.askyesno("Back to standard", f"Make “{self.item['name']}” as it was at first: its name, price and texts, and nothing added "
+                               "to it?", parent=self.win):
+            self.close()
+            self.rewards.reset(self.item)
+
+    def _remove(self):
+        if remove_reward(self.plugin, self.item, self.win):
+            self.close()
+
+    # ------------------------------------------------------------ done
+    def now(self):
+        do = [card.get() for card in self.cards]
+        if self.owner == "linked":
+            return {"do": do, "plays": self.plays.box.value}
+        bits = self.item["bits"] if self.kind is None else self.kind.value
+        digits = "".join(c for c in self.price.get() if c in "0123456789")[:9]
+        price = int(digits or 0) and max(LEAST_BITS if bits else 1, min(int(digits), MOST_BITS if bits else MOST_POINTS))
+        now = {"do": do, "name": " ".join(self.name.get().split())[:LONGEST_NAME], "price": price, "cooldown": self.cooldown.value,
+               "most": self.most.value}
+        about = " ".join(self.about.box.get("1.0", "end").split())[:LONGEST_ABOUT] if self.about is not None else ""
+        if not self.owner:
+            return {**now, "bits": bits, "about": about, "asks": self.asks.get(), "waits": self.waits.get()}
+        return {**now, **({"prompt": about or self.item["prompt"]} if self.about is not None else {}),
+                **({"who": self.who.value} if self.who is not None else {}), **({"plays": self.plays.box.value} if self.plays else {})}
+
+    def _problem(self, now):
+        wrong = next(filter(None, (card.problem() for card in self.cards)), "")
+        if self.owner == "linked":
+            return wrong
+        bits = now.get("bits", self.item["bits"])
+        if not now["price"]:
+            return f"How many {'Bits' if bits else 'points'} does it cost?"
+        if not self.owner and bits != self.item["bits"] and any(w["reward"] == self.item["id"] for w in self.rewards.waiting):
+            return "Somebody who used it is still waiting for you: press Done or Points back first."
+        if not self.owner and not self.cards and not now["waits"]:
+            return "Add something that happens, or choose “When I say so”."
+        return self.rewards.problem(self.item, now["name"], bits) or wrong
+
+    def try_it(self):
+        """For one of another plugin, only what was added."""
+        self.wrong.configure(text="")
+        told, now, one = [], self.now(), self.item
+
+        def say(text):
+            told.append(text)
+            if self.win.winfo_exists():
+                self.told.configure(text="\n".join(told[-4:]))
+        self.told.configure(text="")
+        bits, twitch = now.get("bits", one["bits"]), self.plugin.twitch
+        price = f"{now.get('price', one['price'])} " + ("Bits" if bits else twitch is not None and twitch.points_name() or "points")
+        if now["do"]:
+            run = Run(self.plugin, new_item(id=one["id"], do=now["do"]), self.plugin.streamer, "", test=True, told=say,
+                      values={"reward": now.get("name", one["name"]), "price": price})
+            run.trial = one["count"]
+            run.start()
+        if not told:
+            say(("Done: only what you added." if self.owner else "Done.") if now["do"] else
+                "Nothing is added yet." if self.owner else "Nothing happens yet.")
+
+    def save(self):
+        """Returns True if it's saved."""
+        now = self.now()
+        problem = self._problem(now)
+        if problem:
+            self.wrong.configure(text=problem)
+            return False
+        if self.texts is not None:
+            self.texts.save()
+        fresh, self.fresh = self.fresh, False
+        self.close()
+        if self.owner:
+            self.rewards.change(self.item, {**now, **({"on": True} if fresh else {})})
+        else:
+            self.rewards.keep({**(self.plugin.item(self.item["id"]) or self.item), **now})
+        return True
+
+    def close(self):
+        if self.fresh:
+            self.fresh = False
+            self.rewards.remove(self.item)
+        super().close()
+
+
+def remove_reward(plugin, one, win):
+    """Returns True if it's gone."""
+    waiting = [w for w in plugin.rewards_list.waiting if w["reward"] == one["id"]]
+    if waiting:
+        messagebox.showinfo("Remove", f"{waiting[0]['user']} is still waiting for “{one['name']}”. Press Done or Points back first.", parent=win)
+        return False
+    if not messagebox.askyesno("Remove", f"Remove “{one['name']}”, also from your channel?", parent=win):
+        return False
+    plugin.rewards_list.remove(one)
+    return True

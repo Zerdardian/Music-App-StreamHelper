@@ -1,4 +1,4 @@
-"""What a command or timer does: a list of actions, one after the other. Rewards and alerts can use the same list later.
+"""What a command, timer or reward does: a list of actions, one after the other. Alerts can use the same list later.
 
 An action is a dict with "do" and:
     say         texts (one of them is picked), way: message, reply (to who typed it) or announce
@@ -61,11 +61,12 @@ def number(text, old=None):
 
 class Run:
     """One time that an item does what it does. who: a viewer, or "" (a timer); rest: what they typed after the command;
-    answer(text, way): say it to them; values: other {words} than usual, such as the {song} that was requested; test: from its window, so counters stay as they are; told(text): what happened."""
+    answer(text, way): say it to them; values: other {words} than usual, such as the {song} that was requested; test: from its
+    window, so counters stay as they are; told(text): what happened; paid: with Bits, so it goes on while everything is paused."""
 
-    def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None, values=None):
+    def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None, values=None, paid=False):
         self.plugin, self.api, self.item = plugin, plugin.api, item
-        self.who, self.answer, self.test, self.told = who, answer, test, told
+        self.who, self.answer, self.test, self.told, self.paid = who, answer, test, told, paid
         words = rest.split()
         self.target = words[0].lstrip("@") if words and words[0].lstrip("@") else who
         self.about = None               # what Twitch says about {target}
@@ -112,7 +113,7 @@ class Run:
 
     def step(self, at):
         for place, action in enumerate(self.item["do"][at:], at):
-            if self.plugin.settings["paused"] and not self.test:
+            if self.plugin.settings["paused"] and not self.test and not self.paid:
                 return                          # (paused while it waited)
             if action["do"] == "wait":
                 self.api.after(int(action["seconds"] * 1000), lambda: self.step(place + 1))

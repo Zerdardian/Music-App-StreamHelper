@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
+from .textbox import entry
 from .words import parts
 
 HIGH, GAP = 34, 4               # of a row, and between them
@@ -36,7 +37,7 @@ class Table:
         self.canvas.bind("<ButtonRelease-1>", self._click)
 
     def fill(self, rows):
-        """rows: [{"id", "on", "cells"}], also with "color" (of the stripe) and "cross" (False: it can't be removed); a cell is a text, or a list of (name, colour): labels."""
+        """rows: [{"id", "on", "cells"}], also with "color" (of the stripe) and "cross" (False: it can't be removed) and "tick" (False: there's none); a cell is a text, or a list of (name, colour): labels."""
         if rows != self.rows:
             self.rows = rows
             self.draw()
@@ -81,8 +82,10 @@ class Table:
             canvas.create_rectangle(0, top, wide, top + HIGH, width=0, fill=colors["PANEL"], tags=f"row{n}")
             if row["on"]:
                 canvas.create_rectangle(0, top, 3, top + HIGH, width=0, fill=row.get("color") or colors["ACCENT"])
-            canvas.create_rectangle(11, middle - 7, 25, middle + 7, width=0, fill=colors["FG"])
-            if row["on"]:
+            tick = row.get("tick", True)
+            if tick:
+                canvas.create_rectangle(11, middle - 7, 25, middle + 7, width=0, fill=colors["FG"])
+            if row["on"] and tick:
                 canvas.create_line(14, middle - 4, 22, middle + 4, width=2, fill=colors["BG"])
                 canvas.create_line(22, middle - 4, 14, middle + 4, width=2, fill=colors["BG"])
             for (x, width), cell in zip(places, row["cells"]):
@@ -119,7 +122,7 @@ class Table:
         if not 0 <= n < len(self.rows) or inside >= HIGH:
             return None
         cross = event.x > self.canvas.winfo_width() - CROSS and self.rows[n].get("cross", True)
-        return n, "tick" if event.x < TICK else "cross" if cross else "open"
+        return n, "tick" if event.x < TICK and self.rows[n].get("tick", True) else "cross" if cross else "open"
 
     def _hover(self, at):
         if at == self._over:
@@ -139,3 +142,35 @@ class Table:
         if self._high > self.canvas.winfo_height():
             self.canvas.yview_scroll(int(-event.delta / 120 * 40), "units")
         return "break"
+
+
+class Filter:
+    """Tabs above a list, and a box to search in it. changed() is called when the user chose something."""
+
+    def __init__(self, colors, parent, names, changed, width=20):
+        self.colors, self.names, self.changed, self.tab, self.tabs = colors, names, changed, 0, []
+        row = ttk.Frame(parent)
+        row.pack(fill="x", pady=(0, 10))
+        for n, name in enumerate(names):
+            label = tk.Label(row, bg=colors["PANEL"], font=FONT, padx=12, pady=4, cursor="hand2")
+            label.pack(side="left", padx=(0, 5))
+            label.bind("<Button-1>", lambda e, n=n: self.show(n))
+            self.tabs.append(label)
+        self.search = entry(colors, row, "", width)
+        self.search.pack(side="right", ipady=3)
+        self.search.bind("<KeyRelease>", lambda e: changed())
+        ttk.Label(row, text="Search", style="Muted.TLabel").pack(side="right", padx=8)
+
+    def show(self, n):
+        self.tab = n
+        self.changed()
+
+    def rows(self, rows):
+        """rows: [(the name of its tab, what else can be searched for, a row)]. Returns the rows to show."""
+        for n, (label, name) in enumerate(zip(self.tabs, self.names)):
+            count = len([row for row in rows if not n or row[0] == name])
+            label.configure(text=f"{name}  {count}", bg=self.colors["TRACK_BG" if n == self.tab else "PANEL"],
+                            fg=self.colors["ACCENT" if n == self.tab else "FG"])
+        typed = self.search.get().strip().casefold()
+        return [row for source, also, row in rows if (not self.tab or source == self.names[self.tab]) and
+                typed in f"{row['cells'][0]} {also} {row['cells'][1]}".casefold()]
