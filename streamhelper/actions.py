@@ -1,7 +1,7 @@
 """What a command, timer or reward does: a list of actions, one after the other. Alerts can use the same list later.
 
 An action is a dict with "do" and:
-    say         texts (one of them is picked), way: message, reply (to who typed it) or announce
+    say         texts, pick: random (one of them) or all (one after the other), way: message, reply (to who typed it) or announce
     sound       what: all (a random one), group:(name) or sound:(id), of Sound effects; name: what it was called
     alert       look: a variation of the OBS overlay, or any; title, text (under it)
     count       by: how much the counter goes up (or down)
@@ -44,6 +44,8 @@ ALONE = ("empty", "full", "mod", "sub", "follows")        # tests without a righ
 HOWS = {"set": "becomes", "up": "goes up by", "down": "goes down by"}
 MOST_TESTS = 5
 WAYS = {"message": "As a message", "reply": "As a reply", "announce": "As an announcement"}
+PICKS = {"random": "One of them, at random", "all": "All of them, one after the other"}
+APART = 1.2                     # seconds between the texts, when all are said
 ALERT_SECONDS = 5
 HIGHEST = 1_000_000_000         # of a counter
 ANY = "any"
@@ -257,7 +259,14 @@ class Run:
     def _say(self, action):
         if not action["texts"]:
             return
-        twitch, text = self.plugin.twitch, fill(self.plugin.pick(self.item["id"], action["texts"]), self.values)
+        if action.get("pick") == "all":
+            for n, text in enumerate(action["texts"]):
+                self.api.after(int(n * APART * 1000), lambda text=text: self._say_one(action, fill(text, self.values)))
+            return
+        self._say_one(action, fill(self.plugin.pick(self.item["id"], action["texts"]), self.values))
+
+    def _say_one(self, action, text):
+        twitch = self.plugin.twitch
         if twitch is None or not twitch.connected():
             self.told(f"Not connected with Twitch. It would say: {text}")
             return

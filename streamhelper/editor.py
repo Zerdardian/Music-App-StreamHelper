@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import webhook
-from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, TESTS, WAYS, Run, new_action, new_item, number
+from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, PICKS, TESTS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, word, words
 from .keywords import NOT, sentences
 from .obscard import ObsCard, needs_obs, obs_problem
@@ -136,8 +136,12 @@ class Card(ObsCard):
         box.box.configure(bg=self.field)
         box.box.pack(fill="x", pady=(7, 0))
         editor.knows_words(box.box)
-        self._label(self.page, "More lines? Then one of them is picked each time.").pack(anchor="w", pady=(4, 0))
-        self.box, self.get = box.box, lambda: {"do": "say", "texts": box.get(), "way": way.value}
+        row = tk.Frame(self.page, bg=self.bg)
+        row.pack(fill="x", pady=(5, 0))
+        self._label(row, "More lines:").pack(side="left")
+        which = Choice(row, PICKS, action.get("pick", "random"), 30)
+        which.pack(side="left", padx=8)
+        self.box, self.get = box.box, lambda: {"do": "say", "texts": box.get(), "way": way.value, "pick": which.value}
 
     def _sound(self):
         player, action = self.editor.plugin.player, self.action

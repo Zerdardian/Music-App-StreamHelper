@@ -4,7 +4,7 @@ for a command."""
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .alerts import KINDS, LAST, LEAST, WORDS
+from .alerts import EXAMPLE, KINDS, LEAST, TINTS, TRY, WORDS
 from .editor import LEFT, Choice, Editor
 from .textbox import entry
 from .words import ALWAYS
@@ -57,15 +57,46 @@ class AlertEditor(Editor):
         sound = alerts.sound_of(one) or one["sound"]
         self.sound = Choice(row, alerts.sounds(), sound, 17, unknown=lambda v: v[5:] + " (not there)" if v.startswith("find:") else "A sound that's gone")
         self.sound.pack(side="right", padx=(0, 6))
-        self._head(left, "NEW WORDS, KEPT BY THEMSELVES")
-        box = tk.Frame(left, bg=self.colors["PANEL"], padx=10, pady=8)
-        box.pack(fill="x")
-        for n, (name, about) in enumerate(LAST):
-            tk.Label(box, text="{%s}" % name, bg=self.colors["PANEL"], fg=self.colors["ACCENT"], font=("Segoe UI", 9)).grid(row=n, column=0, sticky="w")
-            tk.Label(box, text=about, bg=self.colors["PANEL"], fg=self.colors["FG"], font=("Segoe UI", 9)).grid(row=n, column=1, sticky="w", padx=(14, 0))
+        self.tint = Choice(self._row(left, "Colour of a Spire card"), TINTS, one.get("tint", "red"), 23)
+        self.tint.pack(side="right")
+        self._head(left, "TRY IT WITH")
+        kept, self.tries = {**EXAMPLE, **one.get("try", {})}, {}
+        for key, name, quick in TRY[self.kind]:
+            row = self._row(left, name)
+            if key == "tier":
+                box = Choice(row, {1: "Tier 1", 2: "Tier 2", 3: "Tier 3"}, int(kept["tier"]) if str(kept["tier"]) in "123" else 1, 23)
+                box.pack(side="right")
+            elif quick:
+                for number in reversed(quick):
+                    ttk.Button(row, text=str(number), width=len(str(number)) + 2, takefocus=0,
+                               command=lambda k=key, n=number: self._quick(k, n)).pack(side="right", padx=(4, 0))
+                box = entry(self.colors, row, str(kept[key]), 7)
+                box.pack(side="right", padx=(0, 4), ipady=3)
+            else:
+                box = entry(self.colors, row, str(kept[key]), 24)
+                box.pack(side="right", ipady=3)
+                if key == "user" and not kept["user"]:
+                    box.insert(0, self.plugin.streamer)
+            self.tries[key] = box
         ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left",
-                  text="{last.…} is filled in by the alerts, for everything: commands, timers, rewards, and a text in OBS. "
-                       "{var.…} stays for your own variables only.").pack(anchor="w", pady=(8, 0))
+                  text="“Try it” uses these, and so does Try on the page Alerts. {last.…} stays as it is.").pack(anchor="w", pady=(2, 0))
+
+    def _quick(self, key, number):
+        box = self.tries[key]
+        box.delete(0, "end")
+        box.insert(0, str(number))
+
+    def _try_values(self):
+        values = {}
+        for key, box in self.tries.items():
+            value = box.value if isinstance(box, Choice) else " ".join(box.get().split())[:200]
+            if key in ("months", "number", "bits"):
+                digits = "".join(c for c in str(value) if c.isdigit())[:8]
+                value = int(digits) if digits else EXAMPLE[key]
+            values[key] = value
+        if values.get("user") == self.plugin.streamer:
+            values["user"] = ""                 # (you, also after a rename)
+        return values
 
     def _try_sound(self):
         player, sound = self.plugin.player, self.sound.value
@@ -95,7 +126,8 @@ class AlertEditor(Editor):
     # ------------------------------------------------------------ done
     def now(self):
         now = {"do": [card.get() for card in self.cards], "on": self.on.get(), "look": self.look.value,
-               "text": " ".join(self.name.get().split())[:200], "sound": self.sound.value}
+               "text": " ".join(self.name.get().split())[:200], "sound": self.sound.value, "tint": self.tint.value,
+               "try": {**self.item.get("try", {}), **self._try_values()}}
         if self.tick is not None:
             now[TICKS[self.kind][0]] = self.tick.get()
         if self.least is not None:
