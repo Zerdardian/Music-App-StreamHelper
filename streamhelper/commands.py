@@ -52,6 +52,7 @@ class Commands:
     def typed(self, name, rest, message):
         name, settings, mod = name.casefold(), self.plugin.settings, message["mod"]
         if self.plugin.ours.typed(name, rest, message):
+            self.plugin.keywords.take_said(name, message)
             return
         command = self.find(name)
         if command is None or not command["on"] or not self.may(command["who"], message) or \
@@ -64,7 +65,8 @@ class Commands:
             if len(self._used) > 5000:
                 self._used.clear()
             self._used[viewer] = now
-        Run(self.plugin, command, message["user"], rest, message["answer"]).start()
+        said = self.plugin.keywords.take_said(name, message) if not rest else None
+        Run(self.plugin, command, message["user"], rest, message["answer"], roles=message["roles"], said=said).start()
 
     @staticmethod
     def may(who, message):

@@ -6,13 +6,13 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import webhook
-from .actions import ANY, KINDS, WAYS, Run, new_action, new_item, number
+from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, TESTS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, word, words
 from .keywords import NOT, sentences
 from .obscard import ObsCard, needs_obs, obs_problem
 from .textbox import TextBox, entry
 from .textcard import TextCard
-from .words import ALWAYS, VIEWER
+from .words import ALWAYS, OBS, VIEWER, var_name, var_words
 
 SIZE = (960, 700)
 LEFT = 360                      # the width of that side
@@ -27,6 +27,28 @@ PAUSES = (1, 2, 3, 5, 10, 20, 30, 60)
 OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
 MENU = (("say",), ("sound",), ("alert",), ("next",), ("count", "set", "wait"))
 OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
+MORE_MENU = ("if", "var")
+MOST_VAR_WORDS = 12             # in the list of {words}
+DEEPEST = 2                     # an If can be in an If, not deeper
+
+
+def kind_menu(win, button, groups, add, with_if=True):
+    """The menu of Add…"""
+    menu = tk.Menu(win, tearoff=False)
+    for n, kinds in enumerate((*groups, tuple(kind for kind in MORE_MENU if with_if or kind != "if"))):
+        if n:
+            menu.add_separator()
+        for kind in kinds:
+            menu.add_command(label=KINDS[kind], command=lambda kind=kind: add(kind))
+    obs = tk.Menu(menu, tearoff=False)
+    for n, kinds in enumerate(OBS_MENU):
+        if n:
+            obs.add_separator()
+        for kind in kinds:
+            obs.add_command(label=KINDS[kind], command=lambda kind=kind: add(kind))
+    menu.add_separator()
+    menu.add_cascade(label="In OBS", menu=obs)
+    menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
 MOST_ACTIONS = 20
 
 
@@ -61,20 +83,24 @@ class Choice(ttk.Combobox):
 class Card(ObsCard):
     """One action on the right. get() gives it as it is now; problem: why it can't stay like this, or ""."""
 
-    def __init__(self, editor, action):
-        self.editor, self.action = editor, action
+    def __init__(self, editor, action, holder=None):
+        """holder: the editor, or the Then or Otherwise of an If (a Branch)."""
+        self.editor, self.action, self.holder = editor, action, holder or editor
+        self.depth = getattr(self.holder, "depth", 0)
         c = editor.colors
-        self.frame = tk.Frame(editor.inside, bg=c["PANEL"])
+        self.bg, self.field = (c["PANEL"], c["BG"]) if self.depth % 2 == 0 else (c["BG"], c["PANEL"])
+        self.frame = tk.Frame(self.holder.inside, bg=self.bg)
         tk.Frame(self.frame, bg=STRIPES.get(action["do"], c["MUTED"]), width=3).pack(side="left", fill="y")
-        page = tk.Frame(self.frame, bg=c["PANEL"])
-        page.pack(side="left", fill="both", expand=True, padx=12, pady=(7, 10))
-        self.head = tk.Frame(page, bg=c["PANEL"])
+        page = tk.Frame(self.frame, bg=self.bg)
+        page.pack(side="left", fill="both", expand=True, padx=12 if not self.depth else 10, pady=(7, 10) if not self.depth else (5, 8))
+        self.head = tk.Frame(page, bg=self.bg)
         self.head.pack(fill="x")
-        self.number = tk.Label(self.head, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 10))
+        self.number = tk.Label(self.head, bg=self.bg, fg=c["MUTED"], font=("Segoe UI", 10))
         self.number.pack(side="left")
-        tk.Label(self.head, text=KINDS[action["do"]], bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).pack(side="left", padx=8)
-        for text, does in (("✕", lambda: editor.take_out(self)), ("▼", lambda: editor.move(self, 1)), ("▲", lambda: editor.move(self, -1))):
-            label = tk.Label(self.head, text=text, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 10), cursor="hand2", padx=5)
+        tk.Label(self.head, text=KINDS[action["do"]], bg=self.bg, fg=c["FG"], font=("Segoe UI", 10, "bold")).pack(side="left", padx=8 if not self.depth else 0)
+        holder = self.holder
+        for text, does in (("✕", lambda: holder.take_out(self)), ("▼", lambda: holder.move(self, 1)), ("▲", lambda: holder.move(self, -1))):
+            label = tk.Label(self.head, text=text, bg=self.bg, fg=c["MUTED"], font=("Segoe UI", 10), cursor="hand2", padx=5)
             label.pack(side="right")
             label.bind("<Button-1>", lambda e, does=does: does())
             label.bind("<Enter>", lambda e: e.widget.configure(fg=c["FG"]))
@@ -83,7 +109,7 @@ class Card(ObsCard):
         getattr(self, "_" + action["do"], lambda: None)()
 
     def _row(self, text=""):
-        row = tk.Frame(self.page, bg=self.editor.colors["PANEL"])
+        row = tk.Frame(self.page, bg=self.bg)
         row.pack(fill="x", pady=(7, 0))
         if text:
             self._label(row, text).pack(side="left", padx=(0, 8))
@@ -91,11 +117,11 @@ class Card(ObsCard):
 
     def _label(self, parent, text):
         c = self.editor.colors
-        return tk.Label(parent, text=text, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), justify="left")
+        return tk.Label(parent, text=text, bg=self.bg, fg=c["MUTED"], font=("Segoe UI", 9), justify="left")
 
     def _entry(self, parent, text, width=20, words=True):
         box = entry(self.editor.colors, parent, text, width)
-        box.configure(bg=self.editor.colors["BG"])
+        box.configure(bg=self.field)
         if words:
             self.editor.knows_words(box)
         return box
@@ -106,6 +132,7 @@ class Card(ObsCard):
         way = Choice(self.head, ways, action["way"] if action["way"] in ways else "message", 18)
         way.pack(side="right", padx=8)
         box = TextBox(editor.colors, self.page, action["texts"], max(3, min(6, len(action["texts"]) + 1)))
+        box.box.configure(bg=self.field)
         box.box.pack(fill="x", pady=(7, 0))
         editor.knows_words(box.box)
         self._label(self.page, "More lines? Then one of them is picked each time.").pack(anchor="w", pady=(4, 0))
@@ -161,10 +188,76 @@ class Card(ObsCard):
         pause.pack(side="right", padx=8)
         self.get = lambda: {"do": "wait", "seconds": pause.value}
 
+    # ------------------------------------------------------------ If, and variables
+    def _if(self):
+        c, rows = self.editor.colors, []
+        tests = tk.Frame(self.page, bg=self.bg)
+        tests.pack(fill="x")
+        more = tk.Label(self.page, text="+ and also…", bg=self.bg, fg=c["ACCENT"], font=("Segoe UI", 9), cursor="hand2")
+
+        def add_test(test, first=False):
+            row = tk.Frame(tests, bg=self.bg)
+            row.pack(fill="x", pady=(7, 0))
+            if not first:
+                self._label(row, "and also").pack(side="left", padx=(0, 6))
+            left = self._entry(row, test["left"], 14)
+            left.pack(side="left", ipady=3)
+            right = self._entry(row, test.get("right", ""), 14)
+
+            def kind_changed():
+                if kind.value in ALONE:
+                    right.pack_forget()
+                elif not right.winfo_manager():
+                    right.pack(side="left", fill="x", expand=True, ipady=3, padx=(8, 0), before=gone)
+            kind = Choice(row, TESTS, test["test"], 12, kind_changed)
+            kind.pack(side="left", padx=(8, 0))
+            gone = tk.Label(row, text="✕" if not first else "", bg=self.bg, fg=c["MUTED"], font=("Segoe UI", 10), cursor="hand2" if not first else "",
+                            padx=5)
+            gone.pack(side="right")
+            one = {"row": row, "get": lambda: {"left": left.get().strip(), "test": kind.value,
+                                               "right": right.get().strip() if kind.value not in ALONE else ""}}
+            if not first:
+                gone.bind("<Button-1>", lambda e: (row.destroy(), rows.remove(one), show_more(), self.editor.refit()))
+            kind_changed()
+            rows.append(one)
+            if first:
+                self.box = left
+
+        def show_more():
+            more.pack_forget() if len(rows) >= MOST_TESTS else more.pack(anchor="w", pady=(5, 0), before=self.then.frame)
+
+        for n, test in enumerate(self.action["tests"] or [{"left": "", "test": "is", "right": ""}]):
+            add_test(test, not n)
+        more.bind("<Button-1>", lambda e: (add_test({"left": "{user}", "test": "is", "right": ""}), show_more(), self.editor.refit()))
+        self.then, self.other = Branch(self, "THEN", self.action["then"]), Branch(self, "OTHERWISE", self.action["else"])
+        show_more()
+        self.get = lambda: {"do": "if", "tests": [one["get"]() for one in rows], "then": self.then.get(), "else": self.other.get()}
+
+    def _var(self):
+        names = sorted(self.editor.plugin.variables.all)
+        row = self._row()
+        name = ttk.Combobox(row, values=[f"{{var.{n}}}" for n in names], width=18)
+        name.insert(0, f"{{var.{self.action['name']}}}" if self.action["name"] else "")
+        name.bind("<MouseWheel>", lambda e: "break")
+        name.pack(side="left")
+        how = Choice(row, HOWS, self.action["how"], 12)
+        how.pack(side="left", padx=8)
+        to = self._entry(row, self.action["to"], 16)
+        to.pack(side="left", fill="x", expand=True, ipady=3)
+        self._note("Type a new name for a new variable. “Goes up by” and “goes down by” take a number.").pack(anchor="w", pady=(4, 0))
+        self.box, self.name_box = name, name
+        self.get = lambda: {"do": "var", "name": var_name(name.get()), "how": how.value, "to": to.get().strip()}
+
     def problem(self):
         now = self.get()
         if needs_obs(now):
             return obs_problem(now)
+        if now["do"] == "if":
+            if any(not test["left"] for test in now["tests"]):
+                return "Type what the If is about, such as {obs.scene} or {text}."
+            return self.then.problem() or self.other.problem()
+        if now["do"] == "var" and not now["name"]:
+            return "Type the name of the variable, or take that out with ✕."
         if now["do"] == "say" and not now["texts"]:
             return "Type what it should say, or take that out with ✕."
         if now["do"] == "alert" and not now["title"]:
@@ -172,6 +265,61 @@ class Card(ObsCard):
         if now["do"] == "set" and not now["to"]:
             return "Type what the counter becomes, or take that out with ✕."
         return ""
+
+
+class Branch:
+    """The Then or the Otherwise of an If: a list of cards of its own."""
+
+    def __init__(self, card, title, actions):
+        self.card, self.editor, self.depth = card, card.editor, card.depth + 1
+        c = self.editor.colors
+        self.frame = tk.Frame(card.page, bg=card.bg)
+        self.frame.pack(fill="x", pady=(9, 0))
+        tk.Frame(self.frame, bg=c["TRACK_BG"], width=2).pack(side="left", fill="y")
+        body = tk.Frame(self.frame, bg=card.bg)
+        body.pack(side="left", fill="both", expand=True, padx=(10, 0))
+        tk.Label(body, text=title, bg=card.bg, fg=c["MUTED"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        self.inside = tk.Frame(body, bg=card.bg)
+        self.inside.pack(fill="x")
+        self.add_button = ttk.Button(body, text="Add…  ▾", takefocus=0, command=self._choose)
+        self.add_button.pack(anchor="w", pady=(6, 0))
+        self.cards = [Card(self.editor, action, self) for action in actions]
+        self._order()
+
+    def _order(self):
+        for card in self.cards:
+            card.frame.pack_forget()
+            card.frame.pack(fill="x", pady=(5, 0))
+        self.add_button.state(["disabled" if len(self.cards) >= MOST_ACTIONS else "!disabled"])
+
+    def _choose(self):
+        kind_menu(self.editor.win, self.add_button, self.editor.MENU, self.add, self.depth < DEEPEST)
+
+    def add(self, kind):
+        card = Card(self.editor, new_action(kind), self)
+        self.cards.append(card)
+        self._order()
+        self.editor.refit()
+        if hasattr(card, "box"):
+            card.box.focus_set()
+
+    def take_out(self, card):
+        self.cards.remove(card)
+        card.frame.destroy()
+        self._order()
+        self.editor.refit()
+
+    def move(self, card, by):
+        at = self.cards.index(card)
+        if 0 <= at + by < len(self.cards):
+            self.cards.insert(at + by, self.cards.pop(at))
+            self._order()
+
+    def get(self):
+        return [card.get() for card in self.cards]
+
+    def problem(self):
+        return next(filter(None, (card.problem() for card in self.cards)), "")
 
 
 class Editor:
@@ -255,9 +403,8 @@ class Editor:
         self._words_list(left)
 
     def _words_list(self, left):
-        self._head(left, "WORDS YOU CAN USE")
-        self.plugin.api.field_list(left, self.words, lambda: self._box if self._box is not None and self._box.winfo_exists() else None
-                                   ).frame.pack(anchor="w")
+        """(The words themselves are in the list that { opens in a text.)"""
+        ttk.Label(left, style="Muted.TLabel", text="Type { in a text for the words you can use, such as {user}.").pack(anchor="w", pady=(16, 0))
 
     def _first(self):
         """What always happens first."""
@@ -268,7 +415,11 @@ class Editor:
 
     @property
     def words(self):
-        return [*(VIEWER if self.VIEWER else ()), *ALWAYS]
+        return [*(VIEWER if self.VIEWER else ()), *ALWAYS, *self.more_words]
+
+    @property
+    def more_words(self):
+        return [*OBS, *var_words(self.plugin.variables.all)[:MOST_VAR_WORDS]]
 
     def knows_words(self, box):
         self.plugin.api.field_menu(box, self.words)
@@ -377,21 +528,12 @@ class Editor:
             self._order()
 
     def _choose(self):
-        menu, button = tk.Menu(self.win, tearoff=False), self.add_button
-        for n, kinds in enumerate(self.MENU):
-            if n:
-                menu.add_separator()
-            for kind in kinds:
-                menu.add_command(label=KINDS[kind], command=lambda kind=kind: self.add(kind))
-        obs = tk.Menu(menu, tearoff=False)
-        for n, kinds in enumerate(OBS_MENU):
-            if n:
-                obs.add_separator()
-            for kind in kinds:
-                obs.add_command(label=KINDS[kind], command=lambda kind=kind: self.add(kind))
-        menu.add_separator()
-        menu.add_cascade(label="In OBS", menu=obs)
-        menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
+        kind_menu(self.win, self.add_button, self.MENU, self.add)
+
+    def refit(self):
+        """(Something in a card got higher or lower.)"""
+        self.win.update_idletasks()
+        self._fit()
 
     # ------------------------------------------------------------ done
     def now(self):
@@ -453,16 +595,20 @@ class Editor:
             self.close()
             self.plugin.remove(self.item)
 
-    def _obs_known(self):
+    def _obs_known(self, holder=None):
         """OBS told what it has: the cards about it show that in their lists."""
+        holder = holder or self
         if not self.win.winfo_exists():
             return
-        for at, card in enumerate(self.cards):
+        for at, card in enumerate(holder.cards):
             if isinstance(card, Card) and needs_obs(card.action):
                 action = card.get()
                 card.frame.destroy()
-                self.cards[at] = Card(self, action)
-        self._order()
+                holder.cards[at] = Card(self, action, holder)
+            elif isinstance(card, Card) and card.action["do"] == "if":
+                self._obs_known(card.then)
+                self._obs_known(card.other)
+        holder._order()
 
     def close(self):
         effects = self.plugin.effects

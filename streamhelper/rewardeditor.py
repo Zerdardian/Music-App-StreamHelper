@@ -54,7 +54,7 @@ class RewardEditor(Editor):
 
     @property
     def words(self):
-        known = [(name, ABOUT.get(name, about)) for name, about in (*VIEWER, *REWARD, *(SOUND if self.owner == "soundeffects" else ()), *ALWAYS)]
+        known = [(name, ABOUT.get(name, about)) for name, about in (*VIEWER, *REWARD, *(SOUND if self.owner == "soundeffects" else ()), *ALWAYS, *self.more_words)]
         return [(name, "the song it's about" if name == "song" and self.owner == "twitch" else about) for name, about in known]
 
     # ------------------------------------------------------------ the left side

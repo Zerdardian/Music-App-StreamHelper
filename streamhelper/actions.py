@@ -18,6 +18,9 @@ In OBS, done by OBS overlay (see its effects.py; scene "" is the scene that's on
     mute        source, seconds
     replay      (save the replay buffer)
     marker      text (a chapter in the recording)
+And:
+    if          tests: [{"left", "test" (of TESTS), "right"}], all have to be true; then and else: lists of actions
+    var         name, how (set, up or down), to: a text with {words}, or a number for up and down (see variables.py)
 
 What has them (an "item") is a dict in the settings with "id", "on", "do" (the list), and a counter: "count", or with
 "per_game" one for each game in "games"; "zero": it starts again with every stream; "counter": the id of another item, to use
@@ -28,13 +31,18 @@ import random
 import re
 import uuid
 
-from .words import ABOUT_THEM, fill, uptime
+from .words import ABOUT_THEM, fill, uptime, var_name
 
 KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show an alert", "next": "Next song",
          "count": "Count up", "set": "Set the counter", "wait": "Wait",
          "effect": "OBS: an effect", "source": "OBS: show or hide a source", "filter": "OBS: turn a filter on or off",
          "scene": "OBS: go to a scene", "media": "OBS: play a video", "text": "OBS: change a text", "mute": "OBS: mute a microphone",
-         "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording"}
+         "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "if": "If", "var": "Set a variable"}
+TESTS = {"is": "is", "not": "isn't", "has": "has in it", "more": "is more than", "less": "is less than", "empty": "is empty",
+         "full": "isn't empty", "mod": "is a mod", "sub": "is a sub", "follows": "follows"}
+ALONE = ("empty", "full", "mod", "sub", "follows")        # tests without a right side
+HOWS = {"set": "becomes", "up": "goes up by", "down": "goes down by"}
+MOST_TESTS = 5
 WAYS = {"message": "As a message", "reply": "As a reply", "announce": "As an announcement"}
 ALERT_SECONDS = 5
 HIGHEST = 1_000_000_000         # of a counter
@@ -48,7 +56,18 @@ def new_action(kind):
                            "source": {"scene": "", "source": "", "show": True, "seconds": 5},
                            "filter": {"source": "", "filter": "", "on": True, "seconds": 5}, "scene": {"scene": "", "seconds": 10},
                            "media": {"scene": "", "source": ""}, "text": {"source": "", "text": "{user}", "seconds": 0},
-                           "mute": {"source": "", "seconds": 5}, "marker": {"text": "{user}"}}.get(kind, {})}
+                           "mute": {"source": "", "seconds": 5}, "marker": {"text": "{user}"},
+                           "if": {"tests": [{"left": "{text}", "test": "is", "right": ""}], "then": [], "else": []},
+                           "var": {"name": "", "how": "set", "to": "{text}"}}.get(kind, {})}
+
+
+def every(actions):
+    """All of them, also those in an If."""
+    for action in actions:
+        yield action
+        if action["do"] == "if":
+            yield from every(action["then"])
+            yield from every(action["else"])
 
 
 def say(*texts, way="message"):
@@ -62,12 +81,21 @@ def new_item(**values):
 
 def texts(item):
     """What it can say."""
-    return [text for action in item["do"] if action["do"] == "say" for text in action["texts"]]
+    return [text for action in every(item["do"]) if action["do"] == "say" for text in action["texts"]]
 
 
 def counts_itself(item):
     """Does {count} go up every time it's used? Only if nothing else changes it."""
-    return not item["counter"] and not any(action["do"] in ("count", "set") for action in item["do"])
+    return not item["counter"] and not any(action["do"] in ("count", "set") for action in every(item["do"]))
+
+
+def number_only(text):
+    """The number that the text is, or None."""
+    try:
+        value = float(text.replace(",", ".")) if re.fullmatch(r"\s*-?\d{1,15}(?:[.,]\d+)?\s*", text) else None
+    except ValueError:
+        return None
+    return value
 
 
 def number(text, old=None):
@@ -79,13 +107,21 @@ def number(text, old=None):
 class Run:
     """One time that an item does what it does. who: a viewer, or "" (a timer); rest: what they typed after the command;
     answer(text, way): say it to them; values: other {words} than usual, such as the {song} that was requested; test: from its
-    window, so counters stay as they are; told(text): what happened; paid: with Bits, so it goes on while everything is paused."""
+    window, so counters stay as they are; told(text): what happened; paid: with Bits, so it goes on while everything is paused;
+    roles: of who typed it ("moderator", "subscriber", …), if that's known; said: the message, if a keyword started it."""
 
-    def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None, values=None, paid=False):
+    def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None, values=None, paid=False,
+                 roles=None, said=None):
         self.plugin, self.api, self.item = plugin, plugin.api, item
-        self.who, self.answer, self.test, self.told, self.paid = who, answer, test, told, paid
+        self.who, self.answer, self.test, self.told, self.paid, self.roles = who, answer, test, told, paid, roles
+        if said is not None:                    # (then {target} is the first @name in it)
+            rest = said
+            named = [word.lstrip("@") for word in said.split() if word.startswith("@") and word.lstrip("@")]
+            self.target = named[0] if named else who
+        else:
+            words = rest.split()
+            self.target = words[0].lstrip("@") if words and words[0].lstrip("@") else who
         words = rest.split()
-        self.target = words[0].lstrip("@") if words and words[0].lstrip("@") else who
         self.about = None               # what Twitch says about {target}
         self.trial = plugin.counters.read(item)     # the counter while testing
         twitch = plugin.twitch
@@ -95,7 +131,13 @@ class Run:
             "uptime": lambda: uptime(twitch.stream["began"] if twitch is not None else 0), "request": plugin.request_word,
             "their_game": lambda: self.about and self.about["game"] or "something nice",
             "their_link": lambda: self.about["link"] if self.about else "twitch.tv/" + self.target,
+            **{str(n): words[n - 1] if n <= len(words) else "" for n in range(1, 10)},
+            "obs.scene": self._scene, "obs.live": lambda: "yes" if plugin.live else "no", "var.*": plugin.variables.get,
             **(values or {})}
+
+    def _scene(self):
+        effects = self.plugin.effects
+        return effects.plugin.scenes.now or "" if effects is not None and effects.connected else ""
 
     def _song(self):
         song = self.api.current_song()
@@ -118,7 +160,7 @@ class Run:
         if counts_itself(self.item):
             self._set_count(self.count + 1)
         twitch = self.plugin.twitch
-        whole = "\n".join(str(value) for action in self.item["do"] for value in
+        whole = "\n".join(str(value) for action in every(self.item["do"]) for value in
                           (*action.get("texts", ()), action.get("title", ""), action.get("text", "")))
         if twitch is not None and self.target and any(word in whole for word in ABOUT_THEM):
             def found(about):
@@ -129,13 +171,86 @@ class Run:
             self.step(0)
 
     def step(self, at):
-        for place, action in enumerate(self.item["do"][at:], at):
+        self._go(self.item["do"], at, lambda: None)
+
+    def _go(self, actions, at, then):
+        """Do actions from at on, and then then(). (Waiting, and an If that has to ask Twitch, go on later.)"""
+        for place, action in enumerate(actions[at:], at):
             if self.plugin.settings["paused"] and not self.test and not self.paid:
                 return                          # (paused while it waited)
             if action["do"] == "wait":
-                self.api.after(int(action["seconds"] * 1000), lambda: self.step(place + 1))
+                self.api.after(int(action["seconds"] * 1000), lambda: self._go(actions, place + 1, then))
+                return
+            if action["do"] == "if":
+                self._if(action, lambda: self._go(actions, place + 1, then))
                 return
             getattr(self, "_" + action["do"], self._obs)(action)
+        then()
+
+    # ------------------------------------------------------------ If
+    def _if(self, action, then):
+        tests = list(action["tests"])
+
+        def next_test(ok=True):
+            if not ok or not tests:
+                branch = action["then"] if ok else action["else"]
+                if self.test:
+                    self.told(f"If: {'then' if ok else 'otherwise'}.")
+                self._go(branch, 0, then)
+                return
+            self._check(tests.pop(0), next_test)
+        next_test()
+
+    def _check(self, test, done):
+        """done(True or False)."""
+        left = fill(test["left"], self.values).strip()
+        right = fill(test.get("right", ""), self.values).strip()
+        kind, a, b = test["test"], left.casefold(), right.casefold()
+        x, y = number_only(left), number_only(right)
+        if kind in ("is", "not"):
+            same = x == y if x is not None and y is not None else a == b
+            done(same == (kind == "is"))
+        elif kind == "has":
+            done(b in a)
+        elif kind in ("more", "less"):
+            done(x is not None and y is not None and (x > y if kind == "more" else x < y))
+        elif kind in ("empty", "full"):
+            done((not a) == (kind == "empty"))
+        elif kind in ("mod", "sub"):
+            done(self._has_role(a.lstrip("@"), kind))
+        elif kind == "follows":
+            self._follows(a.lstrip("@"), done)
+        else:
+            done(False)
+
+    def _has_role(self, name, kind):
+        streamer = self.plugin.streamer.casefold()
+        if name and name == streamer:
+            return True
+        if name and name == self.who.casefold() and self.roles is not None:
+            wanted = {"moderator", "broadcaster"} if kind == "mod" else {"subscriber", "vip", "moderator", "broadcaster"}
+            return bool(set(self.roles) & wanted)
+        return False
+
+    def _follows(self, name, done):
+        twitch = self.plugin.twitch
+        channel = getattr(twitch, "channel", None)
+        if not name or channel is None:
+            done(False)
+            return
+
+        def found(answer, problem):
+            if problem == "permission":
+                self.told("If: Twitch has to allow seeing who follows you first (the page Commands, “Allow…”).")
+            done(bool(answer) and (answer["own"] or answer["followed"] is not None))
+        channel.viewer(name, found, follows=True)
+
+    def _var(self, action):
+        name = var_name(action["name"])
+        if name and not self.plugin.variables.change(name, action["how"], fill(action["to"], self.values), self.item.get("name") or "a timer"):
+            self.told("There are too many variables.")
+        elif name:
+            self.told(f"{{var.{name}}} is now {self.plugin.variables.get(name)}")
 
     # ------------------------------------------------------------ the actions
     def _say(self, action):

@@ -36,6 +36,7 @@ class Keywords:
     def __init__(self, plugin):
         self.plugin = plugin
         self._used = {}                 # id of the command -> when
+        self.said = None                # (command, id of the viewer, the message): see take_said
 
     @property
     def list(self):
@@ -67,7 +68,14 @@ class Keywords:
         if not may or now - self._used.get(one["id"], -1e9) < max(LEAST, one["wait"]):
             return ""
         self._used[one["id"]] = now
+        if "owner" not in one:
+            self.said = (one["name"].casefold(), message["user_id"], text)
         return one["name"].casefold()
+
+    def take_said(self, name, message):
+        """The message, if a keyword of ours started this command just now. (Then the Twitch plugin gives nothing after it.)"""
+        said, self.said = self.said, None
+        return said[2] if said is not None and said[:2] == (name, message["user_id"]) else None
 
     def problem(self, says, item):
         """Why this command can't have these, or ""."""

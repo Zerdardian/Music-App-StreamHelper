@@ -14,6 +14,8 @@ program next to it.
   shows an alert on your stream, goes to the next song, waits, or counts.
 - **In OBS**: show a source or a video, turn on a filter, go to a scene, change a text, mute your microphone, save a replay. Or shake,
   zoom, spin or flip your camera, without making anything in OBS first. It all goes back by itself.
+- **If … otherwise**, such as “if {obs.scene} is Gameplay”, and **variables** such as {var.deaths} that every command can change and
+  use, kept when the player closes.
 - **Counters**, with {count} in a text. They can start again with every stream, have a number for each game, and be shared by more
   commands.
 - **Words** that are filled in: {user}, {target}, {song}, {game}, {uptime}, {random:1-6} and more. Type { to see them all.

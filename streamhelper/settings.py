@@ -1,7 +1,8 @@
 """The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers and Rewards (see rewardpage.py)."""
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+import time
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from .actions import texts
 from .commands import WHO, new_command
@@ -9,6 +10,8 @@ from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM, MODS
 from .rewardpage import RewardsPage
+from .rewards import ago
+from .words import var_name
 from .table import Filter, Table
 from .timers import new_timer
 
@@ -20,7 +23,9 @@ CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": (
 MINE = ("Mine", "#5b9bff")
 SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9"), "streamhelper": ("Stream", "#9b7fe0")}
 FOR_MODS = ("Mods", "#e0a030")
-TABS = ("All", "My own", *FROM.values(), MODS)
+VARIABLES = "Variables"
+TABS = ("All", "My own", *FROM.values(), MODS, VARIABLES)
+VAR_COLOR = "#a98bff"
 APART = (2, 3, 5, 10, 15, 20, 30)
 BIGGEST = 2_000_000             # bytes of a file with commands
 
@@ -174,13 +179,19 @@ class SettingsPages:
         self._tick(right, "live_commands", "Only while I'm streaming")
         low = ttk.Frame(page)
         low.pack(side="bottom", fill="x")
-        row = self._add_buttons(low, "command", lambda: self.edit_command(new_command("")), COMMANDS, self._example)
+        row = self.command_buttons = self._add_buttons(low, "command", lambda: self.edit_command(new_command("")), COMMANDS, self._example)
         ttk.Button(row, text="Import…", takefocus=0, command=self._import).pack(side="right")
-        self.filter = Filter(self.colors, page, TABS, self._fill_commands, 9)
+        self.var_buttons = ttk.Frame(low)
+        ttk.Button(self.var_buttons, text="Add a variable", style="Accent.TButton", takefocus=0, command=self._add_variable).pack(side="left")
+        self._tick(self.var_buttons, "vars_reset", "Back to their start when a stream starts").pack_configure(side="right")
+        self.filter = Filter(self.colors, page, TABS, self._fill_commands, 9, 8)
         self.tabs, self.search = self.filter.tabs, self.filter.search
         self.table = Table(self.colors, page, [("COMMAND", 100), ("WHAT IT DOES", 0), ("WHO", 98), ("WAIT", 54), ("FROM, AND ALSO", 132)], 120,
                            self._toggle, self._open, self._remove, "Nothing here. Add a command, or start from an example.")
         self.table.frame.pack(fill="both", expand=True)
+        self.var_table = Table(self.colors, page, [("NAME", 140), ("NOW", 100), ("CHANGED", 190), ("USED IN", 0)], 120,
+                               lambda name: None, self._change_variable, self._remove_variable,
+                               "No variables yet. Add one here, or use “Set a variable” in a command: {var.deaths}, for example.")
 
     def show_tab(self, n):
         self.filter.show(n)
@@ -197,7 +208,56 @@ class SettingsPages:
         rows += [("My own", " ".join(c["also"] + c.get("says", [])), {"id": c["id"], "on": c["on"], "color": MINE[1], "cells": [
             c["name"], says(c), whos.get(c["who"]) or WHO[c["who"]], short_time(c["wait"]), [MINE, *chips(c)]]})
             for c in self.plugin.settings["commands"]]
-        self.table.fill(self.filter.rows(rows))
+        shown = self.filter.rows(rows)
+        variables = self.plugin.variables
+        self.tabs[-1].configure(text=f"{VARIABLES}  {len(variables.all)}")
+        on = self.filter.tab == len(TABS) - 1
+        if on != bool(self.var_table.frame.winfo_manager()):
+            (self.table if on else self.var_table).frame.pack_forget()
+            (self.var_table if on else self.table).frame.pack(fill="both", expand=True)
+            (self.command_buttons if on else self.var_buttons).pack_forget()
+            (self.var_buttons if on else self.command_buttons).pack(fill="x", pady=(10, 0))
+        if not on:
+            self.table.fill(shown)
+            return
+        typed = self.search.get().strip().casefold()
+        self.var_table.fill([{"id": name, "on": True, "tick": False, "color": VAR_COLOR, "cells": [
+            "{var." + name + "}", one["value"] or "(empty)", ", ".join(filter(None, (one["by"], ago(time.time() - one["at"])))),
+            ", ".join(variables.used_in(name)) or "Nothing yet"]}
+            for name, one in sorted(variables.all.items()) if typed in name or typed in one["value"].casefold()])
+
+    def variables_changed(self):
+        if self.filter.tab == len(TABS) - 1:
+            self._fill_commands()
+
+    def _add_variable(self):
+        name = var_name(simpledialog.askstring("Add a variable", "Its name (letters, numbers and _), such as deaths:", parent=self.win) or "")
+        if not name:
+            return
+        if name in self.plugin.variables.all:
+            messagebox.showinfo("Add a variable", f"There's a {{var.{name}}} already.", parent=self.win)
+            return
+        value = simpledialog.askstring("Add a variable", f"What {{var.{name}}} starts as:", parent=self.win, initialvalue="0")
+        if value is not None and not self.plugin.variables.set(name, value, "you", start=True):
+            messagebox.showinfo("Add a variable", "There are too many variables.", parent=self.win)
+        self._fill_commands()
+
+    def _change_variable(self, name):
+        one = self.plugin.variables.all.get(name)
+        if one is None:
+            return
+        value = simpledialog.askstring("Change a variable", f"What {{var.{name}}} is now (and goes back to, with a new stream):",
+                                       parent=self.win, initialvalue=one["value"])
+        if value is not None:
+            self.plugin.variables.set(name, value, "you", start=True)
+            self._fill_commands()
+
+    def _remove_variable(self, name):
+        used = self.plugin.variables.used_in(name)
+        if messagebox.askyesno("Remove", f"Remove {{var.{name}}}?" + (f"\n\nIt's used in {', '.join(used)}: there it becomes empty." if used else ""),
+                               parent=self.win):
+            self.plugin.variables.remove(name)
+            self._fill_commands()
 
     def _open(self, iid):
         one = self.plugin.standard.get(iid)

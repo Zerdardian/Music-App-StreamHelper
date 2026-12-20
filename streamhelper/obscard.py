@@ -44,12 +44,12 @@ class ObsCard:
         elif not effects.connected:
             label = self._label(self.page, "OBS isn't connected. Open OBS: OBS overlay connects with it, with the password on its page Scenes.")
         if label is not None:
-            label.configure(wraplength=470)
+            label.configure(wraplength=470 - 45 * self.depth)
             label.pack(anchor="w", pady=(4, 0))
 
     def _note(self, text):
         label = self._label(self.page, text)
-        label.configure(wraplength=470)
+        label.configure(wraplength=470 - 45 * self.depth)
         return label
 
     def _pick(self, parent, text, choices, now, width, changed=None):

@@ -12,7 +12,7 @@ Twitch has no way to give Bits back. So one for Bits is paused while something t
 
 import time
 
-from .actions import Run, new_item
+from .actions import Run, every, new_item
 from .obscard import needs_obs
 
 FROM = {"twitch": "Songs", "soundeffects": "Sounds", "linked": "From Twitch"}
@@ -178,7 +178,7 @@ class Rewards:
 
     def missing(self, item, now=True):
         """What it needs that isn't there, or "". now: also if there's no room for the sound at this moment."""
-        for action in item["do"]:
+        for action in every(item["do"]):
             if action["do"] == "sound":
                 player = self.player
                 why = "the plugin Sound effects is off" if player is None else player.problem(action["what"])

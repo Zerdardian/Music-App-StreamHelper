@@ -9,11 +9,26 @@ MOST = 50                       # texts of which one is picked
 ALWAYS = [("count", "the counter"), ("random", "1 to 100, or {random:1-6}, {random:yes|no}"), ("song", "what's playing"),
           ("game", "the game of your stream"), ("uptime", "how long you've been live"), ("request", "how to request a song, such as !sr")]
 VIEWER = [("user", "who typed it"), ("target", "the name after it, or who typed it"), ("text", "all they typed after it"),
-          ("their_game", "what {target} streamed last"), ("their_link", "the channel of {target}")]
+          ("1", "the 1st word after it; {2} the 2nd, and so on"), ("their_game", "what {target} streamed last"),
+          ("their_link", "the channel of {target}")]
+OBS = [("obs.scene", "the scene that's on now in OBS"), ("obs.live", "yes or no: are you streaming")]
 REWARD = [("reward", "the name of the reward"), ("price", "what it cost, such as “100 Bits”")]
 SOUND = [("sound", "the sound that played")]
-FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s)\}" % "|".join(name for name, _ in ALWAYS + VIEWER + REWARD + SOUND))
+FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30})\}" % "|".join(
+    re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS), re.I)
 ABOUT_THEM = ("{their_game}", "{their_link}")       # Twitch has to be asked for these
+
+
+def var_name(text):
+    """The name of a variable as the user means it, such as "deaths" for {var.Deaths}, or ""."""
+    text = text.strip().removeprefix("{").removesuffix("}").strip()
+    text = text[4:] if text.casefold().startswith("var.") else text
+    return "".join(c for c in text.casefold().replace(" ", "_") if c.isalnum() or c == "_")[:30]
+
+
+def var_words(names):
+    """For the list of {words}."""
+    return [(f"var.{name}", "a variable") for name in sorted(names)]
 
 
 def lines(text):
@@ -36,7 +51,12 @@ def fill(text, values):
     def put(match):
         if match[2] is None:
             return roll(match[1])
-        value = values.get(match[2], match[0])
+        name = match[2]
+        if name.casefold().startswith("var."):
+            get = values.get("var.*")
+            value = get(var_name(name)) if get is not None else match[0]
+        else:
+            value = values.get(name.casefold() if name.casefold() in values else name, match[0])
         return " ".join(str(value() if callable(value) else value).split())
     return FIELD.sub(put, text)
 

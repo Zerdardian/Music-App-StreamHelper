@@ -23,7 +23,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
 import random
 import time
 
-from .actions import Counters
+from .actions import Counters, every
 from .commands import Commands
 from .obscard import needs_obs
 from .keywords import Keywords
@@ -34,6 +34,7 @@ from .settings import PAGES, SettingsPages
 from .standard import Standard
 from .streamcommands import StreamCommands
 from .timers import Timers
+from .variables import Variables
 
 LOOK = 1000                     # ms between looking if the Twitch plugin is (still) on
 SAVE = 1500                     # ms until a counter is kept
@@ -52,6 +53,8 @@ DEFAULTS = {
     "live_timers": True,
     "rewards": [],              # see rewards.py
     "after_rewards": {},        # what else happens after those of other plugins
+    "variables": {},            # see variables.py
+    "vars_reset": False,        # back to their start with a new stream
     "reward_rules": {},         # when they're paused, if it's different from RULES there
     "waiting": [],              # uses of rewards that the user has to do something for
     "not_away": True,           # not during “Starting soon…” and a break
@@ -70,6 +73,7 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], **api.load_settings({})}
         self.counters = Counters(self)
+        self.variables = Variables(self)
         self.standard = Standard(self)
         self.stream_commands = StreamCommands(self)
         self.ours = OurCommands(self, self.stream_commands.does)
@@ -190,7 +194,7 @@ class StreamHelper:
 
     def uses_obs(self):
         them = (*self.items, *self.settings["after_rewards"].values(), *self.settings["standard"].values())
-        return any(needs_obs(action) for item in them for action in item.get("do", ()))
+        return any(needs_obs(action) for item in them for action in every(item.get("do", ())))
 
     def request_word(self):
         """How to request a song now, or "" while that's closed."""
@@ -265,6 +269,7 @@ class StreamHelper:
             # (The player can start, or connect again, in the middle of a stream.)
             if live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED:
                 self.counters.new_stream()
+                self.variables.new_stream()
             self.settings["live_at"] = time.time()
             self.save()
         if self.page is not None:
