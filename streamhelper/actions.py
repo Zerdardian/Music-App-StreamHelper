@@ -61,9 +61,9 @@ def number(text, old=None):
 
 class Run:
     """One time that an item does what it does. who: a viewer, or "" (a timer); rest: what they typed after the command;
-    answer(text, way): say it to them; test: from its window, so counters stay as they are; told(text): what happened."""
+    answer(text, way): say it to them; values: other {words} than usual, such as the {song} that was requested; test: from its window, so counters stay as they are; told(text): what happened."""
 
-    def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None):
+    def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None, values=None):
         self.plugin, self.api, self.item = plugin, plugin.api, item
         self.who, self.answer, self.test, self.told = who, answer, test, told
         words = rest.split()
@@ -76,7 +76,8 @@ class Run:
             "game": lambda: twitch is not None and twitch.stream["game"] or "a game",
             "uptime": lambda: uptime(twitch.stream["began"] if twitch is not None else 0), "request": plugin.request_word,
             "their_game": lambda: self.about and self.about["game"] or "something nice",
-            "their_link": lambda: self.about["link"] if self.about else "twitch.tv/" + self.target}
+            "their_link": lambda: self.about["link"] if self.about else "twitch.tv/" + self.target,
+            **(values or {})}
 
     def _song(self):
         song = self.api.current_song()

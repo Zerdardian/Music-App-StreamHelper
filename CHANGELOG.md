@@ -4,6 +4,10 @@ What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.0.0** (2026-12-20)
 - Your own commands in chat: what they say (one of several texts if you like), other names, who can use them, and how long they wait.
+- Every command in one list: !sr, !song and the others of Twitch, and !sound and the commands of Sound effects, are between your own.
+  Change their name, give them other names, choose who can use them and how long they wait, and add things that happen after it worked.
+- The texts of those commands are in their window too. Meanwhile the pages with commands of Twitch and Sound effects are hidden; they're
+  back when you turn Stream helper off.
 - Timers: every so many minutes, after a number of messages from viewers. Not while you're offline, during “Starting soon…” or
   “Break…”, or too soon after another timer. A timer can also wait until song requests are open.
 - A command or timer can do more things, in the order you choose: say something, play a sound of Sound effects, show an alert of the

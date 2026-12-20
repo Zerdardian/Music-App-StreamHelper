@@ -5,9 +5,10 @@ import copy
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .actions import ANY, KINDS, WAYS, Run, new_action, number
+from .actions import ANY, KINDS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, word, words
 from .textbox import TextBox, entry
+from .textcard import TextCard
 from .words import ALWAYS, VIEWER
 
 SIZE = (960, 700)
@@ -161,6 +162,8 @@ class Card:
 
 class Editor:
     WHAT, LIST, VIEWER = "", "", True       # VIEWER: does a viewer start it?
+    BEGIN = (new_action("say"),)            # what a new one does
+    MENU, NUMBER = MENU, 1                  # what can be added, and the number of the first one
 
     def __init__(self, plugin, over, item):
         self.plugin, self.item = plugin, item
@@ -183,10 +186,7 @@ class Editor:
 
         self._head(left, "WHAT STARTS IT", 0)
         self._starts(left)
-        self._head(left, "COUNTER")
-        self._counter(left)
-        self._head(left, "WORDS YOU CAN USE")
-        api.field_list(left, self.words, lambda: self._box if self._box is not None and self._box.winfo_exists() else None).frame.pack(anchor="w")
+        self._more(left)
 
         self._head(right, "THEN THIS HAPPENS", 0)
         low = ttk.Frame(right)
@@ -205,12 +205,12 @@ class Editor:
         for widget in (self.inside, self.canvas):
             widget.bind("<Configure>", lambda e: self._fit())
         win.bind("<MouseWheel>", self._wheel)
-        for action in item["do"] or [new_action("say")]:
+        self._first()
+        for action in item["do"] or self.BEGIN:
             self.cards.append(Card(self, action))
         self._order()
 
-        if not self.new:
-            ttk.Button(buttons, text="Remove…", command=self._remove).pack(side="left")
+        self._left_button(buttons)
         ttk.Button(buttons, text="Save", style="Accent.TButton", command=self.save).pack(side="right")
         ttk.Button(buttons, text="Cancel", command=self.close).pack(side="right", padx=8)
         ttk.Button(buttons, text="Try it", command=self.try_it).pack(side="right")
@@ -225,6 +225,24 @@ class Editor:
         win.deiconify()
         win.grab_set()
         self.name.focus_set()
+
+    def _more(self, left):
+        """What else is on the left."""
+        self._head(left, "COUNTER")
+        self._counter(left)
+        self._words_list(left)
+
+    def _words_list(self, left):
+        self._head(left, "WORDS YOU CAN USE")
+        self.plugin.api.field_list(left, self.words, lambda: self._box if self._box is not None and self._box.winfo_exists() else None
+                                   ).frame.pack(anchor="w")
+
+    def _first(self):
+        """What always happens first."""
+
+    def _left_button(self, buttons):
+        if not self.new:
+            ttk.Button(buttons, text="Remove…", command=self._remove).pack(side="left")
 
     @property
     def words(self):
@@ -298,7 +316,7 @@ class Editor:
             self.canvas.yview_scroll(int(-event.delta / 120 * 40), "units")
 
     def _order(self):
-        for n, card in enumerate(self.cards, 1):
+        for n, card in enumerate(self.cards, self.NUMBER):
             card.frame.pack_forget()
             card.frame.pack(fill="x", pady=(0, 6))
             card.number.configure(text=str(n))
@@ -327,7 +345,7 @@ class Editor:
 
     def _choose(self):
         menu, button = tk.Menu(self.win, tearoff=False), self.add_button
-        for n, kinds in enumerate(MENU):
+        for n, kinds in enumerate(self.MENU):
             if n:
                 menu.add_separator()
             for kind in kinds:
@@ -447,3 +465,93 @@ class TimerEditor(Editor):
     def _saved(self, item):
         if self.new or item["every"] != self.item["every"]:
             self.plugin.timers.restart(item)
+
+
+class StandardEditor(Editor):
+    """A standard command: what it does comes first, with its texts, and more can be added after that."""
+    BEGIN, MENU, NUMBER = (), tuple(kinds for kinds in MENU if "count" not in kinds) + (("wait",),), 2
+
+    def _starts(self, page):
+        one, plugin = self.item, self.plugin
+        self.owner = plugin.standard.owner(one["owner"])
+        self.name = self._field(page, "Command", one["name"])
+        self.also = self._field(page, "Also as", ", ".join(one["also"]))
+        self.who = Choice(self._row(page, "Who can use it"), one.get("whos") or WHO, one["who"], 23)
+        self.wait = Choice(self._row(page, "Wait"), WAITS, one["wait"], 23, unknown=lambda n: f"{n} seconds")
+        for box in (self.who, self.wait):
+            box.pack(side="right")
+        self.each = tk.BooleanVar(self.win, one["each"])
+        self.ticks = {key: tk.BooleanVar(self.win, value) for key, (_, value) in one.get("ticks", {}).items()}
+        for text, var in (("The wait is for each viewer", self.each), *((one["ticks"][key][0], var) for key, var in self.ticks.items())):
+            ttk.Checkbutton(page, text=text, variable=var, takefocus=0).pack(anchor="w", pady=(2, 1))
+
+    def _more(self, left):
+        one = self.item
+        if "more" in one:
+            title, about, button, does = one["more"]
+            self._head(left, title)
+            ttk.Label(left, style="Muted.TLabel", text=about, wraplength=LEFT - 10, justify="left").pack(anchor="w")
+            ttk.Button(left, text=button, takefocus=0, command=lambda: self.save() and does()).pack(anchor="w", pady=(8, 0))
+        self._head(left, "A STANDARD COMMAND")
+        ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="What it does can't be taken out, but you can add "
+                  "things after it. Those only happen if it worked." + (
+                      "\n\nRequests with channel points or Bits say the same texts." if one["id"] == "twitch:sr" else "")).pack(anchor="w")
+
+    @property
+    def words(self):
+        own = {"song": "the song it's about", "count": "how often it worked"} if self.item["owner"] == "twitch" else {"count": "how often it worked"}
+        return [(name, own.get(name, about)) for name, about in super().words]
+
+    def _first(self):
+        self.texts = TextCard(self, self.item, self.owner)
+        self.texts.frame.pack(fill="x", pady=(0, 6))
+
+    def _left_button(self, buttons):
+        ttk.Button(buttons, text="Back to standard…", command=self._reset).pack(side="left")
+
+    def _reset(self):
+        if messagebox.askyesno("Back to standard", f"Make {self.item['name']} as it was at first: its name, rules and texts, and nothing "
+                               "added to it?", parent=self.win):
+            self.close()
+            self.plugin.standard.reset(self.item)
+
+    def now(self):
+        name = word(self.name.get())
+        return {"name": name, "also": [one for one in words(self.also.get()) if one != name], "who": self.who.value, "wait": self.wait.value,
+                "each": bool(self.each.get()), "do": [card.get() for card in self.cards],
+                "ticks": {key: bool(var.get()) for key, var in self.ticks.items()}}
+
+    def _problem(self, now):
+        if not now["name"]:
+            return "Type the command, such as !sr."
+        names = [name for name in (now["name"], *now["also"]) if name != self.item["name"].casefold()]
+        return next(filter(None, (self.plugin.chat.problem(name, self.item) for name in names)), "") or \
+            next(filter(None, (card.problem() for card in self.cards)), "")
+
+    def try_it(self):
+        """Only what was added: the rest would do something with the music."""
+        self.wrong.configure(text="")
+        told, do = [], [card.get() for card in self.cards]
+
+        def say(text):
+            told.append(text)
+            if self.win.winfo_exists():
+                self.told.configure(text="\n".join(told[-4:]))
+        self.told.configure(text="")
+        if do:
+            Run(self.plugin, new_item(id=self.item["id"], do=do), self.plugin.streamer, "", test=True, told=say).start()
+        if not told:
+            say("Done: only what you added." if do else "Nothing is added yet." + (
+                " “Send a test” says one of its texts." if self.item["owner"] == "twitch" else ""))
+
+    def save(self):
+        """Returns True if it's saved."""
+        now = self.now()
+        problem = self._problem(now)
+        if problem:
+            self.wrong.configure(text=problem)
+            return False
+        self.texts.save()
+        self.close()
+        self.plugin.standard.change(self.item, now)
+        return True

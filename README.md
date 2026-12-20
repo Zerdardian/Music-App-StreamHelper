@@ -4,6 +4,8 @@ A plugin for [Music Player](https://github.com/Zerdardian/Music-App): your own c
 program next to it.
 
 - **Commands**, such as !discord, !hug or !death. Choose who can use one, how long it waits, and other names for it.
+- **Every command in one list**: the ones for songs (!sr, !song, !skip, …) and for sounds are between your own, with their texts. Give them
+  other names, choose who can use them, or let more happen after them, such as an alert.
 - **Timers**: a message every so many minutes, but only when viewers have chatted, and only while you stream if you like.
 - **More than a text**: a command or timer does a list of things, one after the other. It says one of several texts, plays a sound,
   shows an alert on your stream, goes to the next song, waits, or counts.

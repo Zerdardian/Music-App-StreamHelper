@@ -36,7 +36,7 @@ class Table:
         self.canvas.bind("<ButtonRelease-1>", self._click)
 
     def fill(self, rows):
-        """rows: [{"id", "on", "cells"}]; a cell is a text, or a list of (name, colour): labels."""
+        """rows: [{"id", "on", "cells"}], also with "color" (of the stripe) and "cross" (False: it can't be removed); a cell is a text, or a list of (name, colour): labels."""
         if rows != self.rows:
             self.rows = rows
             self.draw()
@@ -80,14 +80,15 @@ class Table:
             top, middle = n * (HIGH + GAP), n * (HIGH + GAP) + HIGH // 2
             canvas.create_rectangle(0, top, wide, top + HIGH, width=0, fill=colors["PANEL"], tags=f"row{n}")
             if row["on"]:
-                canvas.create_rectangle(0, top, 3, top + HIGH, width=0, fill=colors["ACCENT"])
+                canvas.create_rectangle(0, top, 3, top + HIGH, width=0, fill=row.get("color") or colors["ACCENT"])
             canvas.create_rectangle(11, middle - 7, 25, middle + 7, width=0, fill=colors["FG"])
             if row["on"]:
                 canvas.create_line(14, middle - 4, 22, middle + 4, width=2, fill=colors["BG"])
                 canvas.create_line(22, middle - 4, 14, middle + 4, width=2, fill=colors["BG"])
             for (x, width), cell in zip(places, row["cells"]):
                 self._cell(cell, x, middle, width - 10, row["on"])
-            canvas.create_text(wide - CROSS // 2, middle, text="✕", font=FONT, fill=colors["MUTED"], tags=f"cross{n}")
+            if row.get("cross", True):
+                canvas.create_text(wide - CROSS // 2, middle, text="✕", font=FONT, fill=colors["MUTED"], tags=f"cross{n}")
 
     def _cell(self, cell, x, y, wide, on):
         canvas, colors, end = self.canvas, self.colors, x + wide
@@ -117,7 +118,8 @@ class Table:
         n, inside = divmod(y, HIGH + GAP)
         if not 0 <= n < len(self.rows) or inside >= HIGH:
             return None
-        return n, "tick" if event.x < TICK else "cross" if event.x > self.canvas.winfo_width() - CROSS else "open"
+        cross = event.x > self.canvas.winfo_width() - CROSS and self.rows[n].get("cross", True)
+        return n, "tick" if event.x < TICK else "cross" if cross else "open"
 
     def _hover(self, at):
         if at == self._over:

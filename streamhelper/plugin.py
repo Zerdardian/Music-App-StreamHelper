@@ -4,11 +4,13 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     actions.py    what a command or timer does: say something, count, play a sound, …; and the counters
     words.py      the {words} in texts
     commands.py   the commands, also changing them from chat
+    standard.py   the commands of the Twitch plugin and Sound effects, which are in the same list
     timers.py     the timers
     examples.py   commands and timers to start from, and reading those of another bot
     settings.py   the pages in Settings: Overview, Commands and Timers
     editor.py     the window to change a command or timer
     table.py      the lists on those pages
+    textcard.py   the texts of a standard command, in its window
     textbox.py    a box for texts
 """
 
@@ -18,6 +20,7 @@ import time
 from .actions import Counters
 from .commands import Commands
 from .settings import PAGES, SettingsPages
+from .standard import Standard
 from .timers import Timers
 
 LOOK = 1000                     # ms between looking if the Twitch plugin is (still) on
@@ -30,6 +33,7 @@ DEFAULTS = {
     "wait_together": True,      # one wait for everybody, not for each viewer
     "mods_free": True,          # mods and the streamer never wait
     "live_commands": False,     # only while streaming
+    "standard": {},             # what's different here for the commands of other plugins, see standard.py
     "timers": [],               # see timers.py
     "live_timers": True,
     "not_away": True,           # not during “Starting soon…” and a break
@@ -45,8 +49,9 @@ class StreamHelper:
         self.page = self.twitch = None
         self._save = self._live = False
         self._last = {}                 # texts -> the one that was picked the last time
-        self.settings = {**DEFAULTS, "commands": [], "timers": [], **api.load_settings({})}
+        self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, **api.load_settings({})}
         self.counters = Counters(self)
+        self.standard = Standard(self)
         self.chat = Commands(self)
         self.timers = Timers(self)
         self._look()
@@ -154,6 +159,21 @@ class StreamHelper:
         return requests()["command"] if callable(requests) else ""
 
     # ------------------------------------------------------------ what the Twitch plugin asks and tells (see its extras.py)
+    manages = True              # all commands are in our list, so those plugins hide their own pages
+
+    @property
+    def paused(self):
+        return self.settings["paused"]
+
+    def main_word(self, word):
+        return self.standard.main_word(word)
+
+    def rule(self, word, message):
+        return self.standard.rule(word, message)
+
+    def worked(self, word, rest, message, values):
+        self.standard.worked(word, rest, message, values)
+
     def rewards(self):
         return {}
 

@@ -5,9 +5,11 @@ from tkinter import filedialog, messagebox, ttk
 
 from .actions import texts
 from .commands import ADD, EDIT, REMOVE, WHO, new_command
-from .editor import CommandEditor, TimerEditor
+from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
+from .standard import FROM
 from .table import Table
+from .textbox import entry
 from .timers import new_timer
 
 PAGES = ("Overview", "Commands", "Timers")
@@ -15,6 +17,9 @@ OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE = range(3)
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
+MINE = ("Mine", "#5b9bff")
+SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9")}
+TABS = ("All", "My own", *FROM.values())
 APART = (2, 3, 5, 10, 15, 20, 30)
 BIGGEST = 2_000_000             # bytes of a file with commands
 
@@ -141,7 +146,7 @@ class SettingsPages:
         self._head(left, "FROM CHAT")
         self._tick(left, "from_chat", "Mods can add and change them in chat")
         self._note(left, f"{ADD} !socials Find me on…\n{EDIT} !socials Now on…\n{REMOVE} !socials", width=280)
-        self._head(right, "AGAINST SPAM")
+        self._head(right, "AGAINST SPAM, FOR MY OWN")
         self._tick(right, "wait_together", "One wait for everybody, not per viewer")
         self._tick(right, "mods_free", "Mods and you never wait")
         self._tick(right, "live_commands", "Only while I'm streaming")
@@ -149,11 +154,53 @@ class SettingsPages:
         low.pack(side="bottom", fill="x")
         row = self._add_buttons(low, "command", lambda: self.edit_command(new_command("")), COMMANDS, self._example)
         ttk.Button(row, text="Import…", takefocus=0, command=self._import).pack(side="right")
-        self.table = Table(self.colors, page, [("COMMAND", 110), ("WHAT IT SAYS", 0), ("WHO", 98), ("WAIT", 58), ("ALSO", 112)], 120,
-                           self._toggle, lambda iid: self.edit_command(self.plugin.item(iid)), self._remove,
-                           "No commands yet. Add one, or start from an example. The commands of the Twitch plugin, such as !sr and !song, "
-                           "stay where they are.")
+        self._tabs(page)
+        self.table = Table(self.colors, page, [("COMMAND", 100), ("WHAT IT DOES", 0), ("WHO", 98), ("WAIT", 54), ("FROM, AND ALSO", 132)], 120,
+                           self._toggle, self._open, self._remove, "Nothing here. Add a command, or start from an example.")
         self.table.frame.pack(fill="both", expand=True)
+
+    def _tabs(self, page):
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(0, 10))
+        self.tab, self.tabs = 0, []
+        for n, name in enumerate(TABS):
+            label = tk.Label(row, bg=self.colors["PANEL"], font=("Segoe UI", 10), padx=12, pady=4, cursor="hand2")
+            label.pack(side="left", padx=(0, 5))
+            label.bind("<Button-1>", lambda e, n=n: self.show_tab(n))
+            self.tabs.append(label)
+        self.search = entry(self.colors, row, "", 20)
+        self.search.pack(side="right", ipady=3)
+        self.search.bind("<KeyRelease>", lambda e: self._fill_commands())
+        ttk.Label(row, text="Search", style="Muted.TLabel").pack(side="right", padx=8)
+
+    def show_tab(self, n):
+        self.tab = n
+        self._fill_commands()
+
+    def _fill_commands(self):
+        """The standard ones first, then the user's own."""
+        whos = {"subs": "Subs, VIPs", "vips": "VIPs, mods"}
+        theirs = {"subs_vips": "Subs, VIPs", "subs": "Only subs", "vips": "Only VIPs", "mods": "Only mods"}     # (of !sr)
+        rows = [(FROM[one["owner"]], " ".join(one["also"]), {"id": one["id"], "on": one["on"], "color": SOURCES[one["owner"]][1], "cross": False, "cells": [
+            one["name"], one["about"], "whos" in one and theirs.get(one["who"]) or whos.get(one["who"]) or WHO[one["who"]], short_time(one["wait"]),
+            [SOURCES[one["owner"]], *chips(one)]]}) for one in self.plugin.standard.list]
+        rows += [("My own", " ".join(c["also"]), {"id": c["id"], "on": c["on"], "color": MINE[1], "cells": [
+            c["name"], says(c), whos.get(c["who"]) or WHO[c["who"]], short_time(c["wait"]), [MINE, *chips(c)]]})
+            for c in self.plugin.settings["commands"]]
+        for n, (label, name) in enumerate(zip(self.tabs, TABS)):
+            count = len([row for row in rows if not n or row[0] == name])
+            label.configure(text=f"{name}  {count}", bg=self.colors["TRACK_BG" if n == self.tab else "PANEL"],
+                            fg=self.colors["ACCENT" if n == self.tab else "FG"])
+        typed = self.search.get().strip().casefold()
+        self.table.fill([row for source, also, row in rows if (not self.tab or source == TABS[self.tab]) and
+                         typed in f"{row['cells'][0]} {also} {row['cells'][1]}".casefold()])
+
+    def _open(self, iid):
+        one = self.plugin.standard.get(iid)
+        if one is not None:
+            StandardEditor(self.plugin, self.win, one)
+        else:
+            self.edit_command(self.plugin.item(iid))
 
     def edit_command(self, command):
         if command is not None:
@@ -235,7 +282,16 @@ class SettingsPages:
 
     # ------------------------------------------------------------ both
     def _toggle(self, iid):
-        item = self.plugin.item(iid)
+        standard = self.plugin.standard.get(iid)
+        item = standard or self.plugin.item(iid)
+        if item is not None and not item["on"] and "wait" in item:
+            problem = self.plugin.chat.problem(item["name"].casefold(), item)
+            if problem:
+                messagebox.showinfo("Command", problem, parent=self.win)
+                return
+        if standard is not None:
+            self.plugin.standard.turn(standard, not standard["on"])
+            return
         if item is not None:
             item["on"] = not item["on"]
             self.plugin.timers.restart(item)
@@ -270,13 +326,11 @@ class SettingsPages:
         for label in self._status:
             label.configure(text=text, foreground=color)
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):
-            self.cards[index].configure(text=f"{len([i for i in settings[name] if i['on']])} on")
+            self.cards[index].configure(text=f"{len([i for i in settings[name] + (plugin.standard.list if name == 'commands' else []) if i['on']])} on")
         self.uses.configure(text="\n".join((
             f"Twitch: your chat ({'connected' if plugin.connected else 'not connected'})",
             f"Sound effects: the sounds ({'on' if plugin.player is not None else 'off, or older than 1.1.0'})",
             f"OBS overlay: the alerts ({'on' if plugin.alerts is not None else 'off'})")))
         self.apart.set(f"{settings['apart']} minutes")
-        self.table.fill([{"id": c["id"], "on": c["on"], "cells": [
-            c["name"], says(c), {"subs": "Subs, VIPs", "vips": "VIPs, mods"}.get(c["who"], WHO[c["who"]]), short_time(c["wait"]), chips(c)]}
-            for c in settings["commands"]])
+        self._fill_commands()
         self.time_passed()

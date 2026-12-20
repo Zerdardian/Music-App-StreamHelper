@@ -47,7 +47,7 @@ class Commands:
         settings = self.plugin.settings
         if settings["paused"]:
             return []
-        return [name for c in self.list if c["on"] for name in (c["name"], *c["also"])] + (
+        return self.plugin.standard.other_names() + [name for c in self.list if c["on"] for name in (c["name"], *c["also"])] + (
             list(FROM_CHAT) if settings["from_chat"] else [])
 
     def typed(self, name, rest, message):
@@ -77,7 +77,10 @@ class Commands:
 
     # ------------------------------------------------------------ changing them
     def problem(self, name, command=None):
-        """Why this can't be the name of a (this) command, or ""."""
+        """Why this can't be the name of a (this) command, or "". command: one of ours, or a standard one."""
+        for one in self.plugin.standard.list:
+            if (command is None or one["id"] != command["id"]) and (one["on"] and name == one["name"].casefold() or name in one["also"]):
+                return f"{name} is a command already: {one['about'][0].lower()}{one['about'][1:]}."
         if name in FROM_CHAT and self.plugin.settings["from_chat"]:
             return f"{name} is for changing commands in chat."
         other = next((c for c in self.list if (command is None or c["id"] != command["id"]) and
@@ -85,7 +88,7 @@ class Commands:
         if other is not None:
             return f"{name} is a command already." if name == other["name"] else f"{name} is another name of {other['name']}."
         twitch = self.plugin.twitch
-        owner = twitch.taken_by(name, self.plugin.api.id) if twitch is not None else ""
+        owner = twitch.taken_by(name, self.plugin.api.id) if twitch is not None and not (command and command.get("owner")) else ""
         return f"{name} is a command of {NAMES.get(owner, owner)} already." if owner else ""
 
     def add(self, *commands):

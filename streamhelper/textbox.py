@@ -16,7 +16,8 @@ def entry(colors, parent, text="", width=20):
 class TextBox:
     """Texts, one on each line."""
 
-    def __init__(self, colors, parent, texts, height):
+    def __init__(self, colors, parent, texts, height, field=FIELD):
+        self.field = field              # what a {word} looks like
         self.box = tk.Text(parent, height=height, width=10, wrap="word", undo=True, bg=colors["BG"], fg=colors["FG"],
                            insertbackground=colors["FG"], selectbackground=colors["TRACK_BG"], selectforeground=colors["FG"],
                            relief="flat", font=("Segoe UI", 10), padx=8, pady=5, spacing1=1, spacing3=2, borderwidth=0,
@@ -26,15 +27,14 @@ class TextBox:
         self.box.bind("<<Modified>>", self._typed)
         self.box.bind("<Tab>", self._next)
         self.box.bind("<Return>", self._new_line)
-        self.box.insert("1.0", "\n".join(texts))
-        self.box.edit_reset()
+        self.set("\n".join(texts))
 
     def _typed(self, event=None):
         if self.box.edit_modified():
             self.box.edit_modified(False)
             self.box.tag_add("line", "1.0", "end")
             self.box.tag_remove("word", "1.0", "end")
-            for match in FIELD.finditer(self.box.get("1.0", "end")):
+            for match in self.field.finditer(self.box.get("1.0", "end")):
                 self.box.tag_add("word", f"1.0+{match.start()}c", f"1.0+{match.end()}c")
 
     def _next(self, event):
@@ -46,6 +46,11 @@ class TextBox:
         self.box.insert("insert", "\n")
         self.box.see("insert")
         return "break"
+
+    def set(self, text):
+        self.box.delete("1.0", "end")
+        self.box.insert("1.0", text)
+        self.box.edit_reset()
 
     def get(self):
         return lines(self.box.get("1.0", "end-1c"))
