@@ -24,6 +24,12 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - Counters that can start again with every stream, have a number for each game, and be shared by more commands.
 - Mods can add, change and remove commands in chat, with !addcom, !editcom and !delcom. Those are in the list too: change their
   names and what they answer, or make them only for you.
+- About your stream: !clip makes a clip and says its link, also in a Discord channel or another webhook if you like. !title and !game say
+  what they are, and mods can change them. !uptime, !followage and !accountage tell how long it has been.
+- For fun: !dice (also !dice 20 and !dice 2d6) and !8ball, with your own answers.
+- !break starts your break and !break off ends it, for mods. !break 10 is one of 10 minutes.
+- Every one of these has its own texts, and can be turned off. For clips, followers, and changing the title and game, Twitch asks you
+  once to allow it: press “Allow…” on the page Commands.
 - Examples to start from, and importing commands from a text or CSV file. The words of Nightbot, StreamElements and Streamer.bot are
   changed into ours.
 - “Pause everything” on the page Overview, and “Try it” in the window of each command, timer and reward.

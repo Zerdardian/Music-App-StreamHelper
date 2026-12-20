@@ -1,0 +1,222 @@
+"""Our own standard commands: those for mods (!addcom, !editcom, !delcom and !break) and those about the stream (!clip, !uptime, …).
+This has the same standard(), texts and so on as the object that the Twitch plugin shares (see its extras.py); what they do is in
+streamcommands.py.
+
+What's changed is in settings["mod_commands"], {"add": {"on", "name", "who", and the ticks}}, and settings["mod_texts"], {id of a
+text: {"text", "way", "all"}}.
+"""
+
+import re
+import time
+
+FIELD = re.compile(r"\{(\w+)\}")
+MODS = {"mods": "Mods and me", "me": "Only me"}        # who can use those for mods: others could make you say anything
+# key: (its name, what it does, the title of its window, seconds to wait, is the wait for each viewer?)
+MOD = {"add": ("!addcom", "Adds a command from chat", "Add a command", 0, True),
+       "edit": ("!editcom", "Changes what a command says", "Change a command", 0, True),
+       "delete": ("!delcom", "Removes a command", "Remove a command", 0, True),
+       "break": ("!break", "Starts and ends your break", "Take a break", 0, True)}
+STREAM = {"clip": ("!clip", "Makes a clip of your stream", "Make a clip", 30, False),
+          "title": ("!title", "Says the title, mods change it", "The title of your stream", 5, False),
+          "game": ("!game", "Says the game, mods change it", "The game you stream", 5, False),
+          "uptime": ("!uptime", "Tells how long you've been live", "How long you've been live", 10, False),
+          "followage": ("!followage", "Tells how long they've followed", "How long they've followed", 10, True),
+          "accountage": ("!accountage", "Tells how old their account is", "How old their account is", 10, True),
+          "dice": ("!dice", "Throws a dice", "Throw a dice", 10, True),
+          "ball": ("!8ball", "Answers a question", "Answer a question", 10, True)}
+ALL = {**MOD, **STREAM}
+# key: {a setting: (its text, its value at first)}
+TICKS = {"title": {"mods": ("Mods can change it with !title and the new one", True)},
+         "game": {"mods": ("Mods can change it with !game and its name", True)}}
+NEEDS = {"clip": "clips:edit", "followage": "moderator:read:followers", "title": "channel:manage:broadcast", "game": "channel:manage:broadcast"}
+HOW = {"add": "{addcom} !socials Find me on…", "edit": "{editcom} !socials Now on…", "delete": "{delcom} !socials"}
+ALLOW = ("Twitch hasn't allowed it yet", "That doesn't work yet: {channel} has to allow it on Twitch first.", ("channel", "user"))
+NOBODY = ("There's no such viewer", "There's nobody called {target} on Twitch.", ("target", "user"))
+FAILED = ("It didn't work", "Twitch didn't answer. Try it again in a moment.", ("user",))
+# id: (when it's said, the text, the words in it)
+TEXTS = {
+    "add_done": ("It's added", "{command} is added.", ("command", "user", "editcom", "delcom")),
+    "add_how": ("Something is missing", "Type {addcom} !name and what it should say.", ("user", "addcom")),
+    "add_mine": ("It's there already", "{command} is a command already. Change it with {editcom}.", ("command", "user", "editcom")),
+    "add_no": ("That name can't be used", "{why}", ("why", "command", "user")),
+    "edit_done": ("It's changed", "{command} is changed.", ("command", "user")),
+    "edit_how": ("Something is missing", "Type {editcom} !name and what it should say.", ("user", "editcom")),
+    "edit_none": ("There's no such command", "There's no command {command}.", ("command", "user", "addcom")),
+    "delete_done": ("It's removed", "{command} is removed.", ("command", "user")),
+    "delete_how": ("Something is missing", "Type {delcom} !name", ("user", "delcom")),
+    "delete_none": ("There's no such command", "There's no command {command}.", ("command", "user")),
+    "break_done": ("The break starts", "Time for a break! Back in {minutes}.", ("minutes", "user", "break")),
+    "break_over": ("The break is over", "And we're back!", ("user",)),
+    "break_already": ("It's a break already", "It's a break already, with {minutes} to go. End it with {break} off.", ("minutes", "user", "break")),
+    "break_none": ("There's no break to end", "There's no break now.", ("user", "break")),
+    "break_cant": ("It can't start now", "A break can't start now: “Starting soon” is still on.", ("user",)),
+    "clip_done": ("The clip is there", "{user} made a clip: {link}", ("user", "link", "title")),
+    "clip_start": ("Right away", "Making a clip…", ("user",)),
+    "clip_offline": ("The stream isn't live", "There's nothing to clip: the stream isn't live.", ("user",)),
+    "clip_failed": ("It didn't work", "That clip didn't work. Try it again in a moment.", ("user",)),
+    "clip_allow": ALLOW,
+    "title_done": ("The title", "The title is: {title}", ("title", "user")),
+    "title_new": ("It's changed", "The title is now: {title}", ("title", "user")),
+    "title_refused": ("Twitch doesn't accept it", "Twitch doesn't accept that title.", ("user",)),
+    "title_failed": FAILED,
+    "title_allow": ALLOW,
+    "game_done": ("The game", "The stream is about {game}.", ("game", "user")),
+    "game_new": ("It's changed", "The game is now {game}.", ("game", "user")),
+    "game_none": ("There's no such game", "Twitch has no game called {text}.", ("text", "user")),
+    "game_failed": FAILED,
+    "game_allow": ALLOW,
+    "uptime_done": ("You're live", "Live for {uptime}, playing {game}.", ("uptime", "game", "user")),
+    "uptime_offline": ("The stream isn't live", "The stream isn't live now.", ("user",)),
+    "followage_done": ("They follow", "{target} has followed for {time}, since {date}.", ("target", "time", "date", "user")),
+    "followage_none": ("They don't follow", "{target} doesn't follow the channel yet.", ("target", "user")),
+    "followage_own": ("It's you", "{target} is the one who's streaming!", ("target", "user")),
+    "followage_nobody": NOBODY,
+    "followage_failed": FAILED,
+    "followage_allow": ALLOW,
+    "accountage_done": ("How old it is", "The account of {target} is {time} old, made on {date}.", ("target", "time", "date", "user")),
+    "accountage_nobody": NOBODY,
+    "accountage_failed": FAILED,
+    "dice_done": ("It's thrown", "{user} throws {number}!", ("user", "number", "dice")),
+    "dice_how": ("That's no dice", "Type !dice, !dice 20 or !dice 2d6", ("user",)),
+    "ball_done": ("The answer", "Yes, for sure.\nLooks good to me.\nI'd say so.\nThe signs say yes.\nOnly if you believe in it.\nAsk me again after this song."
+                  "\nHard to say right now.\nThe stars are busy, try again later.\nI wouldn't count on it.\nBetter not.\nNo.\nHa! No way.", ("user", "text")),
+    "ball_how": ("Nothing was asked", "Ask me something, such as: {8ball} will we win this one?", ("user", "8ball")),
+}
+ABOUT = {"command": "the command that they typed", "user": "who typed it", "why": "why not, such as “!sr is a command already”",
+         "channel": "your channel", "target": "who it's about", "minutes": "such as “5 minutes”", "link": "the link of the clip",
+         "title": "the title", "game": "the game", "text": "what they typed", "uptime": "such as “2 hours and 5 minutes”",
+         "time": "such as “2 years and 3 months”", "date": "such as “5 March 2024”", "number": "what they threw", "dice": "such as “2d6”"}
+CALLED = {"addcom": "add", "editcom": "edit", "delcom": "delete", "break": "break", "8ball": "ball"}       # {words} that are the name of a command
+EXAMPLE = {"command": "!socials", "why": "!sr is a command already: requests a song.", "minutes": "5 minutes", "link": "https://clips.twitch.tv/…",
+           "title": "Chill evening with music", "game": "Minecraft", "text": "will we win?", "uptime": "2 hours and 5 minutes",
+           "time": "2 years and 3 months", "date": "5 March 2024", "number": "4", "dice": "1d6", "target": "Ann"}
+
+
+class OurCommands:
+    def __init__(self, plugin, does):
+        """does: {key: a function(rest, message, reply)} that calls reply(which text, done=False, **what's filled in)."""
+        self.plugin, self.does = plugin, does
+        self._used = {}                 # (command, viewer or "") -> when
+        settings = plugin.settings
+        if not settings.pop("from_chat", True):         # (one tick for those three, before they were in the list)
+            settings["mod_commands"] = {key: {"on": False} for key in HOW}
+        # A new one that the user made already stays off: theirs goes on.
+        theirs = {name for one in settings["commands"] for name in (one["name"], *one["also"])}
+        for key in ALL:
+            if key not in settings["met"]:
+                settings["met"].append(key)
+                if ALL[key][0] in theirs:
+                    settings["mod_commands"].setdefault(key, {"on": False})
+
+    def _kept(self, key):
+        return self.plugin.settings["mod_commands"].get(key, {})
+
+    def name(self, key):
+        return self._kept(key).get("name") or ALL[key][0]
+
+    def is_on(self, key):
+        return self._kept(key).get("on", True)
+
+    def setting(self, key, name):
+        return self._kept(key).get(name, TICKS.get(key, {}).get(name, ("", ""))[1])
+
+    def standard(self):
+        found = []
+        for key, (first, about, title, wait, each) in ALL.items():
+            one = {"key": key, "name": self.name(key), "first": first, "on": self.is_on(key), "about": about, "title": title, "who": "all",
+                   "wait": wait, "each": each, "group": "mods" if key in MOD else "stream"}
+            if key in MOD:
+                one.update(who=self._kept(key).get("who", "mods"), whos=MODS)
+            if key in TICKS:
+                one["ticks"] = {name: (text, self.setting(key, name)) for name, (text, _) in TICKS[key].items()}
+            found.append(one)
+        return found
+
+    def change_standard(self, key, **values):
+        """on, name, who (those for mods) and the ticks."""
+        self.plugin.settings["mod_commands"][key] = {**self._kept(key), **values}
+        self.plugin.needs_changed()
+
+    def reset(self, key):
+        self.plugin.settings["mod_commands"][key] = {name: value for name, value in self._kept(key).items() if name in ("on", "webhook")}
+        self.plugin.needs_changed()
+
+    def words(self):
+        return [self.name(key) for key in ALL if self.is_on(key)]
+
+    def needs(self):
+        """What Twitch has to allow for those that are on."""
+        return {need for key, need in NEEDS.items() if self.is_on(key) and self.setting(key, "mods") is not False}
+
+    def how(self):
+        """How to type those that change commands."""
+        return "\n".join(self._fill(text, {}) for key, text in HOW.items() if self.is_on(key))
+
+    # ------------------------------------------------------------ their texts
+    def _fill(self, text, values):
+        values = {**{word: self.name(key) for word, key in CALLED.items()}, **values}
+        return FIELD.sub(lambda m: " ".join(str(values.get(m[1], m[0])).split()), text)
+
+    def text_groups(self, key):
+        return [("Texts", [(tid, when) for tid, (when, _, _) in TEXTS.items() if tid.startswith(key + "_")])]
+
+    def text(self, tid):
+        return {"text": TEXTS[tid][1], "way": "", "all": False, **self.plugin.settings["mod_texts"].get(tid, {}),
+                "standard": TEXTS[tid][1], "part": False}
+
+    def change_text(self, tid, text, way, sends_all):
+        text = "\n".join(line for line in (" ".join(line.split()) for line in text.split("\n")) if line)
+        now = {"text": text, "way": way, "all": sends_all}
+        if not text or now == {"text": TEXTS[tid][1], "way": "", "all": False}:         # (empty: the standard one)
+            self.plugin.settings["mod_texts"].pop(tid, None)
+        else:
+            self.plugin.settings["mod_texts"][tid] = now
+        self.plugin.save_soon()
+
+    def text_words(self, tid):
+        return [(word, ABOUT[word] if word in ABOUT else f"the command {ALL[CALLED[word]][0]}, also if it has another name") for word in TEXTS[tid][2]]
+
+    @property
+    def ways(self):
+        return self.plugin.twitch.ways if self.plugin.twitch is not None else {}
+
+    def connected(self):
+        return self.plugin.connected
+
+    def example(self, tid, line, way="", user="Ann"):
+        values = {**EXAMPLE, "user": user, "channel": self.plugin.streamer}
+        return ("@Ann " if way == "mention" else "") + self._fill(line, {word: values[word] for word in TEXTS[tid][2] if word in values})
+
+    def test_text(self, tid, line, way=""):
+        user = self.plugin.streamer
+        return self.plugin.twitch.say(self.example(tid, line, user=user), user, way or "message") if self.connected() else ""
+
+    # ------------------------------------------------------------ somebody typed one
+    def typed(self, word, rest, message):
+        """Returns True if it's one of these."""
+        plugin = self.plugin
+        one = next((o for o in plugin.standard.list if o["owner"] == "streamhelper" and o["on"] and o["name"].casefold() == word), None)
+        if one is None:
+            return False
+        if not plugin.chat.may(one["who"], message):
+            return True
+        now, viewer = time.monotonic(), (one["key"], message["user_id"] if one["each"] else "")
+        if not (message["mod"] and plugin.settings["mods_free"]) and now - self._used.get(viewer, -1e9) < one["wait"]:
+            return True
+        if len(self._used) > 5000:
+            self._used.clear()
+        self._used[viewer] = now
+
+        def reply(which, done=False, **values):
+            self._say(f"{one['key']}_{which}", message, {"user": message["user"], "channel": plugin.streamer, **values})
+            if done:
+                plugin.standard.worked(word, rest, message, {})
+        self.does[one["key"]](" ".join(rest.split()), message, reply)
+        return True
+
+    def _say(self, tid, message, values):
+        text = self.text(tid)
+        lines = [line for line in text["text"].split("\n") if line]
+        lines = lines if text["all"] else [self.plugin.pick(tid, lines)]
+        if text["way"] != "none":
+            message["answer"]("\n".join(self._fill(line, values) for line in lines), text["way"])

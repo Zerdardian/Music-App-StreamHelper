@@ -47,11 +47,11 @@ class Commands:
         if settings["paused"]:
             return []
         return self.plugin.standard.other_names() + [name for c in self.list if c["on"] for name in (c["name"], *c["also"])] + \
-            self.plugin.mod_commands.words()
+            self.plugin.ours.words()
 
     def typed(self, name, rest, message):
         name, settings, mod = name.casefold(), self.plugin.settings, message["mod"]
-        if self.plugin.mod_commands.typed(name, rest, message):
+        if self.plugin.ours.typed(name, rest, message):
             return
         command = self.find(name)
         if command is None or not command["on"] or not self.may(command["who"], message) or \
@@ -91,7 +91,7 @@ class Commands:
         self.plugin.changed()
 
     def from_chat(self, what, rest):
-        """For modcommands.py. what: add, edit or delete. Returns (which of its texts to say, what's filled in there)."""
+        """For streamcommands.py. what: add, edit or delete. Returns (which of its texts to say, what's filled in there)."""
         typed = rest.split(None, 1)
         name = word(typed[0]) if typed else ""
         text = " ".join(typed[1].split())[:LONGEST] if len(typed) > 1 else ""

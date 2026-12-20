@@ -5,7 +5,8 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     words.py      the {words} in texts
     commands.py   the commands, also changing them from chat
     keywords.py   commands that also answer to something that's said
-    modcommands.py  those to add and change commands from chat
+    ours.py       our own standard commands: their names and texts
+    streamcommands.py  what those do, and webhook.py for clips
     standard.py   the commands of the Twitch plugin and Sound effects, which are in the same list
     timers.py     the timers
     rewards.py    all rewards for channel points and Bits, also those of other plugins
@@ -25,11 +26,12 @@ import time
 from .actions import Counters
 from .commands import Commands
 from .keywords import Keywords
-from .modcommands import ModCommands
+from .ours import OurCommands
 from .rewardpage import WaitingBlock
 from .rewards import Rewards
 from .settings import PAGES, SettingsPages
 from .standard import Standard
+from .streamcommands import StreamCommands
 from .timers import Timers
 
 LOOK = 1000                     # ms between looking if the Twitch plugin is (still) on
@@ -38,8 +40,9 @@ INTERRUPTED = 1800              # seconds: a stream that starts again within thi
 DEFAULTS = {
     "paused": False,
     "commands": [],             # see commands.py
-    "mod_commands": {},         # see modcommands.py
+    "mod_commands": {},         # see ours.py
     "mod_texts": {},
+    "met": [],                  # the standard commands of ours that were there before
     "wait_together": True,      # one wait for everybody, not for each viewer
     "mods_free": True,          # mods and the streamer never wait
     "live_commands": False,     # only while streaming
@@ -64,10 +67,11 @@ class StreamHelper:
         self._save = self._live = False
         self._last = {}                 # texts -> the one that was picked the last time
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
-                         "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, **api.load_settings({})}
+                         "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], **api.load_settings({})}
         self.counters = Counters(self)
         self.standard = Standard(self)
-        self.mod_commands = ModCommands(self)
+        self.stream_commands = StreamCommands(self)
+        self.ours = OurCommands(self, self.stream_commands.does)
         self.chat = Commands(self)
         self.keywords = Keywords(self)
         self.timers = Timers(self)
@@ -139,7 +143,7 @@ class StreamHelper:
     # ------------------------------------------------------------ the other plugins
     def _look(self):
         twitch = self.api.shared("twitch", "extras")
-        twitch = twitch if hasattr(twitch, "about") else None
+        twitch = twitch if hasattr(twitch, "channel") else None
         if twitch is not self.twitch:
             self.twitch = twitch
             if twitch is not None:
@@ -197,6 +201,13 @@ class StreamHelper:
 
     def worked(self, word, rest, message, values):
         self.standard.worked(word, rest, message, values)
+
+    def needs(self):
+        return self.ours.needs()
+
+    def needs_changed(self):
+        if hasattr(self.twitch, "needs_changed"):
+            self.twitch.needs_changed()
 
     def rewards(self):
         return self.rewards_list.for_twitch(False)

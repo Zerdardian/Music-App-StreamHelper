@@ -5,6 +5,7 @@ import copy
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from . import webhook
 from .actions import ANY, KINDS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, word, words
 from .keywords import NOT, sentences
@@ -485,6 +486,44 @@ class TimerEditor(Editor):
             self.plugin.timers.restart(item)
 
 
+class Webhook:
+    """For !clip: where else the clip goes."""
+
+    def __init__(self, editor, left):
+        self.editor, plugin = editor, editor.plugin
+        kept = plugin.ours.setting("clip", "webhook") or {}
+        editor._head(left, "ALSO TO DISCORD, OR ANOTHER WEBHOOK")
+        self.link = entry(editor.colors, left, kept.get("link", ""))
+        self.link.pack(fill="x", ipady=3)
+        ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="Discord: the settings of a channel › Integrations › "
+                  "Webhooks › Copy Webhook URL. Keep this link to yourself.").pack(anchor="w", pady=(4, 6))
+        self.text = entry(editor.colors, left, kept.get("text") or webhook.TEXT)
+        self.text.pack(fill="x", ipady=3)
+        plugin.api.field_menu(self.text, webhook.WORDS)
+        row = ttk.Frame(left)
+        row.pack(fill="x", pady=(6, 0))
+        ttk.Button(row, text="Send a test", takefocus=0, command=self._test).pack(side="left")
+        self.told = ttk.Label(row, style="Muted.TLabel", wraplength=230, justify="left")
+        self.told.pack(side="left", padx=10)
+
+    def now(self):
+        return {"link": self.link.get().strip(), "text": " ".join(self.text.get().split()) or webhook.TEXT}
+
+    def problem(self):
+        return webhook.problem(self.now()["link"])
+
+    def save(self):
+        self.editor.plugin.ours.change_standard("clip", webhook=self.now())
+
+    def _test(self):
+        now, plugin = self.now(), self.editor.plugin
+        wrong = self.problem() or ("" if now["link"] else "Paste the link first.")
+        self.told.configure(text=wrong or "Sending…")
+        if not wrong:
+            plugin.stream_commands.to_webhook({"user": plugin.streamer, "link": "https://www.twitch.tv/" + plugin.streamer, "title": "A test"}, now,
+                                              lambda problem: self.told.winfo_exists() and self.told.configure(text=problem or "Sent!"))
+
+
 class StandardEditor(Editor):
     """A standard command: what it does comes first, with its texts, and more can be added after that."""
     BEGIN, MENU, NUMBER = (), tuple(kinds for kinds in MENU if "count" not in kinds) + (("wait",),), 2
@@ -513,11 +552,12 @@ class StandardEditor(Editor):
             self._head(left, title)
             ttk.Label(left, style="Muted.TLabel", text=about, wraplength=LEFT - 10, justify="left").pack(anchor="w")
             ttk.Button(left, text=button, takefocus=0, command=lambda: self.save() and does()).pack(anchor="w", pady=(8, 0))
+        self.hook = Webhook(self, left) if one["id"] == "streamhelper:clip" else None
         self._head(left, "A STANDARD COMMAND")
         ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="What it does can't be taken out, but you can add "
                   "things after it. Those only happen if it worked." + (
                       "\n\nRequests with channel points or Bits say the same texts." if one["id"] == "twitch:sr" else
-                      "\n\nViewers can't use it: they could make you say anything." if one["owner"] == "streamhelper" else "")).pack(anchor="w")
+                      "\n\nViewers can't use it." if one.get("group") == "mods" else "")).pack(anchor="w")
 
     @property
     def words(self):
@@ -548,7 +588,7 @@ class StandardEditor(Editor):
             return "Type the command, such as !sr."
         names = [name for name in (now["name"], *now["also"]) if name != self.item["name"].casefold()]
         return next(filter(None, (self.plugin.chat.problem(name, self.item) for name in names)), "") or \
-            self.plugin.keywords.problem(now["says"], self.item) or \
+            (self.hook.problem() if self.hook is not None else "") or self.plugin.keywords.problem(now["says"], self.item) or \
             next(filter(None, (card.problem() for card in self.cards)), "")
 
     def try_it(self):
@@ -575,6 +615,8 @@ class StandardEditor(Editor):
             self.wrong.configure(text=problem)
             return False
         self.texts.save()
+        if self.hook is not None:
+            self.hook.save()
         self.close()
         self.plugin.standard.change(self.item, now)
         return True

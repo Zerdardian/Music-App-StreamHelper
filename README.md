@@ -15,6 +15,7 @@ program next to it.
 - **Counters**, with {count} in a text. They can start again with every stream, have a number for each game, and be shared by more
   commands.
 - **Words** that are filled in: {user}, {target}, {song}, {game}, {uptime}, {random:1-6} and more. Type { to see them all.
+- **About your stream**: !clip (also to a Discord channel), !title, !game, !uptime, !followage, !accountage, !dice, !8ball and !break.
 - **From chat**: your mods can use `!addcom`, `!editcom` and `!delcom`.
 - **Import** a text or CSV file with the commands of another bot.
 

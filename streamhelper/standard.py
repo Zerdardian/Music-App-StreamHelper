@@ -1,5 +1,5 @@
-"""The standard commands: those of the Twitch plugin, such as !sr, of Sound effects, and our own for mods (modcommands.py). They do what they do there; here they're in
-one list with the user's own, and they can have other names, their own rules, and more that happens after it.
+"""The standard commands: those of the Twitch plugin, such as !sr, of Sound effects, and our own (ours.py). They do what they do there; here they're in one
+list with the user's own, and they can have other names, their own rules, and more that happens after it.
 
 Those plugins share an object with standard() and change_standard(), see extras.py of the Twitch plugin. What's only ours is in
 the settings: {"twitch:sr": an item (see actions.py) with "also", "who", "wait" and "each" (None: as it's there), and "off"}.
@@ -8,7 +8,8 @@ the settings: {"twitch:sr": an item (see actions.py) with "also", "who", "wait" 
 from .actions import Run, new_item
 
 ROLES = {"subs": {"subscriber", "vip"}, "vips": {"vip"}, "mods": set(), "me": set()}        # next to the mods
-FROM = {"twitch": "Songs", "soundeffects": "Sounds", "streamhelper": "For mods"}
+FROM = {"twitch": "Songs", "soundeffects": "Sounds", "streamhelper": "Stream"}
+MODS = "Mods"            # (where our own for mods are)
 
 
 class Standard:
@@ -22,7 +23,7 @@ class Standard:
     def owner(self, name):
         """The object that a plugin shares, or None while it's off."""
         if name == "streamhelper":
-            return self.plugin.mod_commands
+            return self.plugin.ours
         shared = self.plugin.twitch if name == "twitch" else self.plugin.player
         return shared if hasattr(shared, "standard") else None
 
@@ -82,7 +83,10 @@ class Standard:
         """As it was when it was new, also its texts."""
         owner = self.owner(one["owner"])
         self.saved.pop(one["id"], None)
-        owner.change_standard(one["key"], name=one["first"], **({"who": one.get("first_who", "all")} if "whos" in one else {}))
+        if hasattr(owner, "reset"):
+            owner.reset(one["key"])
+        else:
+            owner.change_standard(one["key"], name=one["first"], **({"who": "all"} if "whos" in one else {}))
         if hasattr(owner, "text_groups"):
             for _, them in owner.text_groups(one["key"]):
                 for tid, _ in them:

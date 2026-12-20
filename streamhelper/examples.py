@@ -22,10 +22,8 @@ COMMANDS = {
     "!lurk: somebody watches quietly": lambda: [new_command("!lurk", say(
         "Enjoy the music, {user}!", "{user} is here, but very quiet.", "See you in a bit, {user}."), wait=30)],
     "!hug: for somebody else": lambda: [new_command("!hug", say("{user} gives {target} a hug! That's number {count}."))],
-    "!dice: a random number": lambda: [new_command("!dice", say("{user} throws {random:1-6}"), wait=20)],
     "!so: for another streamer": lambda: [new_command("!so", say("Go see {target}! They played {their_game}: {their_link}"),
                                                      who="mods", wait=0)],
-    "!uptime: how long you've been live": lambda: [new_command("!uptime", say("Live for {uptime}, playing {game}."), wait=30)],
     "!death and !deaths: a counter": _deaths}
 TIMERS = {
     "Discord": lambda: new_timer("Discord", say("Join us: (your link)"), every=20),

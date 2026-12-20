@@ -149,7 +149,7 @@ class Filter:
 
     def __init__(self, colors, parent, names, changed, width=20):
         self.colors, self.names, self.changed, self.tab, self.tabs = colors, names, changed, 0, []
-        row = ttk.Frame(parent)
+        row = self.row = ttk.Frame(parent)
         row.pack(fill="x", pady=(0, 10))
         for n, name in enumerate(names):
             label = tk.Label(row, bg=colors["PANEL"], font=FONT, padx=12, pady=4, cursor="hand2")

@@ -7,7 +7,7 @@ from .actions import texts
 from .commands import WHO, new_command
 from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
-from .standard import FROM
+from .standard import FROM, MODS
 from .rewardpage import RewardsPage
 from .table import Filter, Table
 from .timers import new_timer
@@ -18,8 +18,9 @@ WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
 MINE = ("Mine", "#5b9bff")
-SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9"), "streamhelper": ("Mods", "#9b7fe0")}
-TABS = ("All", "My own", *FROM.values())
+SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9"), "streamhelper": ("Stream", "#9b7fe0")}
+FOR_MODS = ("Mods", "#e0a030")
+TABS = ("All", "My own", *FROM.values(), MODS)
 APART = (2, 3, 5, 10, 15, 20, 30)
 BIGGEST = 2_000_000             # bytes of a file with commands
 
@@ -146,6 +147,11 @@ class SettingsPages:
     # ------------------------------------------------------------ Commands
     def _commands(self, page):
         self._connection(page)
+        self.needs = ttk.Frame(page)
+        self.needs_text = ttk.Label(self.needs, foreground=ORANGE, wraplength=WIDTH - 120, justify="left")
+        self.needs_text.pack(side="left")
+        self.allow = ttk.Button(self.needs, takefocus=0, command=lambda: self.plugin.twitch is not None and self.plugin.twitch.ask_permission())
+        self.allow.pack(side="right")
         left, right = self._halves(page)
         self._head(left, "FROM CHAT")
         self.from_chat = self._note(left, "", width=290)
@@ -157,7 +163,7 @@ class SettingsPages:
         low.pack(side="bottom", fill="x")
         row = self._add_buttons(low, "command", lambda: self.edit_command(new_command("")), COMMANDS, self._example)
         ttk.Button(row, text="Import…", takefocus=0, command=self._import).pack(side="right")
-        self.filter = Filter(self.colors, page, TABS, self._fill_commands)
+        self.filter = Filter(self.colors, page, TABS, self._fill_commands, 9)
         self.tabs, self.search = self.filter.tabs, self.filter.search
         self.table = Table(self.colors, page, [("COMMAND", 100), ("WHAT IT DOES", 0), ("WHO", 98), ("WAIT", 54), ("FROM, AND ALSO", 132)], 120,
                            self._toggle, self._open, self._remove, "Nothing here. Add a command, or start from an example.")
@@ -170,9 +176,11 @@ class SettingsPages:
         """The standard ones first, then the user's own."""
         whos = {"subs": "Subs, VIPs", "vips": "VIPs, mods"}
         theirs = {"subs_vips": "Subs, VIPs", "subs": "Only subs", "vips": "Only VIPs", "mods": "Only mods"}     # (of !sr)
-        rows = [(FROM[one["owner"]], " ".join(one["also"] + one["says"]), {"id": one["id"], "on": one["on"], "color": SOURCES[one["owner"]][1], "cross": False, "cells": [
+        def source(one):
+            return FOR_MODS if one.get("group") == "mods" else SOURCES[one["owner"]]
+        rows = [(MODS if one.get("group") == "mods" else FROM[one["owner"]], " ".join(one["also"] + one["says"]), {"id": one["id"], "on": one["on"], "color": source(one)[1], "cross": False, "cells": [
             one["name"], one["about"], one["owner"] == "twitch" and "whos" in one and theirs.get(one["who"]) or whos.get(one["who"]) or WHO[one["who"]], short_time(one["wait"]),
-            [SOURCES[one["owner"]], *chips(one)]]}) for one in self.plugin.standard.list]
+            [source(one), *chips(one)]]}) for one in self.plugin.standard.list]
         rows += [("My own", " ".join(c["also"] + c.get("says", [])), {"id": c["id"], "on": c["on"], "color": MINE[1], "cells": [
             c["name"], says(c), whos.get(c["who"]) or WHO[c["who"]], short_time(c["wait"]), [MINE, *chips(c)]]})
             for c in self.plugin.settings["commands"]]
@@ -291,6 +299,18 @@ class SettingsPages:
             t["name"], f"{t['every']} min", f"{t['after']} msg" if t["after"] else "–", says(t), chips(t), self.plugin.timers.next(t)]}
             for t in self.plugin.settings["timers"]])
 
+    def _show_needs(self):
+        """What Twitch still has to allow for commands that are on."""
+        twitch = self.plugin.twitch
+        missing = twitch.missing() if twitch is not None else []
+        if not missing:
+            self.needs.pack_forget()
+            return
+        asking = twitch.allowing
+        self.needs_text.configure(text=asking or f"Twitch still has to allow {', '.join(missing[:-1])}{' and ' * (len(missing) > 1)}{missing[-1]}.")
+        self.allow.configure(text="Open it again" if asking else "Allow…")
+        self.needs.pack(fill="x", pady=(0, 10), before=self.filter.row)
+
     def refresh(self):
         plugin, settings = self.plugin, self.plugin.settings
         for name, var in self._ticks.items():
@@ -309,8 +329,9 @@ class SettingsPages:
             text, color = "●  Connected through the Twitch plugin" + (", and you're live" if plugin.live else ""), GREEN
         for label in self._status:
             label.configure(text=text, foreground=color)
-        how = plugin.mod_commands.how()
-        self.from_chat.configure(text=f"Mods and you can type this in chat:\n{how}" if how else "The commands “For mods” in the list are off.")
+        how = plugin.ours.how()
+        self._show_needs()
+        self.from_chat.configure(text=f"Mods and you can type this in chat:\n{how}" if how else "Those commands are off: they're on the tab Mods.")
         self.rewards.refresh(text, color)
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):

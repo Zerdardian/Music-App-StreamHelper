@@ -199,7 +199,7 @@ class Rewards:
         closed = self.closed()
         if closed != self._closed:
             before, self._closed = self._closed, closed
-            if before is not None and any(closed.get(iid, shut) != shut for iid, shut in before.items()):
+            if before is not None:          # (also for a new one: it can have changed right after it was made)
                 self.sync()
             if self.plugin.page is not None:
                 self.plugin.page.refresh()

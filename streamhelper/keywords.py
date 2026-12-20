@@ -9,7 +9,8 @@ import time
 
 LEAST = 30                      # seconds between two answers to what's said, for everybody: it's easy to set off
 MOST, LONGEST = 20, 60          # of them for a command, and characters in one
-NOT = {"twitch:sr", "twitch:wrongsong", "twitch:skip", "twitch:requests", "streamhelper:add", "streamhelper:edit", "streamhelper:delete"}
+NOT = {"twitch:sr", "twitch:wrongsong", "twitch:skip", "twitch:requests", "streamhelper:add", "streamhelper:edit", "streamhelper:delete",
+       "streamhelper:break"}
 _ELSE = re.compile(r"https?://\S+|\S+\.\w+/\S*|@\w+")       # a link or a name isn't something that's said
 _QUOTES = re.compile("['’‘`´]")
 _WORD = re.compile(r"\w+")

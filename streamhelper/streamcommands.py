@@ -1,0 +1,189 @@
+"""What our own standard commands do (see ours.py for their names and texts). Each gets what was typed after it, the message, and
+reply(which of its texts, done=False, **what's filled in)."""
+
+import random
+import re
+import time
+from datetime import datetime
+
+from . import webhook
+from .words import uptime
+
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+OFF = {"off", "stop", "end", "back", "over"}
+MOST_MINUTES, MOST_SIDES, MOST_DICE = 180, 1000, 10
+DICE = re.compile(r"(?:(\d{1,2})\s*)?d\s*(\d{1,4})|(\d{1,4})", re.I)
+
+
+def plural(number, word):
+    return f"{number} {word}{'s' * (number != 1)}"
+
+
+def since(then, now=None):
+    """Such as "2 years and 3 months", for a time.time()."""
+    a, b = datetime.fromtimestamp(then), datetime.fromtimestamp(now or time.time())
+    months = max(0, (b.year - a.year) * 12 + b.month - a.month - ((b.day, b.time()) < (a.day, a.time())))
+    if months:
+        parts = [plural(n, word) for n, word in ((months // 12, "year"), (months % 12, "month")) if n]
+    else:
+        seconds = max(0, b.timestamp() - a.timestamp())
+        days, hours, minutes = int(seconds // 86400), int(seconds // 3600), int(seconds // 60)
+        parts = [plural(days, "day") if days else plural(hours, "hour") if hours else plural(minutes, "minute")]
+    return " and ".join(parts)
+
+
+def day(then):
+    date = datetime.fromtimestamp(then)
+    return f"{date.day} {MONTHS[date.month - 1]} {date.year}"
+
+
+class StreamCommands:
+    def __init__(self, plugin):
+        self.plugin, self.api = plugin, plugin.api
+        self._clipping = False
+        self.does = {"add": self._change("add"), "edit": self._change("edit"), "delete": self._change("delete"), "break": self._break,
+                     "clip": self._clip, "title": self._title, "game": self._game, "uptime": self._uptime, "followage": self._followage,
+                     "accountage": self._accountage, "dice": self._dice, "ball": self._ball}
+
+    @property
+    def channel(self):
+        """What the Twitch plugin can do with the channel."""
+        return self.plugin.twitch.channel
+
+    def _change(self, what):
+        def change(rest, message, reply):
+            said, values = self.plugin.chat.from_chat(what, rest)
+            reply(said, said == "done", **values)
+        return change
+
+    @staticmethod
+    def _problem(problem, reply):
+        reply({"permission": "allow"}.get(problem, "failed"))
+
+    # ------------------------------------------------------------ the break
+    def _break(self, rest, message, reply):
+        on, word = self.api.on_break, rest.casefold()
+        if word in OFF:
+            if on:
+                self.api.end_break()
+            reply("over" if on else "none", bool(on))
+            return
+        if on:
+            reply("already", minutes=self._minutes(on["left"]))
+            return
+        found = re.match(r"\d{1,4}", word)
+        started = self.api.start_break(max(1, min(int(found[0]), MOST_MINUTES)) if found else None)
+        now = self.api.on_break
+        if started and now:
+            reply("done", True, minutes=self._minutes(now["left"]))
+        else:
+            reply("cant")
+
+    @staticmethod
+    def _minutes(seconds):
+        return plural(max(1, round(seconds / 60)), "minute")
+
+    # ------------------------------------------------------------ about the stream
+    def _clip(self, rest, message, reply):
+        if self._clipping:
+            return                              # (somebody else just did: it would be the same clip)
+        self._clipping = True
+
+        def made(clip, problem):
+            self._clipping = False
+            if clip is None:
+                reply("offline") if problem == "offline" else self._problem(problem, reply)
+                return
+            reply("done", True, **clip)
+            self.to_webhook({"user": message["user"], **clip})
+        # (Twitch needs a few seconds. Only say so if there's something to wait for.)
+        if self.plugin.live and self.plugin.twitch.can("clips:edit"):
+            reply("start")
+        self.channel.clip(rest, made)
+
+    def to_webhook(self, values, kept=None, told=lambda problem: None):
+        """kept: {"link", "text"}, None: as it was saved."""
+        kept = kept or self.plugin.ours.setting("clip", "webhook") or {}
+        if not kept.get("link"):
+            return
+        text = self.plugin.ours._fill(kept.get("text") or webhook.TEXT, {name: webhook.plain(value) for name, value in values.items()})
+
+        def done(_, error):
+            if error is not None:
+                self.api.log(f"the webhook didn't work: {type(error).__name__}")
+            told("" if error is None else str(error) or "It didn't work.")
+        self.api.run_in_background(lambda: webhook.send(kept["link"], text, values), done)
+
+    def _may_change(self, key, message):
+        return "broadcaster" in message["roles"] or message["mod"] and self.plugin.ours.setting(key, "mods")
+
+    def _title(self, rest, message, reply):
+        if rest and self._may_change("title", message):
+            def changed(title, problem):
+                if problem == "refused":
+                    reply("refused")
+                elif problem:
+                    self._problem(problem, reply)
+                else:
+                    reply("new", True, title=title)
+            self.channel.change_title(rest, changed)
+            return
+        self.channel.about(lambda now, problem: self._problem("", reply) if problem else reply("done", title=now["title"]))
+
+    def _game(self, rest, message, reply):
+        if rest and self._may_change("game", message):
+            def changed(game, problem):
+                if problem:
+                    self._problem(problem, reply)
+                elif not game:
+                    reply("none", text=rest)
+                else:
+                    reply("new", True, game=game)
+            self.channel.change_game(rest, changed)
+            return
+        self.channel.about(lambda now, problem: self._problem("", reply) if problem else reply("done", game=now["game"] or "nothing yet"))
+
+    def _uptime(self, rest, message, reply):
+        stream = self.plugin.twitch.stream
+        if self.plugin.live:
+            reply("done", True, uptime=uptime(stream["began"]), game=stream["game"] or "something")
+        else:
+            reply("offline")
+
+    # ------------------------------------------------------------ about viewers
+    def _about(self, rest, message, reply, follows):
+        """Ask Twitch about who they named, or about themselves."""
+        name = rest.split()[0].lstrip("@") if rest else ""
+
+        def found(viewer, problem):
+            if problem:
+                self._problem(problem, reply)
+            elif viewer is None:
+                reply("nobody", target=name or message["user"])
+            elif follows and viewer["own"]:
+                reply("own", target=viewer["name"])
+            elif follows and viewer["followed"] is None:
+                reply("none", target=viewer["name"])
+            else:
+                then = viewer["followed" if follows else "made"]
+                reply("done", True, target=viewer["name"], time=since(then), date=day(then))
+        self.channel.viewer(name or message["user"], found, follows, "" if name else message["user_id"])
+
+    def _followage(self, rest, message, reply):
+        self._about(rest, message, reply, True)
+
+    def _accountage(self, rest, message, reply):
+        self._about(rest, message, reply, False)
+
+    # ------------------------------------------------------------ for fun
+    def _dice(self, rest, message, reply):
+        found = DICE.fullmatch(rest) if rest else None
+        dice, sides = (1, 6) if not rest else (int(found[1] or 1), int(found[2] or found[3])) if found else (0, 0)
+        if not 1 <= dice <= MOST_DICE or not 2 <= sides <= MOST_SIDES:
+            reply("how")
+            return
+        thrown = [random.randint(1, sides) for _ in range(dice)]
+        reply("done", True, dice=f"{dice}d{sides}", number=f"{sum(thrown)} ({' + '.join(map(str, thrown))})" if dice > 1 else thrown[0])
+
+    def _ball(self, rest, message, reply):
+        reply("done", True, text=rest) if rest else reply("how")
