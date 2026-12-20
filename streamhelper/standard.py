@@ -34,6 +34,7 @@ class Standard:
                 saved = self.saved.get(f"{name}:{one['key']}") or {}
                 own = {key: saved[key] for key in ("who", "wait", "each") if saved.get(key) is not None}
                 found.append({**one, **own, "id": f"{name}:{one['key']}", "owner": name, "also": saved.get("also", []),
+                              "says": saved.get("says", []), "whole": saved.get("whole", False),
                               "do": saved.get("do", []), "on": not saved.get("off", False) if one["on"] is None else one["on"]})
         return found
 
@@ -57,10 +58,10 @@ class Standard:
         self.plugin.changed()
 
     def _keep(self, iid, **values):
-        self.saved[iid] = {**new_item(id=iid, also=[], who=None, wait=None, each=None, off=False), **self.saved.get(iid, {}), **values}
+        self.saved[iid] = {**new_item(id=iid, also=[], says=[], whole=False, who=None, wait=None, each=None, off=False), **self.saved.get(iid, {}), **values}
 
     def change(self, one, now):
-        """now: what was chosen in its window: "name", "also", "who", "wait", "each", "do" and "ticks"."""
+        """now: what was chosen in its window: "name", "also", "says", "whole", "who", "wait", "each", "do" and "ticks"."""
         owner, before = self.owner(one["owner"]), next(o for o in self.owner(one["owner"]).standard() if o["key"] == one["key"])
         theirs = {**now["ticks"], **({"name": now["name"]} if now["name"] != one["name"] else {})}
         who = now["who"]
@@ -70,7 +71,7 @@ class Standard:
             who = None
         if theirs:
             owner.change_standard(one["key"], **theirs)
-        self._keep(one["id"], also=now["also"], do=now["do"], **{
+        self._keep(one["id"], also=now["also"], says=now["says"], whole=now["whole"], do=now["do"], **{
             key: None if value == before[key] else value for key, value in (("wait", now["wait"]), ("each", now["each"]))},
             who=None if who == before["who"] else who)
         self.plugin.changed()

@@ -36,8 +36,11 @@ def says(item):
     return lines[0] if len(lines) == 1 else f"{lines[0]}  ({len(lines)} texts)"
 
 
+SAYS = ("Keyword", "#9aa3b2")
+
+
 def chips(item):
-    return [CHIPS[kind] for kind in dict.fromkeys(action["do"] for action in item["do"]) if kind in CHIPS]
+    return [SAYS] * bool(item.get("says")) + [CHIPS[kind] for kind in dict.fromkeys(action["do"] for action in item["do"]) if kind in CHIPS]
 
 
 class SettingsPages:
@@ -181,10 +184,10 @@ class SettingsPages:
         """The standard ones first, then the user's own."""
         whos = {"subs": "Subs, VIPs", "vips": "VIPs, mods"}
         theirs = {"subs_vips": "Subs, VIPs", "subs": "Only subs", "vips": "Only VIPs", "mods": "Only mods"}     # (of !sr)
-        rows = [(FROM[one["owner"]], " ".join(one["also"]), {"id": one["id"], "on": one["on"], "color": SOURCES[one["owner"]][1], "cross": False, "cells": [
+        rows = [(FROM[one["owner"]], " ".join(one["also"] + one["says"]), {"id": one["id"], "on": one["on"], "color": SOURCES[one["owner"]][1], "cross": False, "cells": [
             one["name"], one["about"], "whos" in one and theirs.get(one["who"]) or whos.get(one["who"]) or WHO[one["who"]], short_time(one["wait"]),
             [SOURCES[one["owner"]], *chips(one)]]}) for one in self.plugin.standard.list]
-        rows += [("My own", " ".join(c["also"]), {"id": c["id"], "on": c["on"], "color": MINE[1], "cells": [
+        rows += [("My own", " ".join(c["also"] + c.get("says", [])), {"id": c["id"], "on": c["on"], "color": MINE[1], "cells": [
             c["name"], says(c), whos.get(c["who"]) or WHO[c["who"]], short_time(c["wait"]), [MINE, *chips(c)]]})
             for c in self.plugin.settings["commands"]]
         for n, (label, name) in enumerate(zip(self.tabs, TABS)):

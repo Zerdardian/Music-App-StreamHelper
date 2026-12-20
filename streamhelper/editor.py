@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 
 from .actions import ANY, KINDS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, word, words
+from .keywords import NOT, sentences
 from .textbox import TextBox, entry
 from .textcard import TextCard
 from .words import ALWAYS, VIEWER
@@ -164,13 +165,15 @@ class Editor:
     WHAT, LIST, VIEWER = "", "", True       # VIEWER: does a viewer start it?
     BEGIN = (new_action("say"),)            # what a new one does
     MENU, NUMBER = MENU, 1                  # what can be added, and the number of the first one
+    HIGH = SIZE[1]
 
     def __init__(self, plugin, over, item):
         self.plugin, self.item = plugin, item
         self.new = plugin.item(item["id"]) is None
         api, colors = plugin.api, plugin.api.colors()
         self.colors, self.cards, self._box = colors, [], None
-        win = self.win = api.open_window(item["name"] or f"New {self.WHAT}", "%dx%d" % SIZE)
+        high = min(self.HIGH, over.winfo_screenheight() - 100)
+        win = self.win = api.open_window(item["name"] or f"New {self.WHAT}", f"{SIZE[0]}x{high}")
         win.withdraw()
         win.transient(over)
         win.minsize(840, 600)
@@ -221,7 +224,7 @@ class Editor:
         win.protocol("WM_DELETE_WINDOW", self.close)
         win.update_idletasks()
         win.geometry(f"+{max(0, over.winfo_rootx() + (over.winfo_width() - SIZE[0]) // 2)}"
-                     f"+{max(0, over.winfo_rooty() + (over.winfo_height() - SIZE[1]) // 3)}")
+                     f"+{max(0, over.winfo_rooty() + (over.winfo_height() - high) // 3)}")
         win.deiconify()
         win.grab_set()
         self.name.focus_set()
@@ -253,6 +256,17 @@ class Editor:
         box.bind("<FocusIn>", lambda e: setattr(self, "_box", box), add="+")
 
     # ------------------------------------------------------------ the left side
+    def _keywords(self, page):
+        """What somebody can say instead of the command."""
+        item = self.item
+        self.says = self._field(page, "Or when they say", ", ".join(item.get("says", [])))
+        self.whole = Choice(self._row(page, "Where"), {False: "Anywhere in a message", True: "The whole message"}, item.get("whole", False), 23)
+        self.whole.pack(side="right")
+        ttk.Label(page, style="Muted.TLabel", text="Commas between them. At most once in 30 seconds.").pack(anchor="w", pady=(0, 2))
+
+    def _said(self):
+        return {"says": sentences(self.says.get()) if self.says is not None else [], "whole": self.says is not None and self.whole.value}
+
     @staticmethod
     def _head(page, text, top=16):
         ttk.Label(page, text=text, style="Section.TLabel").pack(anchor="w", pady=(top, 8))
@@ -417,7 +431,7 @@ class Editor:
 
 
 class CommandEditor(Editor):
-    WHAT, LIST = "command", "commands"
+    WHAT, LIST, HIGH = "command", "commands", 800
 
     def _starts(self, page):
         item = self.item
@@ -427,10 +441,11 @@ class CommandEditor(Editor):
         self.wait = Choice(self._row(page, "Wait"), WAITS, item["wait"], 23, unknown=lambda n: f"{n} seconds")
         for box in (self.who, self.wait):
             box.pack(side="right")
+        self._keywords(page)
 
     def _started(self):
         name = word(self.name.get())
-        return {"name": name, "also": [one for one in words(self.also.get()) if one != name], "who": self.who.value, "wait": self.wait.value}
+        return {"name": name, "also": [one for one in words(self.also.get()) if one != name], **self._said(), "who": self.who.value, "wait": self.wait.value}
 
     def _problem(self, now):
         chat = self.plugin.chat
@@ -438,7 +453,8 @@ class CommandEditor(Editor):
             return "Type the command, such as !hug."
         if self.new and len(chat.list) >= MOST:
             return "There are too many commands."
-        return next(filter(None, (chat.problem(name, self.item) for name in (now["name"], *now["also"]))), "") or super()._problem(now)
+        return next(filter(None, (chat.problem(name, self.item) for name in (now["name"], *now["also"]))), "") or \
+            self.plugin.keywords.problem(now["says"], self.item) or super()._problem(now)
 
 
 class TimerEditor(Editor):
@@ -480,6 +496,9 @@ class StandardEditor(Editor):
         self.wait = Choice(self._row(page, "Wait"), WAITS, one["wait"], 23, unknown=lambda n: f"{n} seconds")
         for box in (self.who, self.wait):
             box.pack(side="right")
+        self.says = None
+        if one["id"] not in NOT:
+            self._keywords(page)
         self.each = tk.BooleanVar(self.win, one["each"])
         self.ticks = {key: tk.BooleanVar(self.win, value) for key, (_, value) in one.get("ticks", {}).items()}
         for text, var in (("The wait is for each viewer", self.each), *((one["ticks"][key][0], var) for key, var in self.ticks.items())):
@@ -517,7 +536,7 @@ class StandardEditor(Editor):
 
     def now(self):
         name = word(self.name.get())
-        return {"name": name, "also": [one for one in words(self.also.get()) if one != name], "who": self.who.value, "wait": self.wait.value,
+        return {"name": name, "also": [one for one in words(self.also.get()) if one != name], **self._said(), "who": self.who.value, "wait": self.wait.value,
                 "each": bool(self.each.get()), "do": [card.get() for card in self.cards],
                 "ticks": {key: bool(var.get()) for key, var in self.ticks.items()}}
 
@@ -526,6 +545,7 @@ class StandardEditor(Editor):
             return "Type the command, such as !sr."
         names = [name for name in (now["name"], *now["also"]) if name != self.item["name"].casefold()]
         return next(filter(None, (self.plugin.chat.problem(name, self.item) for name in names)), "") or \
+            self.plugin.keywords.problem(now["says"], self.item) or \
             next(filter(None, (card.problem() for card in self.cards)), "")
 
     def try_it(self):

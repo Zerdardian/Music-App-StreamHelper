@@ -1,6 +1,6 @@
 """The commands in chat. The Twitch plugin does the talking: plugin.py is a guest of its extras.py.
 
-A command is an item (see actions.py) with "name" (such as "!hug"), "also" (its other names), "who" and "wait" (seconds).
+A command is an item (see actions.py) with "name" (such as "!hug"), "also" (its other names), "says" and "whole" (see keywords.py), "who" and "wait" (seconds).
 """
 
 import time
@@ -27,7 +27,7 @@ def words(text):
 
 
 def new_command(name, *actions, **values):
-    return new_item(**{"name": name, "also": [], "who": "all", "wait": 10, "do": list(actions), **values})
+    return new_item(**{"name": name, "also": [], "says": [], "whole": False, "who": "all", "wait": 10, "do": list(actions), **values})
 
 
 class Commands:
@@ -57,7 +57,7 @@ class Commands:
                 message["answer"](self._from_chat(name, rest))
             return
         command = self.find(name)
-        if command is None or not command["on"] or not self._may(command["who"], message) or \
+        if command is None or not command["on"] or not self.may(command["who"], message) or \
                 settings["live_commands"] and not self.plugin.live:
             return
         if not (mod and settings["mods_free"]):
@@ -70,7 +70,7 @@ class Commands:
         Run(self.plugin, command, message["user"], rest, message["answer"]).start()
 
     @staticmethod
-    def _may(who, message):
+    def may(who, message):
         if "broadcaster" in message["roles"] or who != "me" and message["mod"]:
             return True
         return not message["blocked"] and (who == "all" or bool(message["roles"] & ROLES.get(who, set())))

@@ -4,6 +4,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     actions.py    what a command or timer does: say something, count, play a sound, …; and the counters
     words.py      the {words} in texts
     commands.py   the commands, also changing them from chat
+    keywords.py   commands that also answer to something that's said
     standard.py   the commands of the Twitch plugin and Sound effects, which are in the same list
     timers.py     the timers
     examples.py   commands and timers to start from, and reading those of another bot
@@ -19,6 +20,7 @@ import time
 
 from .actions import Counters
 from .commands import Commands
+from .keywords import Keywords
 from .settings import PAGES, SettingsPages
 from .standard import Standard
 from .timers import Timers
@@ -53,6 +55,7 @@ class StreamHelper:
         self.counters = Counters(self)
         self.standard = Standard(self)
         self.chat = Commands(self)
+        self.keywords = Keywords(self)
         self.timers = Timers(self)
         self._look()
 
@@ -170,6 +173,9 @@ class StreamHelper:
 
     def rule(self, word, message):
         return self.standard.rule(word, message)
+
+    def keyword(self, message):
+        return self.keywords.heard(message)
 
     def worked(self, word, rest, message, values):
         self.standard.worked(word, rest, message, values)
