@@ -2,7 +2,7 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
-**1.0.0** (2026-12-20)
+**0.9.0** (2026-12-20)
 - Your own commands in chat: what they say (one of several texts if you like), other names, who can use them, and how long they wait.
 - Every command in one list: !sr, !song and the others of Twitch, and !sound and the commands of Sound effects, are between your own.
   Change their name, give them other names, choose who can use them and how long they wait, and add things that happen after it worked.
@@ -68,4 +68,4 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - Examples to start from, and importing commands from a text or CSV file. The words of Nightbot, StreamElements and Streamer.bot are
   changed into ours.
 - “Pause everything” on the page Overview, and “Try it” in the window of each command, timer and reward.
-- Needs Music Player 1.21.0.
+- Needs Music Player 1.21.1.

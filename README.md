@@ -28,7 +28,7 @@ program next to it.
 
 ## Install
 
-It needs Music Player 1.21.0 or newer.
+It needs Music Player 1.21.1 or newer.
 
 1. Press **Code › Download ZIP** on this page.
 2. In the player, open **Settings › Plugins › Downloaded**, press **Add a plugin…** and choose that file.
