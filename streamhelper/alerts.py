@@ -45,7 +45,7 @@ MOST_PICTURES = 60
 LEAST = {"sub": "months", "gift": "subs", "bits": "Bits", "raid": "viewers"}   # what "least" counts
 AMOUNT = {"sub": "months", "gift": "number", "bits": "bits", "raid": "number"}
 BIGGEST_FIRST = {"raid": 5, "goal": 4, "gift": 3, "bits": 2, "sub": 1, "follow": 0}
-RULES = {"one_by_one": True, "together": True, "softer": True, "hold_break": True, "automod": True, "sounds_here": False}
+RULES = {"one_by_one": True, "together": True, "softer": True, "hold_break": True, "automod": True, "sounds_here": False, "pictures": True}
 # What Twitch has to allow (see the plugin Twitch's account.py): raids need nothing.
 SCOPES = {"follow": ("moderator:read:followers",), "sub": ("channel:read:subscriptions",), "gift": ("channel:read:subscriptions",),
           "bits": ("bits:read",), "goal": ("channel:read:goals",)}
@@ -262,7 +262,7 @@ class Alerts:
         """First the viewer's profile picture from Twitch, if there is one (not too long)."""
         name, channel = about["user"], getattr(self.plugin.twitch, "channel", None)
         key = name.casefold()
-        if not name or name == ANONYMOUS or channel is None or self.obs is None:
+        if not name or name == ANONYMOUS or channel is None or self.obs is None or not self.rule("pictures"):
             self._show(about, one, told, test, queued)
             return
         if key in self._pictures:
