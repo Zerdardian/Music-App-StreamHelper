@@ -27,6 +27,7 @@ What's new in the Stream helper plugin for Music Player, newest first.
   wait for each other. Needs OBS overlay 1.6.0, connected with OBS (its page Scenes).
 - While OBS isn't connected, or a source isn't there anymore, a reward with something in OBS gives the points back, and one for Bits
   is paused. “Put everything back in OBS” on the page Overview is there in case something stayed changed.
+- “OBS: show or hide a source” can also toggle it: a command that shows it the first time and hides it the next.
 - If … then … otherwise: do something only when it's true, such as “if {obs.scene} is Gameplay”. Compare texts or numbers, see if
   something is empty, or if somebody is a mod, a sub or follows you. More tests together with “and also”, and an If inside an If.
 - Variables: {var.deaths}, {var.boss} and your own, for every command, timer and reward. “Set a variable” changes one (becomes, goes

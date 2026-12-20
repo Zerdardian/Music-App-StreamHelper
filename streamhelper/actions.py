@@ -10,7 +10,7 @@ An action is a dict with "do" and:
     next        (the next song)
 In OBS, done by OBS overlay (see its effects.py; scene "" is the scene that's on; seconds: how long, before it goes back):
     effect      look (shake, zoom, flip, gray, spin or small), scene, source, seconds
-    source      scene, source, show (True or False), seconds (0: it stays)
+    source      scene, source, show (True, False or "toggle": the other way round), seconds (0: it stays)
     filter      source, filter, on, seconds (0: it stays)
     scene       scene, seconds (0: it stays)
     media       scene, source (a video: it plays, and is hidden at the end)

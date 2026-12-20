@@ -100,7 +100,7 @@ class ObsCard:
         self.get = lambda: {"do": "effect", "look": look.value, "scene": scene.value, "source": source.value, "seconds": seconds.value}
 
     def _source(self):
-        show = self._top({True: "Show it", False: "Hide it"}, self.action["show"], 10)
+        show = self._top({True: "Show it", False: "Hide it", "toggle": "Toggle it"}, self.action["show"], 10)
         scene, source = self._place(self._row())
         seconds = self._seconds(self._row(), self.action["seconds"], never=True)
         self._obs_note()
