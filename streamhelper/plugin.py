@@ -12,7 +12,8 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     rewards.py    all rewards for channel points and Bits, also those of other plugins
     examples.py   commands and timers to start from, and reading those of another bot
     alerts.py     follows, subs, raids and so on: shown in the OBS overlay's own source
-    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards and Alerts (alertpage.py)
+    events.py     what happened: on the page Events and in a block (eventpage.py), and in OBS
+    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards, Alerts (alertpage.py) and Events
     alerteditor.py  the window of one alert
     rewardpage.py that last one, and the block with rewards that wait for the user
     editor.py     the window to change a command or timer
@@ -27,10 +28,12 @@ import time
 
 from .actions import Counters, every
 from .alerts import Alerts
+from .events import Events
 from .commands import Commands
 from .obscard import needs_obs
 from .keywords import Keywords
 from .ours import OurCommands
+from .eventpage import EventsBlock
 from .rewardpage import WaitingBlock
 from .rewards import Rewards
 from .settings import PAGES, SettingsPages
@@ -67,6 +70,8 @@ DEFAULTS = {
     "alerts": {},               # see alerts.py
     "alert_rules": {},
     "last_alerts": {},          # {last.follower} and so on
+    "events": [],               # what happened, see events.py
+    "event_rules": {},
 }
 
 
@@ -78,9 +83,11 @@ class StreamHelper:
         self._last = {}                 # texts -> the one that was picked the last time
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
-                         "alert_rules": {}, "last_alerts": {}, **api.load_settings({})}
+                         "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {},
+                         **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
+        self.event_log = Events(self)
         self.alert_list = Alerts(self)
         self.standard = Standard(self)
         self.stream_commands = StreamCommands(self)
@@ -167,6 +174,7 @@ class StreamHelper:
             effects.use(self.api.id, self.api.id not in effects.wanted)
         self.rewards_list.look_again()
         self.alert_list.look_again()
+        self.event_log.to_obs()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
             self.save_soon()
@@ -227,6 +235,7 @@ class StreamHelper:
         return self.keywords.heard(message)
 
     def worked(self, word, rest, message, values):
+        self.event_log.command(word, rest, message["user"], values)
         self.standard.worked(word, rest, message, values)
 
     def needs(self):
@@ -254,18 +263,29 @@ class StreamHelper:
     powerup_synced = reward_synced
 
     def reward_used(self, key, use):
+        self._log_reward(key, use)
         self.rewards_list.used(key, use)
 
     def powerup_used(self, key, use):
+        self._log_reward(key, use, use["bits"])
         self.rewards_list.used(key, use, use["bits"])
+
+    def _log_reward(self, key, use, bits=0):
+        item = self.item(key)
+        if item is not None and not use.get("late"):
+            self.event_log.reward(use["user"], item["name"], bits or item["price"], bool(bits))
 
     def powerups_linked(self):
         return [iid.partition(":")[2] for iid, item in self.settings["after_rewards"].items() if iid.startswith("linked:") and item["do"]]
 
     def linked_used(self, twitch_id, use):
+        self.event_log.reward(use["user"], use["title"], use["bits"], True)
         self.rewards_list.linked_used(twitch_id, use)
 
     def reward_worked(self, owner, key, use, values):
+        one = self.rewards_list.get(f"{owner}:{key}")
+        if one is not None:
+            self.event_log.reward(use["user"], one["name"], one["price"], one["bits"], (values or {}).get("sound", ""))
         self.rewards_list.worked(owner, key, use, values)
 
     def commands(self):
@@ -311,6 +331,7 @@ def activate(api):
     _plugin = StreamHelper(api)
     api.add_settings(PAGES, _plugin.make_pages)
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)
+    api.add_block("events", "Events", lambda block: EventsBlock(_plugin, block), place="side", height=160)
 
 
 def deactivate(api):

@@ -176,6 +176,7 @@ class Alerts:
         if kind not in KINDS:
             return
         self._remember(about)
+        self.plugin.event_log.alert(about)
         one, now = self.get(kind), time.time()
         if kind == "raid":
             self._raid_at = now
@@ -189,6 +190,12 @@ class Alerts:
             return
         if len(self.waiting) < MOST_WAITING:
             self.waiting.append(about)
+        self._next()
+
+    def again(self, about):
+        """From the list of events: once more, also if it's off."""
+        if len(self.waiting) < MOST_WAITING:
+            self.waiting.append(dict(about))
         self._next()
 
     def try_it(self, kind, item=None, told=lambda text: None):

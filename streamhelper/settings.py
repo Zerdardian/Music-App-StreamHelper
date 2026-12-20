@@ -1,4 +1,5 @@
-"""The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers, Rewards (see rewardpage.py) and Alerts (alertpage.py)."""
+"""The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers, Rewards (see rewardpage.py), Alerts (alertpage.py) and
+Events (eventpage.py)."""
 
 import tkinter as tk
 import time
@@ -10,14 +11,15 @@ from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM, MODS
 from .alertpage import AlertsPage
+from .eventpage import EventsPage
 from .rewardpage import RewardsPage
 from .rewards import ago
 from .words import var_name
 from .table import Filter, Table
 from .timers import new_timer
 
-PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts")
-OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE = range(5)
+PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events")
+OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE = range(6)
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
@@ -61,10 +63,14 @@ class SettingsPages:
         self._timers(host.frames[TIMERS_PAGE])
         self.rewards = RewardsPage(self, host.frames[REWARDS_PAGE])
         self.alerts = AlertsPage(self, host.frames[ALERTS_PAGE])
+        self.events = EventsPage(self, host.frames[EVENTS_PAGE])
         self.refresh()
 
     def shown(self, index):
         self.refresh()
+
+    def events_changed(self):
+        self.events.events_changed()
 
     def closed(self):
         self.plugin.page = None
@@ -410,6 +416,7 @@ class SettingsPages:
         self.from_chat.configure(text=f"Mods and you can type this in chat:\n{how}" if how else "Those commands are off: they're on the tab Mods.")
         self.rewards.refresh(text, color)
         self.alerts.refresh()
+        self.events.refresh()
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):
             self.cards[index].configure(text=f"{len([i for i in settings[name] + (plugin.standard.list if name == 'commands' else []) if i['on']])} on")

@@ -66,6 +66,7 @@ class Commands:
                 self._used.clear()
             self._used[viewer] = now
         said = self.plugin.keywords.take_said(name, message) if not rest else None
+        self.plugin.event_log.command(command["name"], rest, message["user"])
         Run(self.plugin, command, message["user"], rest, message["answer"], roles=message["roles"], said=said).start()
 
     @staticmethod
