@@ -16,6 +16,8 @@ program next to it.
   zoom, spin or flip your camera, without making anything in OBS first. It all goes back by itself.
 - **If … otherwise**, such as “if {obs.scene} is Gameplay”, and **variables** such as {var.deaths} that every command can change and
   use, kept when the player closes.
+- **Alerts** for follows, subs, gifted subs, raids, Bits and goals, in their own OBS source, with a sound and whatever else you
+  want to happen after them. {last.follower} and the like remember who it was.
 - **Counters**, with {count} in a text. They can start again with every stream, have a number for each game, and be shared by more
   commands.
 - **Words** that are filled in: {user}, {target}, {song}, {game}, {uptime}, {random:1-6} and more. Type { to see them all.

@@ -35,6 +35,15 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - More words: {1}, {2} … for the words typed after a command, {obs.scene} for the scene that's on, and {obs.live}.
 - A command that a keyword starts gets the message too: {text} is the whole message, and {target} the first @name in it.
 - The list of words left in the windows is gone: type { in a text for all of them.
+- Alerts on your stream for a new follower, a sub, gifted subs, a raid, Bits and a reached goal, on the new page Alerts. They have
+  their own source in OBS (OBS overlay 1.6.0), apart from the alerts of Sound effects. Choose for each how it looks, its text and its
+  sound, and what happens after it: the same list as a command, such as a message or an effect in OBS. Also: only from so many
+  months, Bits or viewers, resubs or not, and a shoutout for a raid.
+- Alerts come one after another, the biggest first, and the music is softer meanwhile. A raid or many gifted subs count as one
+  alert, they wait during “Break…”, and a name that Twitch's AutoMod stops is shown as “Someone”. Tick “Also show the sounds of
+  Sound effects here” for one source for everything.
+- {last.follower}, {last.sub}, {last.gift}, {last.raid}, {last.bits} and {last.bits_amount}: who it was the last time, for every
+  text, also a text in OBS.
 - Counters that can start again with every stream, have a number for each game, and be shared by more commands.
 - Mods can add, change and remove commands in chat, with !addcom, !editcom and !delcom. Those are in the list too: change their
   names and what they answer, or make them only for you.

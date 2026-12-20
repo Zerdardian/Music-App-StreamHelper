@@ -11,7 +11,9 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     timers.py     the timers
     rewards.py    all rewards for channel points and Bits, also those of other plugins
     examples.py   commands and timers to start from, and reading those of another bot
-    settings.py   the pages in Settings: Overview, Commands, Timers and Rewards
+    alerts.py     follows, subs, raids and so on: shown in the OBS overlay's own source
+    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards and Alerts (alertpage.py)
+    alerteditor.py  the window of one alert
     rewardpage.py that last one, and the block with rewards that wait for the user
     editor.py     the window to change a command or timer
     rewardeditor.py  and that for a reward
@@ -24,6 +26,7 @@ import random
 import time
 
 from .actions import Counters, every
+from .alerts import Alerts
 from .commands import Commands
 from .obscard import needs_obs
 from .keywords import Keywords
@@ -61,6 +64,9 @@ DEFAULTS = {
     "keep_apart": True,         # never two within
     "apart": 5,                 # minutes
     "live_at": 0,               # when we last knew that the channel was live (time.time())
+    "alerts": {},               # see alerts.py
+    "alert_rules": {},
+    "last_alerts": {},          # {last.follower} and so on
 }
 
 
@@ -71,9 +77,11 @@ class StreamHelper:
         self._save = self._live = False
         self._last = {}                 # texts -> the one that was picked the last time
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
-                         "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], **api.load_settings({})}
+                         "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
+                         "alert_rules": {}, "last_alerts": {}, **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
+        self.alert_list = Alerts(self)
         self.standard = Standard(self)
         self.stream_commands = StreamCommands(self)
         self.ours = OurCommands(self, self.stream_commands.does)
@@ -158,6 +166,7 @@ class StreamHelper:
         if effects is not None and (self.api.id in effects.wanted) != self.uses_obs():
             effects.use(self.api.id, self.api.id not in effects.wanted)
         self.rewards_list.look_again()
+        self.alert_list.look_again()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
             self.save_soon()
@@ -181,7 +190,7 @@ class StreamHelper:
         return self.api.shared("soundeffects", "player")
 
     @property
-    def alerts(self):
+    def obs_alerts(self):
         """The alerts of the OBS overlay, or None."""
         alerts = self.api.shared("obs", "alerts")
         return alerts if hasattr(alerts, "variations") else None
@@ -193,7 +202,7 @@ class StreamHelper:
         return effects if hasattr(effects, "do") else None
 
     def uses_obs(self):
-        them = (*self.items, *self.settings["after_rewards"].values(), *self.settings["standard"].values())
+        them = (*self.items, *self.settings["after_rewards"].values(), *self.settings["standard"].values(), *self.settings["alerts"].values())
         return any(needs_obs(action) for item in them for action in every(item.get("do", ())))
 
     def request_word(self):
@@ -221,7 +230,13 @@ class StreamHelper:
         self.standard.worked(word, rest, message, values)
 
     def needs(self):
-        return self.ours.needs()
+        return self.ours.needs() | self.alert_list.needs()
+
+    def alerts(self):
+        return self.alert_list.wanted()
+
+    def alert(self, about):
+        self.alert_list.heard(about)
 
     def needs_changed(self):
         if hasattr(self.twitch, "needs_changed"):
@@ -283,6 +298,7 @@ class StreamHelper:
     def close(self):
         if self._save:
             self.save()
+        self.alert_list.close()
         if self.twitch is not None:
             self.twitch.leave(self.api.id)
 

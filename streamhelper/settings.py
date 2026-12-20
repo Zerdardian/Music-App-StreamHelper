@@ -1,4 +1,4 @@
-"""The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers and Rewards (see rewardpage.py)."""
+"""The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers, Rewards (see rewardpage.py) and Alerts (alertpage.py)."""
 
 import tkinter as tk
 import time
@@ -9,14 +9,15 @@ from .commands import WHO, new_command
 from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM, MODS
+from .alertpage import AlertsPage
 from .rewardpage import RewardsPage
 from .rewards import ago
 from .words import var_name
 from .table import Filter, Table
 from .timers import new_timer
 
-PAGES = ("Overview", "Commands", "Timers", "Rewards")
-OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE = range(4)
+PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts")
+OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE = range(5)
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
@@ -59,6 +60,7 @@ class SettingsPages:
         self._commands(host.frames[COMMANDS_PAGE])
         self._timers(host.frames[TIMERS_PAGE])
         self.rewards = RewardsPage(self, host.frames[REWARDS_PAGE])
+        self.alerts = AlertsPage(self, host.frames[ALERTS_PAGE])
         self.refresh()
 
     def shown(self, index):
@@ -368,6 +370,7 @@ class SettingsPages:
 
     def time_passed(self):
         self.rewards.fill_waiting()
+        self.alerts.time_passed()
         self.timer_table.fill([{"id": t["id"], "on": t["on"], "cells": [
             t["name"], f"{t['every']} min", f"{t['after']} msg" if t["after"] else "–", says(t), chips(t), self.plugin.timers.next(t)]}
             for t in self.plugin.settings["timers"]])
@@ -406,13 +409,14 @@ class SettingsPages:
         self._show_needs()
         self.from_chat.configure(text=f"Mods and you can type this in chat:\n{how}" if how else "Those commands are off: they're on the tab Mods.")
         self.rewards.refresh(text, color)
+        self.alerts.refresh()
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):
             self.cards[index].configure(text=f"{len([i for i in settings[name] + (plugin.standard.list if name == 'commands' else []) if i['on']])} on")
         self.uses.configure(text="\n".join((
             f"Twitch: your chat ({'connected' if plugin.connected else 'not connected'})",
             f"Sound effects: the sounds ({'on' if plugin.player is not None else 'off, or older than 1.1.0'})",
-            f"OBS overlay: the alerts ({'on' if plugin.alerts is not None else 'off'}), and what happens in OBS "
+            f"OBS overlay: the alerts ({'on' if plugin.obs_alerts is not None else 'off'}), and what happens in OBS "
             f"({'connected' if plugin.effects is not None and plugin.effects.connected else 'not connected' if plugin.effects else 'off, or older than 1.6.0'})")))
         self.apart.set(f"{settings['apart']} minutes")
         self._fill_commands()

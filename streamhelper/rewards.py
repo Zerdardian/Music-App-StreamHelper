@@ -184,7 +184,7 @@ class Rewards:
                 why = "the plugin Sound effects is off" if player is None else player.problem(action["what"])
                 if why and (now or not why.startswith("too many")):
                     return why
-            if action["do"] == "alert" and self.plugin.alerts is None:
+            if action["do"] == "alert" and self.plugin.obs_alerts is None:
                 return "the plugin OBS overlay is off"
             if needs_obs(action):
                 effects = self.plugin.effects

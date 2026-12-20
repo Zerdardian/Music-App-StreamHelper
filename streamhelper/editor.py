@@ -12,6 +12,7 @@ from .keywords import NOT, sentences
 from .obscard import ObsCard, needs_obs, obs_problem
 from .textbox import TextBox, entry
 from .textcard import TextCard
+from .alerts import LAST
 from .words import ALWAYS, OBS, VIEWER, var_name, var_words
 
 SIZE = (960, 700)
@@ -151,7 +152,7 @@ class Card(ObsCard):
         self.get = lambda: {"do": "sound", "what": what.value, "name": what.get() if what.value != "all" else ""}
 
     def _alert(self):
-        alerts, action = self.editor.plugin.alerts, self.action
+        alerts, action = self.editor.plugin.obs_alerts, self.action
         looks = {**(alerts.variations if alerts is not None else OFF_LOOKS), ANY: "A different one each time"}
         look = Choice(self.head, looks, action["look"], 22, unknown=lambda look: look.capitalize())
         look.pack(side="right", padx=8)
@@ -419,7 +420,7 @@ class Editor:
 
     @property
     def more_words(self):
-        return [*OBS, *var_words(self.plugin.variables.all)[:MOST_VAR_WORDS]]
+        return [*OBS, *LAST, *var_words(self.plugin.variables.all)[:MOST_VAR_WORDS]]
 
     def knows_words(self, box):
         self.plugin.api.field_menu(box, self.words)

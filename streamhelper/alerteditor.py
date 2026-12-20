@@ -1,0 +1,129 @@
+"""The window of one alert (see alerts.py): on the left when it's shown and how, on the right what happens after it, the same list as
+for a command."""
+
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from .alerts import KINDS, LAST, LEAST, WORDS
+from .editor import LEFT, Choice, Editor
+from .textbox import entry
+from .words import ALWAYS
+
+YELLOW = "#f2b84b"
+TICKS = {"sub": ("again", "Also again (a resub)"), "raid": ("shoutout", "With a shoutout for them")}
+
+
+class AlertEditor(Editor):
+    WHAT, START, REPLY, VIEWER, NUMBER, BEGIN = "alert", "WHEN", False, False, 2, ()
+
+    def __init__(self, plugin, over, kind):
+        self.kind, self.alerts = kind, plugin.alert_list
+        super().__init__(plugin, over, self.alerts.get(kind))
+
+    @property
+    def words(self):
+        return [*WORDS[self.kind], *ALWAYS, *self.more_words]
+
+    # ------------------------------------------------------------ the left side
+    def _starts(self, page):
+        one = self.item
+        self.on = tk.BooleanVar(self.win, one["on"])
+        ttk.Checkbutton(page, text="On", variable=self.on, takefocus=0).pack(anchor="w", pady=(0, 4))
+        self.tick = None
+        if self.kind in TICKS:
+            key, text = TICKS[self.kind]
+            self.tick = tk.BooleanVar(self.win, one[key])
+            ttk.Checkbutton(page, text=text, variable=self.tick, takefocus=0).pack(anchor="w", pady=(0, 4))
+        self.least = None
+        if self.kind in LEAST:
+            row = ttk.Frame(page)
+            row.pack(fill="x", pady=(2, 4))
+            ttk.Label(row, text="Only from").pack(side="left")
+            self.least = entry(self.colors, row, str(one["least"] or ""), 6)
+            self.least.pack(side="left", padx=8, ipady=3)
+            ttk.Label(row, text=f"{LEAST[self.kind]}  (empty: always)").pack(side="left")
+        if self.kind == "goal":
+            ttk.Label(page, style="Muted.TLabel", text="When a goal of followers or subs is reached, that you made on Twitch.").pack(anchor="w")
+
+    def _more(self, left):
+        one, alerts = self.item, self.alerts
+        self._head(left, "THE ALERT")
+        self.look = Choice(self._row(left, "Looks like"), alerts.looks(), one["look"], 23)
+        self.look.pack(side="right")
+        self.name = self._field(left, "Text", one["text"])
+        self.knows_words(self.name)
+        row = self._row(left, "Sound")
+        ttk.Button(row, text="Try", takefocus=0, width=5, command=self._try_sound).pack(side="right")
+        sound = alerts.sound_of(one) or one["sound"]
+        self.sound = Choice(row, alerts.sounds(), sound, 17, unknown=lambda v: v[5:] + " (not there)" if v.startswith("find:") else "A sound that's gone")
+        self.sound.pack(side="right", padx=(0, 6))
+        self._head(left, "NEW WORDS, KEPT BY THEMSELVES")
+        box = tk.Frame(left, bg=self.colors["PANEL"], padx=10, pady=8)
+        box.pack(fill="x")
+        for n, (name, about) in enumerate(LAST):
+            tk.Label(box, text="{%s}" % name, bg=self.colors["PANEL"], fg=self.colors["ACCENT"], font=("Segoe UI", 9)).grid(row=n, column=0, sticky="w")
+            tk.Label(box, text=about, bg=self.colors["PANEL"], fg=self.colors["FG"], font=("Segoe UI", 9)).grid(row=n, column=1, sticky="w", padx=(14, 0))
+        ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left",
+                  text="{last.…} is filled in by the alerts, for everything: commands, timers, rewards, and a text in OBS. "
+                       "{var.…} stays for your own variables only.").pack(anchor="w", pady=(8, 0))
+
+    def _try_sound(self):
+        player, sound = self.plugin.player, self.sound.value
+        if player is not None and sound and not sound.startswith("find:"):
+            player.play(sound, self.plugin.streamer)
+
+    # ------------------------------------------------------------ the right side
+    def _first(self):
+        c = self.colors
+        card = tk.Frame(self.inside, bg=c["PANEL"])
+        card.pack(fill="x", pady=(0, 6))
+        tk.Frame(card, bg=YELLOW, width=3).pack(side="left", fill="y")
+        inside = tk.Frame(card, bg=c["PANEL"], padx=12, pady=9)
+        inside.pack(side="left", fill="both", expand=True)
+        tk.Label(inside, text="1", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 10)).pack(side="left")
+        tk.Label(inside, text="The alert", bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).pack(side="left", padx=8)
+        tk.Label(inside, text="always first: as chosen on the left", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9)).pack(side="right")
+
+    def _left_button(self, buttons):
+        ttk.Button(buttons, text="Back to standard…", command=self._reset).pack(side="left")
+
+    def _reset(self):
+        if messagebox.askyesno("Back to standard", f"Make “{KINDS[self.kind]}” as it was at first, with nothing after the alert?", parent=self.win):
+            self.close()
+            self.alerts.reset(self.kind)
+
+    # ------------------------------------------------------------ done
+    def now(self):
+        now = {"do": [card.get() for card in self.cards], "on": self.on.get(), "look": self.look.value,
+               "text": " ".join(self.name.get().split())[:200], "sound": self.sound.value}
+        if self.tick is not None:
+            now[TICKS[self.kind][0]] = self.tick.get()
+        if self.least is not None:
+            digits = "".join(c for c in self.least.get() if c.isdigit())[:7]
+            now["least"] = int(digits or 0)
+        return now
+
+    def _problem(self, now):
+        return next(filter(None, (card.problem() for card in self.cards)), "")
+
+    def try_it(self):
+        self.wrong.configure(text="")
+        told = []
+
+        def say(text):
+            told.append(text)
+            if self.win.winfo_exists():
+                self.told.configure(text="\n".join(told[-4:]))
+        self.told.configure(text="")
+        self.alerts.try_it(self.kind, {**self.item, **self.now()}, say)
+        if not told:
+            say("Done.")
+
+    def save(self):
+        now = self.now()
+        problem = self._problem(now)
+        if problem:
+            self.wrong.configure(text=problem)
+            return
+        self.close()
+        self.alerts.change(self.kind, now)

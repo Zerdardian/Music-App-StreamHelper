@@ -1,0 +1,209 @@
+"""The page Alerts in Settings: the OBS overlay's own source for them, and a row for each kind (see alerts.py). Clicking its name opens
+its window (alerteditor.py)."""
+
+import tkinter as tk
+from tkinter import ttk
+
+from .alerts import KINDS, LEAST
+from .editor import Choice
+from .textbox import entry
+
+ORANGE, GREEN, YELLOW = "#e0a030", "#1db954", "#f2b84b"
+WIDTH = 600
+RULES = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…” and show them after"),
+         ("together", "A raid or many gifts count as one alert"), ("automod", "Don't show names that Twitch's AutoMod stops"),
+         ("softer", "Make the music softer meanwhile"), ("sounds_here", "Also show the sounds of Sound effects here"))
+ALSO = {"say": "Say", "sound": "Sound", "alert": "Alert", "if": "If", "var": "Variable", "next": "Music", "wait": "Wait",
+        "count": "Count", "set": "Count"}
+
+
+def what_more(one):
+    """The line under its name."""
+    kind = one["kind"]
+    parts = [{"sub": "also again" if one["again"] else "only new ones", "raid": "with a shoutout" if one["shoutout"] else "",
+              "goal": "followers or subs"}.get(kind, "")]
+    if kind in LEAST and one["least"]:
+        parts.append(f"from {one['least']} {LEAST[kind]}")
+    also = list(dict.fromkeys(ALSO.get(action["do"], "OBS") for action in one["do"]))
+    if also:
+        parts.append("then " + ", ".join(also))
+    return ", ".join(part for part in parts if part)
+
+
+class AlertsPage:
+    def __init__(self, pages, page):
+        self.pages, self.plugin, self.win, self.colors = pages, pages.plugin, pages.win, pages.colors
+        self.alerts = self.plugin.alert_list
+        c = self.colors
+        self.needs = ttk.Frame(page)
+        self.needs_text = ttk.Label(self.needs, foreground=ORANGE, wraplength=WIDTH - 120, justify="left")
+        self.needs_text.pack(side="left")
+        self.allow = ttk.Button(self.needs, takefocus=0, command=lambda: self.plugin.twitch is not None and self.plugin.twitch.ask_permission())
+        self.allow.pack(side="right")
+        self.needs.pack(fill="x", pady=(0, 10))
+
+        box = tk.Frame(page, bg=c["PANEL"])
+        box.pack(fill="x")
+        tk.Frame(box, bg=YELLOW, width=3).pack(side="left", fill="y")
+        inside = tk.Frame(box, bg=c["PANEL"], padx=14, pady=10)
+        inside.pack(side="left", fill="both", expand=True)
+        inside.columnconfigure(1, weight=1)
+        tk.Label(inside, text="Its own source", bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", padx=(0, 18))
+        self.link = entry(c, inside, "", 30)
+        self.link.configure(readonlybackground=c["BG"], font=("Consolas", 10))
+        self.link.grid(row=0, column=1, sticky="ew", ipady=3)
+        self.copy = ttk.Button(inside, text="Copy link", takefocus=0, command=self._copy)
+        self.copy.grid(row=0, column=2, padx=(10, 0))
+        self.style = ttk.Button(inside, text="Style…", takefocus=0, command=self._style)
+        self.style.grid(row=0, column=3, padx=(8, 0))
+        tk.Label(inside, text="Add it in OBS as a Browser source (1920 × 1080). Apart from the alerts of Sound effects: its own place, size, "
+                 "side and style.", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), wraplength=440, justify="left").grid(
+                 row=1, column=1, columnspan=3, sticky="w", pady=(6, 0))
+        self.seen = tk.Label(inside, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9))
+        self.seen.grid(row=2, column=1, columnspan=3, sticky="w", pady=(2, 0))
+
+        table = ttk.Frame(page)
+        table.pack(fill="x", pady=(12, 0))
+        table.columnconfigure(3, weight=1)
+        for column, text in enumerate(("", "WHEN", "LOOKS LIKE", "TEXT", "SOUND")):
+            ttk.Label(table, text=text, style="Section.TLabel").grid(row=0, column=column, sticky="w", padx=(0, 8), pady=(0, 4))
+        self.rows = {}
+        for n, kind in enumerate(KINDS, 1):
+            self.rows[kind] = self._row(table, n, kind)
+
+        ticks = ttk.Frame(page)
+        ticks.pack(fill="x", pady=(14, 0))
+        ticks.columnconfigure((0, 1), weight=1, uniform="half")
+        self.rule_vars = {}
+        for n, (name, text) in enumerate(RULES):
+            var = self.rule_vars[name] = tk.BooleanVar(self.win, self.alerts.rule(name))
+            ttk.Checkbutton(ticks, text=text, variable=var, takefocus=0, command=lambda name=name, var=var: self.alerts.change_rule(name, var.get())
+                            ).grid(row=n // 2, column=n % 2, sticky="w", pady=(0, 4))
+        note = tk.Frame(page, bg=c["PANEL"])
+        note.pack(fill="x", pady=(10, 0))
+        tk.Frame(note, bg=c["ACCENT"], width=3).pack(side="left", fill="y")
+        tk.Label(note, bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 9), wraplength=WIDTH, justify="left", padx=12, pady=8,
+                 text="Sound effects keeps its own source (/alert), as now. Put both in a scene, or only one: an alert of the one never waits for "
+                      "the other. The CSS of this source is apart too: Styling › Events, with body.follow, body.sub, body.raid…").pack(side="left")
+        self.told = ttk.Label(page, style="Muted.TLabel", wraplength=WIDTH, justify="left")
+        self.told.pack(anchor="w", pady=(8, 0))
+        self.refresh()
+
+    def _row(self, table, n, kind):
+        c, one = self.colors, self.alerts.get(kind)
+        on = tk.BooleanVar(self.win, one["on"])
+        stripe = tk.Frame(table, bg=YELLOW, width=3)
+        stripe.grid(row=n, column=0, sticky="nsw", pady=3)
+        ttk.Checkbutton(table, variable=on, takefocus=0, command=lambda: self._change(kind, on=on.get())).grid(row=n, column=0, padx=(10, 4))
+        name = tk.Frame(table, bg=c["BG"], cursor="hand2")
+        name.grid(row=n, column=1, sticky="w", padx=(0, 12))
+        title = tk.Label(name, text=KINDS[kind], bg=c["BG"], fg=c["FG"], font=("Segoe UI", 10), cursor="hand2")
+        title.pack(anchor="w")
+        under = tk.Label(name, bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 8), cursor="hand2")
+        under.pack(anchor="w")
+        for widget in (name, title, under):
+            widget.bind("<Button-1>", lambda e: self.open(kind))
+        look = Choice(table, self.alerts.looks(), one["look"], 12, lambda: self._change(kind, look=look.value))
+        look.grid(row=n, column=2, padx=(0, 8))
+        text = entry(c, table, one["text"], 24)
+        text.grid(row=n, column=3, sticky="ew", padx=(0, 8), ipady=3)
+        self.plugin.api.field_menu(text, self.words(kind))
+        text.bind("<FocusOut>", lambda e: self._text(kind, text))
+        text.bind("<Return>", lambda e: self._text(kind, text))
+        sound = Choice(table, self.alerts.sounds(), self.alerts.sound_of(one) or one["sound"], 16,
+                       lambda: self._change(kind, sound=sound.value), unknown=self._unknown_sound)
+        sound.grid(row=n, column=4, padx=(0, 8))
+        ttk.Button(table, text="Try", takefocus=0, width=5, command=lambda: self.try_it(kind)).grid(row=n, column=5)
+        return {"on": on, "under": under, "look": look, "text": text, "sound": sound, "stripe": stripe}
+
+    @staticmethod
+    def _unknown_sound(value):
+        return value[5:] + " (not there)" if value.startswith("find:") else "A sound that's gone"
+
+    def words(self, kind):
+        from .alerts import LAST, WORDS
+        return [*WORDS[kind], *LAST]
+
+    def _text(self, kind, box):
+        text = " ".join(box.get().split())[:200]
+        if text != self.alerts.get(kind)["text"]:
+            self._change(kind, text=text)
+
+    def _change(self, kind, **values):
+        self.alerts.change(kind, values)
+
+    def open(self, kind):
+        from .alerteditor import AlertEditor
+        AlertEditor(self.plugin, self.win, kind)
+
+    def try_it(self, kind):
+        told = []
+
+        def say(text):
+            told.append(text)
+            self.told.configure(text="\n".join(told[-3:]))
+        self.told.configure(text="")
+        self.alerts.try_it(kind, told=say)
+        if not told:
+            say(f"{KINDS[kind]}: shown.")
+
+    def _copy(self):
+        self.win.clipboard_clear()
+        self.win.clipboard_append(self.link.get())
+        self.copy.configure(text="Copied")
+        self.win.after(1500, lambda: self.copy.winfo_exists() and self.copy.configure(text="Copy link"))
+
+    def _style(self):
+        obs = self.alerts.obs
+        if obs is not None:
+            obs.edit_css()
+
+    # ------------------------------------------------------------ now
+    def refresh(self):
+        alerts, obs = self.alerts, self.alerts.obs
+        link = obs.link if obs is not None else "Turn on the plugin OBS overlay (1.6.0 or newer)"
+        if self.link.get() != link:
+            self.link.configure(state="normal")
+            self.link.delete(0, "end")
+            self.link.insert(0, link)
+        self.link.configure(state="readonly" if obs is not None else "disabled")
+        for button in (self.copy, self.style):
+            button.state(["!disabled" if obs is not None else "disabled"])
+        self.time_passed()
+        twitch = self.plugin.twitch
+        missing = [what for what in (twitch.missing() if twitch is not None else []) if what]
+        if missing:
+            self.needs_text.configure(text=twitch.allowing or f"Twitch still has to allow {', '.join(missing[:-1])}{' and ' * (len(missing) > 1)}{missing[-1]}.")
+            self.allow.configure(text="Open it again" if twitch.allowing else "Allow…")
+            self.needs.pack(fill="x", pady=(0, 10), before=self.needs.master.winfo_children()[1])
+        else:
+            self.needs.pack_forget()
+        for name, var in self.rule_vars.items():
+            if var.get() != alerts.rule(name):
+                var.set(alerts.rule(name))
+        focused = self.win.focus_get()
+        for kind, row in self.rows.items():
+            one = alerts.get(kind)
+            row["on"].set(one["on"])
+            row["stripe"].configure(bg=YELLOW if one["on"] else self.colors["PANEL"])
+            row["under"].configure(text=what_more(one))
+            row["look"].refill(alerts.looks())
+            sound = alerts.sound_of(one) or one["sound"]
+            row["sound"].refill(alerts.sounds() if sound in alerts.sounds() else {**alerts.sounds(), sound: self._unknown_sound(sound)})
+            if sound in row["sound"].choices:
+                row["sound"].current(row["sound"].choices.index(sound))
+            if one["look"] in row["look"].choices:
+                row["look"].current(row["look"].choices.index(one["look"]))
+            if focused is not row["text"] and row["text"].get() != one["text"]:
+                row["text"].delete(0, "end")
+                row["text"].insert(0, one["text"])
+
+    def time_passed(self):
+        obs, effects = self.alerts.obs, self.plugin.effects
+        if obs is None:
+            self.seen.configure(text="")
+        elif obs.watched:
+            scene = effects.plugin.scenes.now if effects is not None and effects.connected else ""
+            self.seen.configure(text="●  Seen in OBS now" + (f", in the scene {scene}" if scene else ""), fg=GREEN)
+        else:
+            self.seen.configure(text="●  Not seen in OBS now: put it in a scene", fg=ORANGE)

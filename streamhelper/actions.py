@@ -133,6 +133,7 @@ class Run:
             "their_link": lambda: self.about["link"] if self.about else "twitch.tv/" + self.target,
             **{str(n): words[n - 1] if n <= len(words) else "" for n in range(1, 10)},
             "obs.scene": self._scene, "obs.live": lambda: "yes" if plugin.live else "no", "var.*": plugin.variables.get,
+            "last.*": plugin.alert_list.last,
             **(values or {})}
 
     def _scene(self):
@@ -274,7 +275,7 @@ class Run:
             self.told("That sound can't play now.")
 
     def _alert(self, action):
-        alerts = self.plugin.alerts
+        alerts = self.plugin.obs_alerts
         if alerts is None:
             self.told("No alert: the plugin OBS overlay isn't on.")
             return
