@@ -1,0 +1,35 @@
+# Stream helper for Music Player
+
+A plugin for [Music Player](https://github.com/Zerdardian/Music-App): your own chat commands and timers on Twitch, without another
+program next to it.
+
+- **Commands**, such as !discord, !hug or !death. Choose who can use one, how long it waits, and other names for it.
+- **Timers**: a message every so many minutes, but only when viewers have chatted, and only while you stream if you like.
+- **More than a text**: a command or timer does a list of things, one after the other. It says one of several texts, plays a sound,
+  shows an alert on your stream, goes to the next song, waits, or counts.
+- **Counters**, with {count} in a text. They can start again with every stream, have a number for each game, and be shared by more
+  commands.
+- **Words** that are filled in: {user}, {target}, {song}, {game}, {uptime}, {random:1-6} and more. Type { to see them all.
+- **From chat**: your mods can use `!addcom`, `!editcom` and `!delcom`.
+- **Import** a text or CSV file with the commands of another bot.
+
+## Install
+
+It needs Music Player 1.21.0 or newer.
+
+1. Press **Code › Download ZIP** on this page.
+2. In the player, open **Settings › Plugins › Downloaded**, press **Add a plugin…** and choose that file.
+3. Turn it on. Everything is in **Settings › Plugins › Stream helper**.
+
+It has no login of its own: the plugin **Twitch** (it comes with the player) reads your chat and talks in it. For sounds, also add
+[Sound effects](https://github.com/Zerdardian/Music-App-SoundEffects) 1.1.0 or newer; for alerts, turn on **OBS overlay**.
+
+Do you use another bot with the same commands or timers? Turn them off there, or your viewers get everything twice.
+
+The player tells you when there's a newer version, on that same page. Your commands and timers stay.
+
+## Make the zip file
+
+`python make_zip.py` makes `dist/streamhelper-<version>.zip`, with only the plugin in it. The player of
+everybody who has this plugin looks at the version in `streamhelper/plugin.json` on the main branch: raise it when a new version is
+ready, and write in [CHANGELOG.md](CHANGELOG.md) what's new.

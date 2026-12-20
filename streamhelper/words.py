@@ -1,0 +1,56 @@
+"""The {words} in what's said and shown, and what they become."""
+
+import random
+import re
+import time
+
+LONGEST = 450                   # of one text: Twitch takes 500 characters
+MOST = 50                       # texts of which one is picked
+ALWAYS = [("count", "the counter"), ("random", "1 to 100, or {random:1-6}, {random:yes|no}"), ("song", "what's playing"),
+          ("game", "the game of your stream"), ("uptime", "how long you've been live"), ("request", "how to request a song, such as !sr")]
+VIEWER = [("user", "who typed it"), ("target", "the name after it, or who typed it"), ("text", "all they typed after it"),
+          ("their_game", "what {target} streamed last"), ("their_link", "the channel of {target}")]
+FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s)\}" % "|".join(name for name, _ in ALWAYS + VIEWER))
+ABOUT_THEM = ("{their_game}", "{their_link}")       # Twitch has to be asked for these
+
+
+def lines(text):
+    """The texts in what the user typed, one on each line."""
+    return [line for line in (" ".join(line.split())[:LONGEST] for line in text.splitlines()) if line][:MOST]
+
+
+def roll(choice):
+    """What {random}, {random:1-6} or {random:one|two} becomes."""
+    if choice is None or not choice.strip():
+        return str(random.randint(1, 100))
+    numbers = re.fullmatch(r"\s*(-?\d{1,9})\s*-\s*(-?\d{1,9})\s*", choice)
+    if numbers:
+        return str(random.randint(*sorted(int(n) for n in numbers.groups())))
+    return random.choice([part.strip() for part in choice.split("|")])
+
+
+def fill(text, values):
+    """values: {word: what it is, or a function that gives it}; a word that isn't in it stays."""
+    def put(match):
+        if match[2] is None:
+            return roll(match[1])
+        value = values.get(match[2], match[0])
+        return " ".join(str(value() if callable(value) else value).split())
+    return FIELD.sub(put, text)
+
+
+def parts(text):
+    """[(a piece of the text, is it a {word}?)]"""
+    found, at = [], 0
+    for match in FIELD.finditer(text):
+        found += [(text[at:match.start()], False), (match[0], True)]
+        at = match.end()
+    return [part for part in (*found, (text[at:], False)) if part[0]]
+
+
+def uptime(began):
+    """began: time.time(), 0: not live."""
+    minutes = int(max(0, time.time() - began) // 60) if began else 0
+    hours, minutes = divmod(minutes, 60)
+    said = [f"{n} {name}{'s' * (n != 1)}" for n, name in ((hours, "hour"), (minutes, "minute")) if n]
+    return " and ".join(said) or "0 minutes"

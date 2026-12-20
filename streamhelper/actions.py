@@ -1,0 +1,191 @@
+"""What a command or timer does: a list of actions, one after the other. Rewards and alerts can use the same list later.
+
+An action is a dict with "do" and:
+    say         texts (one of them is picked), way: message, reply (to who typed it) or announce
+    sound       what: all (a random one), group:(name) or sound:(id), of Sound effects; name: what it was called
+    alert       look: a variation of the OBS overlay, or any; title, text (under it)
+    count       by: how much the counter goes up (or down)
+    set         to: what the counter becomes; it can have {text} in it
+    wait        seconds
+    next        (the next song)
+
+What has them (an "item") is a dict in the settings with "id", "on", "do" (the list), and a counter: "count", or with
+"per_game" one for each game in "games"; "zero": it starts again with every stream; "counter": the id of another item, to use
+that one's. See new_item.
+"""
+
+import random
+import re
+import uuid
+
+from .words import ABOUT_THEM, fill, uptime
+
+KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show an alert", "next": "Next song",
+         "count": "Count up", "set": "Set the counter", "wait": "Wait"}
+WAYS = {"message": "As a message", "reply": "As a reply", "announce": "As an announcement"}
+ALERT_SECONDS = 5
+HIGHEST = 1_000_000_000         # of a counter
+ANY = "any"
+
+
+def new_action(kind):
+    return {"do": kind, **{"say": {"texts": [], "way": "message"}, "sound": {"what": "all", "name": ""},
+                           "alert": {"look": "card", "title": "", "text": ""}, "count": {"by": 1}, "set": {"to": "{text}"},
+                           "wait": {"seconds": 2}}.get(kind, {})}
+
+
+def say(*texts, way="message"):
+    return {"do": "say", "texts": list(texts), "way": way}
+
+
+def new_item(**values):
+    return {"id": uuid.uuid4().hex[:12], "on": True, "do": [], "count": 0, "games": {}, "zero": False, "per_game": False,
+            "counter": "", **values}
+
+
+def texts(item):
+    """What it can say."""
+    return [text for action in item["do"] if action["do"] == "say" for text in action["texts"]]
+
+
+def counts_itself(item):
+    """Does {count} go up every time it's used? Only if nothing else changes it."""
+    return not item["counter"] and not any(action["do"] in ("count", "set") for action in item["do"])
+
+
+def number(text, old=None):
+    """The number in a text, or old."""
+    found = re.search(r"-?\d{1,10}", str(text))
+    return max(-HIGHEST, min(HIGHEST, int(found[0]))) if found else old
+
+
+class Run:
+    """One time that an item does what it does. who: a viewer, or "" (a timer); rest: what they typed after the command;
+    answer(text, way): say it to them; test: from its window, so counters stay as they are; told(text): what happened."""
+
+    def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None):
+        self.plugin, self.api, self.item = plugin, plugin.api, item
+        self.who, self.answer, self.test, self.told = who, answer, test, told
+        words = rest.split()
+        self.target = words[0].lstrip("@") if words and words[0].lstrip("@") else who
+        self.about = None               # what Twitch says about {target}
+        self.trial = plugin.counters.read(item)     # the counter while testing
+        twitch = plugin.twitch
+        self.values = {
+            "user": who, "target": self.target, "text": rest, "count": lambda: self.count, "song": self._song,
+            "game": lambda: twitch is not None and twitch.stream["game"] or "a game",
+            "uptime": lambda: uptime(twitch.stream["began"] if twitch is not None else 0), "request": plugin.request_word,
+            "their_game": lambda: self.about and self.about["game"] or "something nice",
+            "their_link": lambda: self.about["link"] if self.about else "twitch.tv/" + self.target}
+
+    def _song(self):
+        song = self.api.current_song()
+        if song is None or not song["playing"]:
+            return "nothing"
+        return f"{song['title']} by {song['artist']}" if song.get("artist") else song["title"]
+
+    @property
+    def count(self):
+        return self.trial if self.test else self.plugin.counters.read(self.item)
+
+    def _set_count(self, value):
+        value = max(-HIGHEST, min(HIGHEST, value))
+        if self.test:
+            self.trial = value
+        else:
+            self.plugin.counters.write(self.item, value)
+
+    def start(self):
+        if counts_itself(self.item):
+            self._set_count(self.count + 1)
+        twitch = self.plugin.twitch
+        whole = "\n".join(str(value) for action in self.item["do"] for value in
+                          (*action.get("texts", ()), action.get("title", ""), action.get("text", "")))
+        if twitch is not None and self.target and any(word in whole for word in ABOUT_THEM):
+            def found(about):
+                self.about = about
+                self.step(0)
+            twitch.about(self.target, found)
+        else:
+            self.step(0)
+
+    def step(self, at):
+        for place, action in enumerate(self.item["do"][at:], at):
+            if self.plugin.settings["paused"] and not self.test:
+                return                          # (paused while it waited)
+            if action["do"] == "wait":
+                self.api.after(int(action["seconds"] * 1000), lambda: self.step(place + 1))
+                return
+            getattr(self, "_" + action["do"])(action)
+
+    # ------------------------------------------------------------ the actions
+    def _say(self, action):
+        if not action["texts"]:
+            return
+        twitch, text = self.plugin.twitch, fill(self.plugin.pick(self.item["id"], action["texts"]), self.values)
+        if twitch is None or not twitch.connected():
+            self.told(f"Not connected with Twitch. It would say: {text}")
+            return
+        if self.answer is not None:
+            self.answer(text, action["way"])
+        else:
+            twitch.say(text, self.who, "announce" if action["way"] == "announce" else "message")
+        self.told(f"Said: {text}")
+
+    def _sound(self, action):
+        player = self.plugin.player
+        if player is None:
+            self.told("No sound: the plugin Sound effects isn't on, or it's older than 1.1.0.")
+        elif not player.play(action["what"], self.who):
+            self.told("That sound can't play now.")
+
+    def _alert(self, action):
+        alerts = self.plugin.alerts
+        if alerts is None:
+            self.told("No alert: the plugin OBS overlay isn't on.")
+            return
+        if self.test and not alerts.watched:
+            self.told("The alert isn't seen: its source isn't in the scene that's open in OBS.")
+        look = action["look"] if action["look"] != ANY else random.choice(list(alerts.variations))
+        # ({user} stays in the line under it: the alert gives the name its own colour.)
+        alerts.show(fill(action["title"], self.values)[:100], fill(action["text"], {**self.values, "user": "{user}"})[:150],
+                    self.who, "!", seconds=ALERT_SECONDS, variation=look)
+
+    def _next(self, action):
+        self.api.next_song()
+
+    def _count(self, action):
+        self._set_count(self.count + action["by"])
+
+    def _set(self, action):
+        self._set_count(number(fill(action["to"], self.values), self.count))
+
+
+class Counters:
+    def __init__(self, plugin):
+        self.plugin = plugin
+
+    def holder(self, item):
+        """The item that has the counter that this one uses."""
+        return (self.plugin.item(item["counter"]) if item["counter"] else None) or item
+
+    def game(self):
+        twitch = self.plugin.twitch
+        return twitch.stream["game"] if twitch is not None else ""
+
+    def read(self, item):
+        holder = self.holder(item)
+        return holder["games"].get(self.game(), 0) if holder["per_game"] else holder["count"]
+
+    def write(self, item, value):
+        holder = self.holder(item)
+        if holder["per_game"]:
+            holder["games"][self.game()] = value
+        else:
+            holder["count"] = value
+        self.plugin.save_soon()
+
+    def new_stream(self):
+        for item in self.plugin.items:
+            if item["zero"]:
+                item.update(count=0, games={})

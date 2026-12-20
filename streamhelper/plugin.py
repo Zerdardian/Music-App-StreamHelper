@@ -1,0 +1,204 @@
+"""Stream helper plugin: the streamer's own commands in chat, and timers. The plugin Twitch does the talking, Sound effects
+plays the sounds and OBS overlay shows the alerts, so nothing here has a login of its own.
+
+    actions.py    what a command or timer does: say something, count, play a sound, …; and the counters
+    words.py      the {words} in texts
+    commands.py   the commands, also changing them from chat
+    timers.py     the timers
+    examples.py   commands and timers to start from, and reading those of another bot
+    settings.py   the pages in Settings: Overview, Commands and Timers
+    editor.py     the window to change a command or timer
+    table.py      the lists on those pages
+    textbox.py    a box for texts
+"""
+
+import random
+import time
+
+from .actions import Counters
+from .commands import Commands
+from .settings import PAGES, SettingsPages
+from .timers import Timers
+
+LOOK = 1000                     # ms between looking if the Twitch plugin is (still) on
+SAVE = 1500                     # ms until a counter is kept
+INTERRUPTED = 1800              # seconds: a stream that starts again within this is the same one, for the counters
+DEFAULTS = {
+    "paused": False,
+    "commands": [],             # see commands.py
+    "from_chat": True,          # mods can use !addcom, !editcom and !delcom
+    "wait_together": True,      # one wait for everybody, not for each viewer
+    "mods_free": True,          # mods and the streamer never wait
+    "live_commands": False,     # only while streaming
+    "timers": [],               # see timers.py
+    "live_timers": True,
+    "not_away": True,           # not during “Starting soon…” and a break
+    "keep_apart": True,         # never two within
+    "apart": 5,                 # minutes
+    "live_at": 0,               # when we last knew that the channel was live (time.time())
+}
+
+
+class StreamHelper:
+    def __init__(self, api):
+        self.api = api
+        self.page = self.twitch = None
+        self._save = self._live = False
+        self._last = {}                 # texts -> the one that was picked the last time
+        self.settings = {**DEFAULTS, "commands": [], "timers": [], **api.load_settings({})}
+        self.counters = Counters(self)
+        self.chat = Commands(self)
+        self.timers = Timers(self)
+        self._look()
+
+    def save(self):
+        self._save = False
+        self.api.save_settings(self.settings)
+
+    def save_soon(self):
+        """(A busy chat can change a counter many times.)"""
+        if not self._save:
+            self._save = True
+            self.api.after(SAVE, lambda: self._save and self.save())
+
+    def change(self, **values):
+        paused = self.settings["paused"]
+        self.settings.update(values)
+        if paused != self.settings["paused"]:
+            self.timers.restart()
+        self.changed()
+
+    def changed(self):
+        self.save()
+        if self.page is not None:
+            self.page.refresh()
+
+    def time_passed(self):
+        if self.page is not None:
+            self.page.time_passed()
+
+    @property
+    def items(self):
+        return self.settings["commands"] + self.settings["timers"]
+
+    def item(self, iid):
+        return next((item for item in self.items if item["id"] == iid), None)
+
+    def remove(self, item):
+        for name in ("commands", "timers"):
+            self.settings[name] = [one for one in self.settings[name] if one["id"] != item["id"]]
+        for other in self.items:                # (those that used its counter go on with their own)
+            if other["counter"] == item["id"]:
+                other.update(counter="", count=item["count"], games=dict(item["games"]), zero=item["zero"], per_game=item["per_game"])
+        self.changed()
+
+    def keep(self, name, item):
+        """Put it in the list ("commands" or "timers"), or in the place of what it was."""
+        them = self.settings[name]
+        at = next((n for n, one in enumerate(them) if one["id"] == item["id"]), None)
+        if at is None:
+            them.append(item)
+        else:
+            them[at] = item
+        self.changed()
+
+    def pick(self, key, texts):
+        """One of these, not the same twice in a row if there are more."""
+        key, texts = (key, *texts), list(dict.fromkeys(texts))
+        text = random.choice([t for t in texts if t != self._last.get(key)] or texts)
+        if len(self._last) > 2000:
+            self._last.clear()
+        self._last[key] = text
+        return text
+
+    # ------------------------------------------------------------ the other plugins
+    def _look(self):
+        twitch = self.api.shared("twitch", "extras")
+        twitch = twitch if hasattr(twitch, "about") else None
+        if twitch is not self.twitch:
+            self.twitch = twitch
+            if twitch is not None:
+                twitch.join(self.api.id, self)
+            self.status_changed()
+        if self.live and time.time() - self.settings["live_at"] > 300:
+            self.settings["live_at"] = time.time()
+            self.save_soon()
+        self.api.after(LOOK, self._look)
+
+    @property
+    def connected(self):
+        return self.twitch is not None and self.twitch.connected()
+
+    @property
+    def live(self):
+        return self.twitch is not None and self.twitch.live is True
+
+    @property
+    def streamer(self):
+        return self.twitch is not None and self.twitch.streamer or "You"
+
+    @property
+    def player(self):
+        """The sounds of Sound effects, or None."""
+        return self.api.shared("soundeffects", "player")
+
+    @property
+    def alerts(self):
+        """The alerts of the OBS overlay, or None."""
+        alerts = self.api.shared("obs", "alerts")
+        return alerts if hasattr(alerts, "variations") else None
+
+    def request_word(self):
+        """How to request a song now, or "" while that's closed."""
+        requests = self.api.shared("twitch", "requests")
+        return requests()["command"] if callable(requests) else ""
+
+    # ------------------------------------------------------------ what the Twitch plugin asks and tells (see its extras.py)
+    def rewards(self):
+        return {}
+
+    def commands(self):
+        return self.chat.words()
+
+    def command_typed(self, word, rest, message):
+        self.chat.typed(word, rest, message)
+
+    def heard(self, message):
+        self.timers.heard(message)
+
+    def status_changed(self):
+        live = self.live
+        if live != self._live:
+            self._live = live
+            # (The player can start, or connect again, in the middle of a stream.)
+            if live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED:
+                self.counters.new_stream()
+            self.settings["live_at"] = time.time()
+            self.save()
+        if self.page is not None:
+            self.page.refresh()
+
+    # ------------------------------------------------------------ windows
+    def make_pages(self, host):
+        self.page = SettingsPages(self, host)
+        return self.page
+
+    def close(self):
+        if self._save:
+            self.save()
+        if self.twitch is not None:
+            self.twitch.leave(self.api.id)
+
+
+_plugin = None
+
+
+def activate(api):
+    global _plugin
+    _plugin = StreamHelper(api)
+    api.add_settings(PAGES, _plugin.make_pages)
+
+
+def deactivate(api):
+    if _plugin is not None:
+        _plugin.close()

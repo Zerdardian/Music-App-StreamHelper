@@ -1,0 +1,9 @@
+{
+  "id": "streamhelper",
+  "name": "Stream helper",
+  "version": "1.0.0",
+  "description": "Your own chat commands and timers on Twitch: they say something, count, play a sound or show an alert.",
+  "repository": "https://github.com/Zerdardian/Music-App-StreamHelper",
+  "author": "Music Player",
+  "min_app_version": "1.21.0"
+}

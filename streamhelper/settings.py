@@ -1,0 +1,282 @@
+"""The pages in Settings, under Plugins › Stream helper: Overview, Commands and Timers."""
+
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from .actions import texts
+from .commands import ADD, EDIT, REMOVE, WHO, new_command
+from .editor import CommandEditor, TimerEditor
+from .examples import COMMANDS, TIMERS, read_list
+from .table import Table
+from .timers import new_timer
+
+PAGES = ("Overview", "Commands", "Timers")
+OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE = range(3)
+WIDTH = 600                     # of longer texts
+GREEN, ORANGE = "#1db954", "#e0a030"
+CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
+APART = (2, 3, 5, 10, 15, 20, 30)
+BIGGEST = 2_000_000             # bytes of a file with commands
+
+
+def short_time(seconds):
+    return "None" if not seconds else f"{seconds // 60} min" if seconds % 60 == 0 else f"{seconds} sec"
+
+
+def says(item):
+    """What an item says, for in a list."""
+    lines = texts(item)
+    if not lines:
+        return "(says nothing)"
+    return lines[0] if len(lines) == 1 else f"{lines[0]}  ({len(lines)} texts)"
+
+
+def chips(item):
+    return [CHIPS[kind] for kind in dict.fromkeys(action["do"] for action in item["do"]) if kind in CHIPS]
+
+
+class SettingsPages:
+    def __init__(self, plugin, host):
+        self.plugin, self.host, self.win = plugin, host, host.win
+        self.colors = plugin.api.colors()
+        self._ticks = {}                # setting -> its variable
+        self._status = []               # labels with the connection
+        self._overview(host.frames[OVERVIEW])
+        self._commands(host.frames[COMMANDS_PAGE])
+        self._timers(host.frames[TIMERS_PAGE])
+        self.refresh()
+
+    def shown(self, index):
+        self.refresh()
+
+    def closed(self):
+        self.plugin.page = None
+
+    # ------------------------------------------------------------ parts
+    @staticmethod
+    def _head(page, text, top=18):
+        ttk.Label(page, text=text, style="Section.TLabel").pack(anchor="w", pady=(top, 6))
+
+    @staticmethod
+    def _note(page, text, top=0, width=WIDTH):
+        label = ttk.Label(page, text=text, style="Muted.TLabel", wraplength=width, justify="left")
+        label.pack(anchor="w", pady=(top, 0))
+        return label
+
+    def _connection(self, page):
+        label = ttk.Label(page, wraplength=WIDTH, justify="left")
+        label.pack(anchor="w", pady=(0, 10))
+        self._status.append(label)
+
+    def _tick(self, page, setting, text):
+        var = self._ticks.setdefault(setting, tk.BooleanVar(self.win, self.plugin.settings[setting]))
+        tick = ttk.Checkbutton(page, text=text, variable=var, takefocus=0, command=lambda: self.plugin.change(**{setting: var.get()}))
+        tick.pack(anchor="w", pady=(0, 4))
+        return tick
+
+    def _add_buttons(self, page, what, add, examples, use):
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(10, 0))
+        ttk.Button(row, text=f"Add a {what}", style="Accent.TButton", takefocus=0, command=add).pack(side="left")
+        button = ttk.Button(row, text="Start from an example  ▾", takefocus=0)
+        button.pack(side="left", padx=8)
+
+        def choose():
+            menu = tk.Menu(self.win, tearoff=False)
+            for name, make in examples.items():
+                menu.add_command(label=name, command=lambda make=make: use(make()))
+            menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
+        button.configure(command=choose)
+        return row
+
+    def _halves(self, page):
+        both = ttk.Frame(page)
+        both.pack(side="bottom", fill="x")
+        for column in (0, 1):
+            both.columnconfigure(column, weight=1, uniform="half")
+        halves = ttk.Frame(both), ttk.Frame(both)
+        for column, half in enumerate(halves):
+            half.grid(row=0, column=column, sticky="nw")
+        return halves
+
+    # ------------------------------------------------------------ Overview
+    def _overview(self, page):
+        self._connection(page)
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        self.cards = {}
+        for column, (index, about) in enumerate(((COMMANDS_PAGE, "Viewers type something in chat"),
+                                                 (TIMERS_PAGE, "By itself, every so many minutes"))):
+            row.columnconfigure(column, weight=1, uniform="cards")
+            card = tk.Frame(row, bg=self.colors["PANEL"], cursor="hand2", padx=14, pady=12)
+            card.grid(row=0, column=column, sticky="nsew", padx=(0, 8))
+            count = tk.Label(card, bg=self.colors["PANEL"], fg=self.colors["ACCENT"], font=("Segoe UI", 10))
+            count.grid(row=0, column=1, sticky="e")
+            tk.Label(card, text=PAGES[index], bg=self.colors["PANEL"], fg=self.colors["FG"], font=("Segoe UI", 11, "bold")).grid(
+                row=0, column=0, sticky="w")
+            tk.Label(card, text=about, bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=("Segoe UI", 9)).grid(
+                row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+            card.columnconfigure(0, weight=1)
+            for widget in (card, *card.winfo_children()):
+                widget.bind("<Button-1>", lambda e, index=index: self.host.show(index))
+            self.cards[index] = count
+        box = ttk.Frame(page)
+        box.pack(anchor="w", pady=(16, 0))
+        self._tick(box, "paused", "Pause everything")
+        self._note(box, "No command answers and no timer runs, until you turn this off.")
+        self._head(page, "ONE WAY OF WORKING")
+        self._note(page, "A viewer types a command, or a timer's time has come. Then one or more things happen, in the order that you choose: "
+                         "say something in chat, play a sound, show an alert, go to the next song, or count.")
+        self._head(page, "WHAT IT USES")
+        self.uses = ttk.Label(page, justify="left", wraplength=WIDTH)
+        self.uses.pack(anchor="w")
+        self._head(page, "FROM ANOTHER BOT?")
+        self._note(page, "If Streamer.bot or another bot has the same commands and timers now, turn them off there. Otherwise your viewers get "
+                         "everything twice.")
+
+    # ------------------------------------------------------------ Commands
+    def _commands(self, page):
+        self._connection(page)
+        left, right = self._halves(page)
+        self._head(left, "FROM CHAT")
+        self._tick(left, "from_chat", "Mods can add and change them in chat")
+        self._note(left, f"{ADD} !socials Find me on…\n{EDIT} !socials Now on…\n{REMOVE} !socials", width=280)
+        self._head(right, "AGAINST SPAM")
+        self._tick(right, "wait_together", "One wait for everybody, not per viewer")
+        self._tick(right, "mods_free", "Mods and you never wait")
+        self._tick(right, "live_commands", "Only while I'm streaming")
+        low = ttk.Frame(page)
+        low.pack(side="bottom", fill="x")
+        row = self._add_buttons(low, "command", lambda: self.edit_command(new_command("")), COMMANDS, self._example)
+        ttk.Button(row, text="Import…", takefocus=0, command=self._import).pack(side="right")
+        self.table = Table(self.colors, page, [("COMMAND", 110), ("WHAT IT SAYS", 0), ("WHO", 98), ("WAIT", 58), ("ALSO", 112)], 120,
+                           self._toggle, lambda iid: self.edit_command(self.plugin.item(iid)), self._remove,
+                           "No commands yet. Add one, or start from an example. The commands of the Twitch plugin, such as !sr and !song, "
+                           "stay where they are.")
+        self.table.frame.pack(fill="both", expand=True)
+
+    def edit_command(self, command):
+        if command is not None:
+            CommandEditor(self.plugin, self.win, command)
+
+    def _example(self, commands):
+        for command in commands:
+            problem = self.plugin.chat.problem(command["name"])
+            if problem:
+                messagebox.showinfo("Example", problem, parent=self.win)
+                return
+            command["also"] = [name for name in command["also"] if not self.plugin.chat.problem(name)]
+        if len(commands) == 1:
+            self.edit_command(commands[0])
+        else:
+            self.plugin.chat.add(*commands)
+
+    def _import(self):
+        if not messagebox.askokcancel("Import", "Choose a text or CSV file with a command and what it says on each line, such as:\n\n"
+                                      "!discord Join us at …\n!hug,$(user) hugs $(touser)\n\nThe words of Nightbot, StreamElements and "
+                                      "Streamer.bot are changed into ours.", parent=self.win):
+            return
+        file = filedialog.askopenfilename(parent=self.win, title="Commands", filetypes=[("Text or CSV", "*.txt *.csv *.tsv"), ("All files", "*.*")])
+        if file:
+            self.import_file(file)
+
+    def import_file(self, file):
+        try:
+            with open(file, "rb") as f:
+                data = f.read(BIGGEST)
+        except OSError as exc:
+            messagebox.showinfo("Import", f"That file can't be read: {exc.strerror}", parent=self.win)
+            return
+        try:
+            found = read_list(data.decode("utf-8-sig"))
+        except UnicodeDecodeError:
+            found = read_list(data.decode("cp1252", "replace"))
+        chat = self.plugin.chat
+        good = [(name, text) for name, text in found if not chat.problem(name)]
+        chat.add(*(new_command(name, {"do": "say", "texts": [text], "way": "message"}) for name, text in good))
+        skipped = [name for name, _ in found if name not in dict(good)]
+        told = f"{len(good)} command{'s' * (len(good) != 1)} added." if found else "There are no commands in that file."
+        if skipped:
+            told += f"\n\nSkipped, as they're there already: {', '.join(skipped[:20])}"
+        messagebox.showinfo("Import", told, parent=self.win)
+
+    # ------------------------------------------------------------ Timers
+    def _timers(self, page):
+        self._connection(page)
+        left, right = self._halves(page)
+        self._head(left, "ALL TIMERS")
+        self._tick(left, "live_timers", "Only while I'm streaming")
+        self._tick(left, "not_away", "Not during “Starting soon…” and “Break…”")
+        row = ttk.Frame(left)
+        row.pack(anchor="w")
+        self._tick(row, "keep_apart", "Never two within").pack_configure(side="left")
+        self.apart = ttk.Combobox(row, state="readonly", width=11, values=[f"{n} minutes" for n in APART])
+        self.apart.pack(side="left", padx=8)
+
+        def chosen(event):
+            self.apart.selection_clear()
+            self.plugin.change(apart=APART[self.apart.current()])
+        self.apart.bind("<<ComboboxSelected>>", chosen)
+        self._head(right, "HOW IT WORKS")
+        self._note(right, "A timer waits until viewers have chatted, so it never talks to an empty room. Your own messages and those of other "
+                          "bots don't count. The time starts when your stream does.", width=290)
+        low = ttk.Frame(page)
+        low.pack(side="bottom", fill="x")
+        self._add_buttons(low, "timer", lambda: self.edit_timer(new_timer("")), TIMERS, self.edit_timer)
+        self.timer_table = Table(self.colors, page, [("NAME", 110), ("EVERY", 62), ("AFTER", 68), ("WHAT IT SAYS", 0), ("ALSO", 70),
+                                                     ("NEXT", 112)], 120, self._toggle,
+                                 lambda iid: self.edit_timer(self.plugin.item(iid)), self._remove,
+                                 "No timers yet. A timer says something in chat by itself, such as the link of your Discord.")
+        self.timer_table.frame.pack(fill="both", expand=True)
+
+    def edit_timer(self, timer):
+        if timer is not None:
+            TimerEditor(self.plugin, self.win, timer)
+
+    # ------------------------------------------------------------ both
+    def _toggle(self, iid):
+        item = self.plugin.item(iid)
+        if item is not None:
+            item["on"] = not item["on"]
+            self.plugin.timers.restart(item)
+            self.plugin.changed()
+
+    def _remove(self, iid):
+        item = self.plugin.item(iid)
+        if item is not None and messagebox.askyesno("Remove", f"Remove {item['name']}?", parent=self.win):
+            self.plugin.remove(item)
+
+    def time_passed(self):
+        self.timer_table.fill([{"id": t["id"], "on": t["on"], "cells": [
+            t["name"], f"{t['every']} min", f"{t['after']} msg" if t["after"] else "–", says(t), chips(t), self.plugin.timers.next(t)]}
+            for t in self.plugin.settings["timers"]])
+
+    def refresh(self):
+        plugin, settings = self.plugin, self.plugin.settings
+        for name, var in self._ticks.items():
+            if var.get() != settings[name]:
+                var.set(settings[name])
+        twitch = plugin.api.shared("twitch", "extras")
+        if settings["paused"]:
+            text, color = "●  Paused: turn it on again on the page Overview", ORANGE
+        elif twitch is None:
+            text, color = "●  Turn on the plugin Twitch first: it reads your chat and talks in it", ORANGE
+        elif plugin.twitch is None:
+            text, color = "●  This needs version 1.8.0 of the plugin Twitch: update the player", ORANGE
+        elif not plugin.connected:
+            text, color = "●  The plugin Twitch isn't connected: see Plugins › Twitch", ORANGE
+        else:
+            text, color = "●  Connected through the Twitch plugin" + (", and you're live" if plugin.live else ""), GREEN
+        for label in self._status:
+            label.configure(text=text, foreground=color)
+        for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):
+            self.cards[index].configure(text=f"{len([i for i in settings[name] if i['on']])} on")
+        self.uses.configure(text="\n".join((
+            f"Twitch: your chat ({'connected' if plugin.connected else 'not connected'})",
+            f"Sound effects: the sounds ({'on' if plugin.player is not None else 'off, or older than 1.1.0'})",
+            f"OBS overlay: the alerts ({'on' if plugin.alerts is not None else 'off'})")))
+        self.apart.set(f"{settings['apart']} minutes")
+        self.table.fill([{"id": c["id"], "on": c["on"], "cells": [
+            c["name"], says(c), {"subs": "Subs, VIPs", "vips": "VIPs, mods"}.get(c["who"], WHO[c["who"]]), short_time(c["wait"]), chips(c)]}
+            for c in settings["commands"]])
+        self.time_passed()

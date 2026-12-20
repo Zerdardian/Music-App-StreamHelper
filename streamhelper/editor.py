@@ -1,0 +1,449 @@
+"""The window to change a command or a timer: on the left what starts it, its counter and the {words}; on the right the list
+of what happens."""
+
+import copy
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from .actions import ANY, KINDS, WAYS, Run, new_action, number
+from .commands import MOST, WHO, word, words
+from .textbox import TextBox, entry
+from .words import ALWAYS, VIEWER
+
+SIZE = (960, 700)
+LEFT = 360                      # the width of that side
+RED = "#ff6b6b"
+STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a"}
+WAITS = {0: "None", 5: "5 seconds", 10: "10 seconds", 15: "15 seconds", 20: "20 seconds", 30: "30 seconds", 60: "1 minute",
+         120: "2 minutes", 300: "5 minutes", 900: "15 minutes", 3600: "1 hour"}
+EVERY = (5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120)
+AFTER = (0, 5, 10, 15, 20, 30, 50, 100)
+PAUSES = (1, 2, 3, 5, 10, 20, 30, 60)
+OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
+MENU = (("say",), ("sound",), ("alert",), ("next",), ("count", "set", "wait"))
+MOST_ACTIONS = 20
+
+
+class Choice(ttk.Combobox):
+    """A list to choose from: {value: text}. A value that isn't in it is added."""
+
+    def __init__(self, parent, choices, now, width, changed=None, unknown=str):
+        choices = dict(choices) if now in choices else {**choices, now: unknown(now)}
+        super().__init__(parent, state="readonly", width=width, values=list(choices.values()))
+        self.choices = list(choices)
+        self.current(self.choices.index(now))
+
+        def chosen(event):
+            self.selection_clear()
+            if changed is not None:
+                changed()
+        self.bind("<<ComboboxSelected>>", chosen)
+        self.bind("<MouseWheel>", lambda e: "break")        # (the list of actions scrolls)
+
+    @property
+    def value(self):
+        return self.choices[self.current()]
+
+
+class Card:
+    """One action on the right. get() gives it as it is now; problem: why it can't stay like this, or ""."""
+
+    def __init__(self, editor, action):
+        self.editor, self.action = editor, action
+        c = editor.colors
+        self.frame = tk.Frame(editor.inside, bg=c["PANEL"])
+        tk.Frame(self.frame, bg=STRIPES.get(action["do"], c["MUTED"]), width=3).pack(side="left", fill="y")
+        page = tk.Frame(self.frame, bg=c["PANEL"])
+        page.pack(side="left", fill="both", expand=True, padx=12, pady=(7, 10))
+        self.head = tk.Frame(page, bg=c["PANEL"])
+        self.head.pack(fill="x")
+        self.number = tk.Label(self.head, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 10))
+        self.number.pack(side="left")
+        tk.Label(self.head, text=KINDS[action["do"]], bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).pack(side="left", padx=8)
+        for text, does in (("✕", lambda: editor.take_out(self)), ("▼", lambda: editor.move(self, 1)), ("▲", lambda: editor.move(self, -1))):
+            label = tk.Label(self.head, text=text, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 10), cursor="hand2", padx=5)
+            label.pack(side="right")
+            label.bind("<Button-1>", lambda e, does=does: does())
+            label.bind("<Enter>", lambda e: e.widget.configure(fg=c["FG"]))
+            label.bind("<Leave>", lambda e: e.widget.configure(fg=c["MUTED"]))
+        self.page, self.get = page, lambda: action
+        getattr(self, "_" + action["do"], lambda: None)()
+
+    def _row(self, text=""):
+        row = tk.Frame(self.page, bg=self.editor.colors["PANEL"])
+        row.pack(fill="x", pady=(7, 0))
+        if text:
+            self._label(row, text).pack(side="left", padx=(0, 8))
+        return row
+
+    def _label(self, parent, text):
+        c = self.editor.colors
+        return tk.Label(parent, text=text, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), justify="left")
+
+    def _entry(self, parent, text, width=20, words=True):
+        box = entry(self.editor.colors, parent, text, width)
+        box.configure(bg=self.editor.colors["BG"])
+        if words:
+            self.editor.knows_words(box)
+        return box
+
+    def _say(self):
+        editor, action = self.editor, self.action
+        ways = WAYS if editor.VIEWER else {way: text for way, text in WAYS.items() if way != "reply"}
+        way = Choice(self.head, ways, action["way"] if action["way"] in ways else "message", 18)
+        way.pack(side="right", padx=8)
+        box = TextBox(editor.colors, self.page, action["texts"], max(3, min(6, len(action["texts"]) + 1)))
+        box.box.pack(fill="x", pady=(7, 0))
+        editor.knows_words(box.box)
+        self._label(self.page, "More lines? Then one of them is picked each time.").pack(anchor="w", pady=(4, 0))
+        self.box, self.get = box.box, lambda: {"do": "say", "texts": box.get(), "way": way.value}
+
+    def _sound(self):
+        player, action = self.editor.plugin.player, self.action
+        choices = {"all": "A random one"}
+        if player is not None:
+            choices.update({"group:" + name: f"A random one of {name}" for name in player.groups()})
+            choices.update({"sound:" + sound["id"]: sound["name"] for sound in player.sounds()})
+        what = Choice(self._row(), choices, action["what"], 44, unknown=lambda w: action["name"] or "A sound that's gone")
+        what.pack(side="left")
+        if player is None:
+            self._label(self.page, "Turn on the plugin Sound effects (1.1.0 or newer) to choose a sound.").pack(anchor="w", pady=(4, 0))
+        self.get = lambda: {"do": "sound", "what": what.value, "name": what.get() if what.value != "all" else ""}
+
+    def _alert(self):
+        alerts, action = self.editor.plugin.alerts, self.action
+        looks = {**(alerts.variations if alerts is not None else OFF_LOOKS), ANY: "A different one each time"}
+        look = Choice(self.head, looks, action["look"], 22, unknown=lambda look: look.capitalize())
+        look.pack(side="right", padx=8)
+        boxes = []
+        for text, key in (("Big", "title"), ("Under it", "text")):
+            row = self._row()
+            label = self._label(row, text)
+            label.configure(width=8, anchor="w")
+            label.pack(side="left")
+            boxes.append(self._entry(row, action[key]))
+            boxes[-1].pack(side="left", fill="x", expand=True, ipady=3)
+        if alerts is None:
+            self._label(self.page, "Turn on the plugin OBS overlay to see alerts on your stream.").pack(anchor="w", pady=(4, 0))
+        self.box, self.get = boxes[0], lambda: {"do": "alert", "look": look.value, "title": " ".join(boxes[0].get().split()),
+                                                "text": " ".join(boxes[1].get().split())}
+
+    def _count(self):
+        row = self._row("{count} goes up by")
+        box = self._entry(row, str(self.action["by"]), 6, words=False)
+        box.pack(side="left", ipady=3)
+        self._label(row, "With -1 it goes down.").pack(side="left", padx=8)
+        self.box, self.get = box, lambda: {"do": "count", "by": number(box.get(), 1)}
+
+    def _set(self):
+        row = self._row("{count} becomes")
+        box = self._entry(row, self.action["to"], 10)
+        box.pack(side="left", ipady=3)
+        self._label(row, "A number, or {text}: what they typed after it." if self.editor.VIEWER else "A number.").pack(side="left", padx=8)
+        self.box, self.get = box, lambda: {"do": "set", "to": box.get().strip()}
+
+    def _wait(self):
+        pause = Choice(self.head, {n: f"{n} second{'s' * (n != 1)}" for n in PAUSES}, self.action["seconds"], 12,
+                       unknown=lambda n: f"{n} seconds")
+        pause.pack(side="right", padx=8)
+        self.get = lambda: {"do": "wait", "seconds": pause.value}
+
+    def problem(self):
+        now = self.get()
+        if now["do"] == "say" and not now["texts"]:
+            return "Type what it should say, or take that out with ✕."
+        if now["do"] == "alert" and not now["title"]:
+            return "Type the big text of the alert, or take it out with ✕."
+        if now["do"] == "set" and not now["to"]:
+            return "Type what the counter becomes, or take that out with ✕."
+        return ""
+
+
+class Editor:
+    WHAT, LIST, VIEWER = "", "", True       # VIEWER: does a viewer start it?
+
+    def __init__(self, plugin, over, item):
+        self.plugin, self.item = plugin, item
+        self.new = plugin.item(item["id"]) is None
+        api, colors = plugin.api, plugin.api.colors()
+        self.colors, self.cards, self._box = colors, [], None
+        win = self.win = api.open_window(item["name"] or f"New {self.WHAT}", "%dx%d" % SIZE)
+        win.withdraw()
+        win.transient(over)
+        win.minsize(840, 600)
+        whole = ttk.Frame(win, padding=(24, 18))
+        whole.pack(fill="both", expand=True)
+        buttons = ttk.Frame(whole)
+        buttons.pack(side="bottom", fill="x", pady=(14, 0))
+        left = ttk.Frame(whole, width=LEFT)
+        left.pack(side="left", fill="y")
+        left.pack_propagate(False)
+        right = ttk.Frame(whole)
+        right.pack(side="left", fill="both", expand=True, padx=(30, 0))
+
+        self._head(left, "WHAT STARTS IT", 0)
+        self._starts(left)
+        self._head(left, "COUNTER")
+        self._counter(left)
+        self._head(left, "WORDS YOU CAN USE")
+        api.field_list(left, self.words, lambda: self._box if self._box is not None and self._box.winfo_exists() else None).frame.pack(anchor="w")
+
+        self._head(right, "THEN THIS HAPPENS", 0)
+        low = ttk.Frame(right)
+        low.pack(side="bottom", fill="x", pady=(8, 0))
+        self.add_button = ttk.Button(low, text="Add…  ▾", takefocus=0, command=self._choose)
+        self.add_button.pack(side="left", anchor="n")
+        self.told = ttk.Label(low, style="Muted.TLabel", wraplength=400, justify="left")
+        self.told.pack(side="left", padx=14)
+        self.bar = ttk.Scrollbar(right, orient="vertical")
+        self.canvas = tk.Canvas(right, bg=colors["BG"], highlightthickness=0, width=10, height=10, yscrollincrement=1,
+                                yscrollcommand=self.bar.set)
+        self.bar.configure(command=self.canvas.yview)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.inside = tk.Frame(self.canvas, bg=colors["BG"])
+        self._inside = self.canvas.create_window(0, 0, anchor="nw", window=self.inside)
+        for widget in (self.inside, self.canvas):
+            widget.bind("<Configure>", lambda e: self._fit())
+        win.bind("<MouseWheel>", self._wheel)
+        for action in item["do"] or [new_action("say")]:
+            self.cards.append(Card(self, action))
+        self._order()
+
+        if not self.new:
+            ttk.Button(buttons, text="Remove…", command=self._remove).pack(side="left")
+        ttk.Button(buttons, text="Save", style="Accent.TButton", command=self.save).pack(side="right")
+        ttk.Button(buttons, text="Cancel", command=self.close).pack(side="right", padx=8)
+        ttk.Button(buttons, text="Try it", command=self.try_it).pack(side="right")
+        self.wrong = ttk.Label(buttons, foreground=RED, wraplength=480, justify="left")
+        self.wrong.pack(side="left", padx=14)
+        win.bind("<Return>", lambda e: self.save())
+        win.bind("<Escape>", lambda e: self.close())
+        win.protocol("WM_DELETE_WINDOW", self.close)
+        win.update_idletasks()
+        win.geometry(f"+{max(0, over.winfo_rootx() + (over.winfo_width() - SIZE[0]) // 2)}"
+                     f"+{max(0, over.winfo_rooty() + (over.winfo_height() - SIZE[1]) // 3)}")
+        win.deiconify()
+        win.grab_set()
+        self.name.focus_set()
+
+    @property
+    def words(self):
+        return [*(VIEWER if self.VIEWER else ()), *ALWAYS]
+
+    def knows_words(self, box):
+        self.plugin.api.field_menu(box, self.words)
+        box.bind("<FocusIn>", lambda e: setattr(self, "_box", box), add="+")
+
+    # ------------------------------------------------------------ the left side
+    @staticmethod
+    def _head(page, text, top=16):
+        ttk.Label(page, text=text, style="Section.TLabel").pack(anchor="w", pady=(top, 8))
+
+    @staticmethod
+    def _row(page, text):
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(0, 7))
+        ttk.Label(row, text=text).pack(side="left")
+        return row
+
+    def _field(self, page, text, value):
+        box = entry(self.colors, self._row(page, text), value, 24)
+        box.pack(side="right", ipady=3)
+        return box
+
+    def _counter(self, page):
+        item, plugin = self.item, self.plugin
+        others = {one["id"]: f"That of {one['name']}" for one in plugin.items if one["id"] != item["id"] and not one["counter"]}
+        self.counter = Choice(self._row(page, "It uses"), {"": "Its own counter", **others},
+                              item["counter"] if item["counter"] in others else "", 23, self._other_counter)
+        self.counter.pack(side="right")
+        row = self._row(page, "{count} is now")
+        self.zero_button = ttk.Button(row, text="Back to 0", takefocus=0, command=lambda: self._show_count(0))
+        self.zero_button.pack(side="right")
+        self.count = entry(self.colors, row, "", 10)
+        self.count.pack(side="right", padx=8, ipady=3)
+        self.ticks = {}
+        for key, text in (("zero", "Back to 0 when a stream starts"), ("per_game", "A counter for each game")):
+            var = tk.BooleanVar(self.win, item[key])
+            tick = ttk.Checkbutton(page, text=text, variable=var, takefocus=0)
+            tick.pack(anchor="w", pady=(0, 3))
+            self.ticks[key] = var, tick
+        self._other_counter()
+
+    def _show_count(self, value):
+        self.count.configure(state="normal")
+        self.count.delete(0, "end")
+        self.count.insert(0, str(value))
+
+    def _other_counter(self):
+        own = not self.counter.value
+        self._counted = str(self.plugin.counters.read({**self.item, "counter": self.counter.value}))
+        self._show_count(self._counted)
+        for widget in (self.count, self.zero_button, *(tick for _, tick in self.ticks.values())):
+            widget.configure(state="normal" if own else "disabled")
+
+    # ------------------------------------------------------------ the right side
+    def _fit(self):
+        self.canvas.itemconfigure(self._inside, width=self.canvas.winfo_width())
+        high = self.inside.winfo_reqheight()
+        self.canvas.configure(scrollregion=(0, 0, 10, max(high, 1)))
+        if high > self.canvas.winfo_height() > 10:
+            self.bar.pack(side="right", fill="y", before=self.canvas, padx=(6, 0))
+        else:
+            self.bar.pack_forget()
+            self.canvas.yview_moveto(0)
+
+    def _wheel(self, event):
+        if self.inside.winfo_reqheight() > self.canvas.winfo_height():
+            self.canvas.yview_scroll(int(-event.delta / 120 * 40), "units")
+
+    def _order(self):
+        for n, card in enumerate(self.cards, 1):
+            card.frame.pack_forget()
+            card.frame.pack(fill="x", pady=(0, 6))
+            card.number.configure(text=str(n))
+        self.add_button.state(["disabled" if len(self.cards) >= MOST_ACTIONS else "!disabled"])
+
+    def add(self, kind):
+        card = Card(self, new_action(kind))
+        self.cards.append(card)
+        self._order()
+        self.win.update_idletasks()
+        self._fit()
+        self.canvas.yview_moveto(1)
+        if hasattr(card, "box"):
+            card.box.focus_set()
+
+    def take_out(self, card):
+        self.cards.remove(card)
+        card.frame.destroy()
+        self._order()
+
+    def move(self, card, by):
+        at = self.cards.index(card)
+        if 0 <= at + by < len(self.cards):
+            self.cards.insert(at + by, self.cards.pop(at))
+            self._order()
+
+    def _choose(self):
+        menu, button = tk.Menu(self.win, tearoff=False), self.add_button
+        for n, kinds in enumerate(MENU):
+            if n:
+                menu.add_separator()
+            for kind in kinds:
+                menu.add_command(label=KINDS[kind], command=lambda kind=kind: self.add(kind))
+        menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
+
+    # ------------------------------------------------------------ done
+    def now(self):
+        """The item as it's in the window, without its counter."""
+        return {"do": [card.get() for card in self.cards], "counter": self.counter.value,
+                **{key: bool(var.get()) for key, (var, _) in self.ticks.items()}, **self._started()}
+
+    def _problem(self, now):
+        if not self.cards:
+            return "Add something that happens."
+        return next(filter(None, (card.problem() for card in self.cards)), "")
+
+    def try_it(self):
+        """Do it once, for real but without counting. (Also while everything is paused, or the stream is off.)"""
+        self.wrong.configure(text="")
+        told = []
+
+        def say(text):
+            told.append(text)
+            if self.win.winfo_exists():
+                self.told.configure(text="\n".join(told[-4:]))
+        self.told.configure(text="")
+        streamer = self.plugin.streamer if self.VIEWER else ""
+        item = {**copy.deepcopy(self.item), **self.now()}
+        run = Run(self.plugin, item, streamer, "", test=True, told=say)
+        if not item["counter"]:
+            run.trial = number(self.count.get(), 0)
+        run.start()
+        if not told:
+            say("Done." if item["do"] else "Nothing happens yet.")
+
+    def save(self):
+        now = self.now()
+        problem = self._problem(now)
+        if problem:
+            self.wrong.configure(text=problem)
+            return
+        plugin, item = self.plugin, self.plugin.item(self.item["id"]) or self.item      # (its counter goes on meanwhile)
+        item = {**item, **now}
+        if not item["counter"] and self.count.get().strip() != self._counted:
+            value = number(self.count.get(), 0)
+            if item["per_game"]:
+                item["games"] = {**item["games"], plugin.counters.game(): value}
+            else:
+                item["count"] = value
+        if item["counter"]:
+            for other in plugin.items:          # (those that used its counter go on with the same one)
+                if other["counter"] == item["id"]:
+                    other["counter"] = item["counter"]
+        self.close()
+        plugin.keep(self.LIST, item)
+        self._saved(item)
+
+    def _saved(self, item):
+        pass
+
+    def _remove(self):
+        if messagebox.askyesno("Remove", f"Remove {self.item['name']}?", parent=self.win):
+            self.close()
+            self.plugin.remove(self.item)
+
+    def close(self):
+        self.win.destroy()
+
+
+class CommandEditor(Editor):
+    WHAT, LIST = "command", "commands"
+
+    def _starts(self, page):
+        item = self.item
+        self.name = self._field(page, "Command", item["name"])
+        self.also = self._field(page, "Also as", ", ".join(item["also"]))
+        self.who = Choice(self._row(page, "Who can use it"), WHO, item["who"], 23)
+        self.wait = Choice(self._row(page, "Wait"), WAITS, item["wait"], 23, unknown=lambda n: f"{n} seconds")
+        for box in (self.who, self.wait):
+            box.pack(side="right")
+
+    def _started(self):
+        name = word(self.name.get())
+        return {"name": name, "also": [one for one in words(self.also.get()) if one != name], "who": self.who.value, "wait": self.wait.value}
+
+    def _problem(self, now):
+        chat = self.plugin.chat
+        if not now["name"]:
+            return "Type the command, such as !hug."
+        if self.new and len(chat.list) >= MOST:
+            return "There are too many commands."
+        return next(filter(None, (chat.problem(name, self.item) for name in (now["name"], *now["also"]))), "") or super()._problem(now)
+
+
+class TimerEditor(Editor):
+    WHAT, LIST, VIEWER = "timer", "timers", False
+
+    def _starts(self, page):
+        item = self.item
+        self.name = self._field(page, "Name", item["name"])
+        self.every = Choice(self._row(page, "Every"), {n: f"{n} minutes" for n in EVERY}, item["every"], 23, unknown=lambda n: f"{n} minutes")
+        self.after = Choice(self._row(page, "After at least"), {n: f"{n} messages in chat" if n else "No minimum" for n in AFTER},
+                            item["after"], 23, unknown=lambda n: f"{n} messages in chat")
+        for box in (self.every, self.after):
+            box.pack(side="right")
+        self.requests = tk.BooleanVar(self.win, item["requests"])
+        ttk.Checkbutton(page, text="Only while song requests are open", variable=self.requests, takefocus=0).pack(anchor="w", pady=(2, 0))
+
+    def _started(self):
+        return {"name": " ".join(self.name.get().split())[:40], "every": self.every.value, "after": self.after.value,
+                "requests": bool(self.requests.get())}
+
+    def _problem(self, now):
+        return super()._problem(now) if now["name"] else "Type a name for this timer."
+
+    def _saved(self, item):
+        if self.new or item["every"] != self.item["every"]:
+            self.plugin.timers.restart(item)
