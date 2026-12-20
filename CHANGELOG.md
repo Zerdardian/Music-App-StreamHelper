@@ -47,6 +47,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
   numbers such as 1, 6, 12 and 24 months. Try on the page Alerts uses them too.
 - Alerts show the viewer's profile picture from Twitch (untick “Their profile picture from Twitch” on the page Alerts for the sign). With the new Spire card (OBS overlay 1.6.0) the name is on the card's banner,
   a resub is an upgraded card (“PixelFox+”), and each alert has its own card colour.
+- With the look Blocky (OBS overlay 1.6.0), gifts from 10 and Bits from 1000 get the purple “Challenge complete!”, and smaller
+  amounts of Bits are counted in their slot.
 - “Say something in chat” with more lines: one of them at random, or all of them, one after the other.
 - Events: what happened on stream, on a new page with tabs and a search. Every alert (also those that are off), rewards and sounds,
   and commands in chat if you like, with “Show again” and a shoutout for a raid. The last 500 are kept when the player closes. Also

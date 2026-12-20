@@ -312,7 +312,8 @@ class Alerts:
                      about.get("picture"), seconds=seconds, variation=look, kind=kind,
                      bits=about.get("bits", 0) if kind == "bits" else 0, show_bits=False,
                      card={"orb": str(about.get("tier", 1)) if kind in ("sub", "gift") else "", "plate": PLATES[kind],
-                           "plus": kind == "sub" and about.get("months", 1) > 1, "tint": one.get("tint", "red")})
+                           "plus": kind == "sub" and about.get("months", 1) > 1, "tint": one.get("tint", "red"),
+                           "count": str(about.get("bits" if kind == "bits" else "number", "")) if kind in ("bits", "gift") else ""})
         if queued:
             self.api.after(int((seconds + GAP) * 1000), self._done)
         sound, player = self.sound_of(one), self.plugin.player
