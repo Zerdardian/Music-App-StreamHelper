@@ -22,7 +22,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - A command, timer or reward can do more things, in the order you choose: say something, play a sound of Sound effects, show an alert of the
   OBS overlay, go to the next song, count, set a counter, or wait.
 - Counters that can start again with every stream, have a number for each game, and be shared by more commands.
-- Mods can add, change and remove commands in chat, with !addcom, !editcom and !delcom.
+- Mods can add, change and remove commands in chat, with !addcom, !editcom and !delcom. Those are in the list too: change their
+  names and what they answer, or make them only for you.
 - Examples to start from, and importing commands from a text or CSV file. The words of Nightbot, StreamElements and Streamer.bot are
   changed into ours.
 - “Pause everything” on the page Overview, and “Try it” in the window of each command, timer and reward.

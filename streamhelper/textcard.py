@@ -11,7 +11,7 @@ from .textbox import TextBox
 FIELD = re.compile(r"\{\w+\}")
 ROW, MOST_ROWS = 23, 8          # pixels of a line in the list, and how many are shown
 FONT, WHEN = ("Segoe UI", 10), 178
-COLOR = {"twitch": "#57c98a", "soundeffects": "#ff6ba9"}
+COLOR = {"twitch": "#57c98a", "soundeffects": "#ff6ba9", "streamhelper": "#9b7fe0"}
 
 
 class TextCard:

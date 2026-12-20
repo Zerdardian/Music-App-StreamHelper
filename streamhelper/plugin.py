@@ -5,6 +5,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     words.py      the {words} in texts
     commands.py   the commands, also changing them from chat
     keywords.py   commands that also answer to something that's said
+    modcommands.py  those to add and change commands from chat
     standard.py   the commands of the Twitch plugin and Sound effects, which are in the same list
     timers.py     the timers
     rewards.py    all rewards for channel points and Bits, also those of other plugins
@@ -24,6 +25,7 @@ import time
 from .actions import Counters
 from .commands import Commands
 from .keywords import Keywords
+from .modcommands import ModCommands
 from .rewardpage import WaitingBlock
 from .rewards import Rewards
 from .settings import PAGES, SettingsPages
@@ -36,7 +38,8 @@ INTERRUPTED = 1800              # seconds: a stream that starts again within thi
 DEFAULTS = {
     "paused": False,
     "commands": [],             # see commands.py
-    "from_chat": True,          # mods can use !addcom, !editcom and !delcom
+    "mod_commands": {},         # see modcommands.py
+    "mod_texts": {},
     "wait_together": True,      # one wait for everybody, not for each viewer
     "mods_free": True,          # mods and the streamer never wait
     "live_commands": False,     # only while streaming
@@ -61,9 +64,10 @@ class StreamHelper:
         self._save = self._live = False
         self._last = {}                 # texts -> the one that was picked the last time
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
-                         "reward_rules": {}, "waiting": [], **api.load_settings({})}
+                         "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, **api.load_settings({})}
         self.counters = Counters(self)
         self.standard = Standard(self)
+        self.mod_commands = ModCommands(self)
         self.chat = Commands(self)
         self.keywords = Keywords(self)
         self.timers = Timers(self)

@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .actions import texts
-from .commands import ADD, EDIT, REMOVE, WHO, new_command
+from .commands import WHO, new_command
 from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM
@@ -18,7 +18,7 @@ WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
 MINE = ("Mine", "#5b9bff")
-SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9")}
+SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9"), "streamhelper": ("Mods", "#9b7fe0")}
 TABS = ("All", "My own", *FROM.values())
 APART = (2, 3, 5, 10, 15, 20, 30)
 BIGGEST = 2_000_000             # bytes of a file with commands
@@ -148,8 +148,7 @@ class SettingsPages:
         self._connection(page)
         left, right = self._halves(page)
         self._head(left, "FROM CHAT")
-        self._tick(left, "from_chat", "Mods can add and change them in chat")
-        self._note(left, f"{ADD} !socials Find me on…\n{EDIT} !socials Now on…\n{REMOVE} !socials", width=280)
+        self.from_chat = self._note(left, "", width=290)
         self._head(right, "AGAINST SPAM, FOR MY OWN")
         self._tick(right, "wait_together", "One wait for everybody, not per viewer")
         self._tick(right, "mods_free", "Mods and you never wait")
@@ -172,7 +171,7 @@ class SettingsPages:
         whos = {"subs": "Subs, VIPs", "vips": "VIPs, mods"}
         theirs = {"subs_vips": "Subs, VIPs", "subs": "Only subs", "vips": "Only VIPs", "mods": "Only mods"}     # (of !sr)
         rows = [(FROM[one["owner"]], " ".join(one["also"] + one["says"]), {"id": one["id"], "on": one["on"], "color": SOURCES[one["owner"]][1], "cross": False, "cells": [
-            one["name"], one["about"], "whos" in one and theirs.get(one["who"]) or whos.get(one["who"]) or WHO[one["who"]], short_time(one["wait"]),
+            one["name"], one["about"], one["owner"] == "twitch" and "whos" in one and theirs.get(one["who"]) or whos.get(one["who"]) or WHO[one["who"]], short_time(one["wait"]),
             [SOURCES[one["owner"]], *chips(one)]]}) for one in self.plugin.standard.list]
         rows += [("My own", " ".join(c["also"] + c.get("says", [])), {"id": c["id"], "on": c["on"], "color": MINE[1], "cells": [
             c["name"], says(c), whos.get(c["who"]) or WHO[c["who"]], short_time(c["wait"]), [MINE, *chips(c)]]})
@@ -310,6 +309,8 @@ class SettingsPages:
             text, color = "●  Connected through the Twitch plugin" + (", and you're live" if plugin.live else ""), GREEN
         for label in self._status:
             label.configure(text=text, foreground=color)
+        how = plugin.mod_commands.how()
+        self.from_chat.configure(text=f"Mods and you can type this in chat:\n{how}" if how else "The commands “For mods” in the list are off.")
         self.rewards.refresh(text, color)
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):

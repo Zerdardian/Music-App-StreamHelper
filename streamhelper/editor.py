@@ -516,7 +516,8 @@ class StandardEditor(Editor):
         self._head(left, "A STANDARD COMMAND")
         ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="What it does can't be taken out, but you can add "
                   "things after it. Those only happen if it worked." + (
-                      "\n\nRequests with channel points or Bits say the same texts." if one["id"] == "twitch:sr" else "")).pack(anchor="w")
+                      "\n\nRequests with channel points or Bits say the same texts." if one["id"] == "twitch:sr" else
+                      "\n\nViewers can't use it: they could make you say anything." if one["owner"] == "streamhelper" else "")).pack(anchor="w")
 
     @property
     def words(self):
@@ -564,7 +565,7 @@ class StandardEditor(Editor):
             Run(self.plugin, new_item(id=self.item["id"], do=do), self.plugin.streamer, "", test=True, told=say).start()
         if not told:
             say("Done: only what you added." if do else "Nothing is added yet." + (
-                " “Send a test” says one of its texts." if self.item["owner"] == "twitch" else ""))
+                " “Send a test” says one of its texts." if self.item["owner"] != "soundeffects" else ""))
 
     def save(self):
         """Returns True if it's saved."""
