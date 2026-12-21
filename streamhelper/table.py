@@ -16,14 +16,15 @@ class Table:
     """columns: [(title, width)], width 0: what's left. toggle, open and remove get the id of the row; empty: what's there
     without any rows."""
 
-    def __init__(self, colors, parent, columns, height, toggle, open, remove, empty=""):
-        self.colors, self.columns, self.empty = colors, columns, empty
+    def __init__(self, colors, parent, columns, height, toggle, open, remove, empty="", high=HIGH):
+        self.colors, self.columns, self.empty, self.high = colors, columns, empty, high         # high: of a row
         self.toggle, self.open, self.remove = toggle, open, remove
         self.rows, self._over = [], None
         self.font, self.small = tkfont.Font(font=FONT), tkfont.Font(font=HEAD)
         self.frame = ttk.Frame(parent)
         self.head = tk.Canvas(self.frame, height=20, width=10, bg=colors["BG"], highlightthickness=0)
-        self.head.grid(row=0, column=0, sticky="ew")
+        if any(title for title, _ in columns):
+            self.head.grid(row=0, column=0, sticky="ew")
         self.canvas = tk.Canvas(self.frame, height=height, width=10, bg=colors["BG"], highlightthickness=0, yscrollincrement=1)
         self.canvas.grid(row=1, column=0, sticky="nsew")
         self.bar = ttk.Scrollbar(self.frame, orient="vertical", command=self.canvas.yview)
@@ -37,14 +38,15 @@ class Table:
         self.canvas.bind("<ButtonRelease-1>", self._click)
 
     def fill(self, rows):
-        """rows: [{"id", "on", "cells"}], also with "color" (of the stripe) and "cross" (False: it can't be removed) and "tick" (False: there's none); a cell is a text, or a list of (name, colour): labels."""
+        """rows: [{"id", "on", "cells"}], also with "color" (of the stripe) and "cross" (False: it can't be removed) and "tick" (False: there's none); a cell is a text, a text and what's under it (a tuple, for high rows), or
+        a list of (name, colour): labels."""
         if rows != self.rows:
             self.rows = rows
             self.draw()
 
     @property
     def _high(self):
-        return len(self.rows) * (HIGH + GAP)
+        return len(self.rows) * (self.high + GAP)
 
     def _places(self):
         """[(x, width)] of the columns."""
@@ -78,10 +80,11 @@ class Table:
         if not self.rows:
             canvas.create_text(2, 8, anchor="nw", text=self.empty, font=FONT, fill=colors["MUTED"], width=max(100, wide - 10))
         for n, row in enumerate(self.rows):
-            top, middle = n * (HIGH + GAP), n * (HIGH + GAP) + HIGH // 2
-            canvas.create_rectangle(0, top, wide, top + HIGH, width=0, fill=colors["PANEL"], tags=f"row{n}")
+            high = self.high
+            top, middle = n * (high + GAP), n * (high + GAP) + high // 2
+            canvas.create_rectangle(0, top, wide, top + high, width=0, fill=colors["PANEL"], tags=f"row{n}")
             if row["on"]:
-                canvas.create_rectangle(0, top, 3, top + HIGH, width=0, fill=row.get("color") or colors["ACCENT"])
+                canvas.create_rectangle(0, top, 3, top + high, width=0, fill=row.get("color") or colors["ACCENT"])
             tick = row.get("tick", True)
             if tick:
                 canvas.create_rectangle(11, middle - 7, 25, middle + 7, width=0, fill=colors["FG"])
@@ -95,6 +98,10 @@ class Table:
 
     def _cell(self, cell, x, y, wide, on):
         canvas, colors, end = self.canvas, self.colors, x + wide
+        if isinstance(cell, tuple):             # (a text, and what's under it)
+            canvas.create_text(x, y - 9, anchor="w", text=cell[0] if self.font.measure(cell[0]) <= wide else self._short(cell[0], wide), font=FONT, fill=colors["FG"])
+            canvas.create_text(x, y + 10, anchor="w", text=cell[1], font=("Segoe UI", 9), fill=colors["MUTED"])
+            return
         if isinstance(cell, str):
             whole = self.font.measure(cell) <= wide
             for text, word in parts(cell):
@@ -118,8 +125,8 @@ class Table:
     def _at(self, event):
         """(row, "tick", "open" or "cross"), or None."""
         y = int(self.canvas.canvasy(event.y))
-        n, inside = divmod(y, HIGH + GAP)
-        if not 0 <= n < len(self.rows) or inside >= HIGH:
+        n, inside = divmod(y, self.high + GAP)
+        if not 0 <= n < len(self.rows) or inside >= self.high:
             return None
         cross = event.x > self.canvas.winfo_width() - CROSS and self.rows[n].get("cross", True)
         return n, "tick" if event.x < TICK and self.rows[n].get("tick", True) else "cross" if cross else "open"
@@ -145,17 +152,18 @@ class Table:
 
 
 class Filter:
-    """Tabs above a list, and a box to search in it. changed() is called when the user chose something."""
+    """Tabs above a list, and a box to search in it. changed() is called when the user chose something. below: the frame that the box is in, if that isn't next to the tabs."""
 
-    def __init__(self, colors, parent, names, changed, width=20, pad=12):
+    def __init__(self, colors, parent, names, changed, width=20, pad=12, below=None, size=10):
         self.colors, self.names, self.changed, self.tab, self.tabs = colors, names, changed, 0, []
         row = self.row = ttk.Frame(parent)
         row.pack(fill="x", pady=(0, 10))
         for n, name in enumerate(names):
-            label = tk.Label(row, bg=colors["PANEL"], font=FONT, padx=pad, pady=4, cursor="hand2")
-            label.pack(side="left", padx=(0, 5))
+            label = tk.Label(row, bg=colors["PANEL"], font=("Segoe UI", size), padx=pad, pady=4, cursor="hand2")
+            label.pack(side="left", padx=(0, 5 if size == 10 else 3))
             label.bind("<Button-1>", lambda e, n=n: self.show(n))
             self.tabs.append(label)
+        row = row if below is None else below
         self.search = entry(colors, row, "", width)
         self.search.pack(side="right", ipady=3)
         self.search.bind("<KeyRelease>", lambda e: changed())

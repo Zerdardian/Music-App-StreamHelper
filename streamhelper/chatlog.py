@@ -3,7 +3,7 @@
 A row is a dict: "n" (its number here), "id" (Twitch's, of the message), "at" (time.time()), "user", "login", "user_id", "color", "badges",
 "pieces" and "text" (see the Twitch plugin's chat.py), "roles", "from" (another channel, in a shared chat), "ours" (the player said it), "first" (the first
 message ever of this viewer), "allowed" (the user said yes to it), "gone" (why it was taken away, or ""), "mark" (the colour of a highlight, or "") with
-"until", "place" (when it came to the end of the list in OBS), "event" (a kind of events.py: a sub, a raid and so on), "held" (it only shows in OBS when
+"until", "label" (what's above it when it's large, or not there), "question" (the id of one of questions.py, or not there), "place" (when it came to the end of the list in OBS), "event" (a kind of events.py: a sub, a raid and so on), "held" (it only shows in OBS when
 it's highlighted) and "ask" (somebody wants to highlight it, and the user has to say yes: what to call then).
 
 Nothing of what's said is kept when the player closes: only who said something before, by number, to know a first message.
@@ -22,6 +22,7 @@ from .alerts import AUTOMOD
 from .emotes import SITES, SIZES, Emotes
 from .events import about_alert
 from .moderation import links as links_in
+from .sounds import sound_file
 
 GOLD = "#ffbf3f"
 MARKS = {GOLD: "Gold", "#b07cff": "Purple", "#5bc8ff": "Blue", "#57c98a": "Green", "#ff6ba9": "Pink", "#ff6b6b": "Red"}
@@ -35,10 +36,13 @@ RULES = {"look": "clean", "size": "normal", "new": "bottom", "fade": 30, "most":
          "quiet": 120, "scenes_on": False, "scenes": [], "away": True, "hidden": False,
          "no_commands": True, "no_bot": True, "no_links": True, "no_first": False, "no_others": True, "names": ["nightbot", "streamelements"],
          **dict.fromkeys(SITES, False), "pictures": True, "move": True, "large": True, "emote_size": "normal", "never": [],
+         "me_at": True, "me_name": True, "my_words": True, "my_list": [], "ping": False, "ping_sound": "ding", "ping_file": "", "ping_loud": 30, "ping_apart": 10,
+         "ping_first": True, "ping_questions": True, "ping_quiet": False,
          "events": True, "time": True, "tool_badges": True, "bot": True, "gone": True, "tool_size": "normal"}
 KINDS = ("follow", "sub", "gift", "raid", "bits")       # what's between the messages
 COLORS = ("#ff4a4a", "#5b9bff", "#38b54a", "#e0605a", "#ff7f50", "#9acd32", "#ff6a2a", "#3cb371", "#daa520", "#d2691e", "#5f9ea0", "#1e90ff", "#ff69b4",
           "#a970ff", "#00e67a")         # for those who didn't choose one
+QUIET_FOR, LOOK_AFTER = 300, 200         # seconds that the chat is quiet, and ms until we look if a message is for the user
 KEEP = 400                      # rows
 MOST_KNOWN = 60_000
 LEARN = 12 * 3600               # seconds after the first message that we ever saw: until then nobody's message is called a first one
@@ -83,6 +87,8 @@ class ChatLog:
         self._number = int(time.time() * 10) % 10 ** 9        # (so a page in OBS that stays open never sees the same one twice)
         self._last = 0.0                # when something came by for the stream
         self._shown = None              # what "Show or hide the chat" turned back later: (when, to what)
+        self.unseen = 0                 # how many for the user came while the tool wasn't seen
+        self._rang, self._said_at, self._mine = -1e9, time.time(), (None, None)
         self.emotes = Emotes(plugin, self)
         self._file = os.path.join(self.api.data_dir, "chat_known.json")
         self.known, self.since, self._new = self._load()
@@ -153,7 +159,7 @@ class ChatLog:
         now = time.time()
         return {"n": self._number, "id": message.get("id") or "", "at": now, "user": message["user"], "login": login, "user_id": message.get("user_id") or "",
                 "color": color, "badges": list(message.get("badges") or ()), "pieces": list(message.get("pieces") or [{"type": "text", "text": message["text"]}]),
-                "text": message["text"], "roles": set(message.get("roles") or ()), "kind": message.get("kind") or "text", "from": message.get("from") or "",
+                "text": message["text"], "roles": set(message.get("roles") or ()), "kind": message.get("kind") or "text", "from": message.get("from") or "", "months": message.get("months", 0),
                 "ours": False, "first": False, "allowed": False, "gone": "", "mark": "", "until": 0.0, "place": now, "event": "", "held": False, "ask": None, **more}
 
     def _add(self, row):
@@ -171,6 +177,9 @@ class ChatLog:
         key = self.plugin.twitch.reward_key(self.api.id, message.get("reward")) if hasattr(self.plugin.twitch, "reward_key") else ""
         item = self.plugin.item(key) if key else None
         row["held"] = item is not None and any(action["do"] in ("chat_mark", "chat_one") and action["message"] == "text" for action in every(item["do"]))
+        if not ours:
+            quiet, self._said_at = row["at"] - self._said_at > QUIET_FOR, row["at"]
+            self.api.after(LOOK_AFTER, lambda: self._for_me(row, quiet))
         if not row["from"] and not ours:
             row["first"] = self._is_first(message)
             self._people.pop(row["user"].casefold(), None)
@@ -198,6 +207,55 @@ class ChatLog:
             if time.time() < until:
                 then(row)
 
+    # ------------------------------------------------------------ what's for the user
+    @property
+    def mine(self):
+        """What to look for in a message (a compiled pattern), or None."""
+        key = (self.plugin.streamer, self.rule("me_at"), self.rule("me_name"), self.rule("my_words"), tuple(self.rule("my_list")))
+        if self._mine[0] != key:
+            me, at, name, words, them = key
+            found = [r"@" + re.escape(me)] * at + [r"(?<![\w@])" + re.escape(me)] * name
+            if words:
+                found += [r"(?<!\w)" + r"\s+".join(map(re.escape, one.split())) for one in sorted(them, key=len, reverse=True) if one.strip()]
+            self._mine = key, re.compile("(?:" + "|".join(found) + r")(?!\w)", re.I) if found else None
+        return self._mine[1]
+
+    def is_mine(self, row):
+        """Does it light up in the tool?"""
+        return not row["event"] and not row["ours"] and not row["gone"] and row["login"] != self.plugin.streamer.casefold() and \
+            self.mine is not None and self.mine.search(row["text"]) is not None
+
+    def _for_me(self, row, quiet):
+        """(A moment later: then the rules have looked at it.)"""
+        if row["gone"] or row["login"] == self.plugin.streamer.casefold() or not (
+                self.is_mine(row) or self.rule("ping_first") and row["first"] or self.rule("ping_quiet") and quiet):
+            return
+        host = self.api.tool("chat")
+        if host is not None and not host.shown:
+            self.unseen += 1
+            host.set_count(self.unseen)
+        self.ring()
+
+    def looked(self):
+        """The tool is seen."""
+        self.unseen = 0
+        host = self.api.tool("chat")
+        if host is not None:
+            host.set_count(0)
+
+    def asked(self, question):
+        if self.rule("ping_questions"):
+            self.ring()
+
+    def ring(self, test=False):
+        """The sound, if the user wants that. Returns False if it can't be played."""
+        now = time.monotonic()
+        if not test and (not self.rule("ping") or now - self._rang < self.rule("ping_apart")):
+            return True
+        self._rang = now
+        path = self.rule("ping_file") if self.rule("ping_sound") == "file" else sound_file(self.api.data_dir, self.rule("ping_sound"))
+        return bool(path) and self.api.play_sound(path, self.rule("ping_loud"))
+
     def find(self, mid):
         return next((row for row in reversed(self.rows) if row["id"] == mid), None) if mid else None
 
@@ -221,11 +279,12 @@ class ChatLog:
 
     def take_away(self, why, mid="", user_id="", everything=False):
         """Messages aren't in the chat any more: this one, all of a viewer, or all."""
+        self.plugin.questions.gone(mid, user_id)
         for row in self.rows:
             if not row["event"] and not row["gone"] and (everything or mid and row["id"] == mid or user_id and row["user_id"] == user_id):
                 row["gone"] = why
                 if self.one is row:
-                    self.one = None
+                    self.show_one(None)
                 self._answer(row, False)
                 self._changed(row)
 
@@ -300,7 +359,8 @@ class ChatLog:
         parts, only = self.emotes.parts(row["pieces"], large=True)
         badges = [self.badge(row, one) for one in row["badges"]] if self.rule("badges") else []
         return {"id": row["n"], "place": row["place"], "user": row["user"], "color": readable(row["color"]), "badges": [link for link in badges if link],
-                "parts": [{key: value for key, value in part.items() if key != "m"} for part in parts], "mark": mark, "big": only and self.rule("large")}
+                "parts": [{key: value for key, value in part.items() if key != "m"} for part in parts], "mark": mark, "big": only and self.rule("large"),
+                **({"label": row["label"]} if row.get("label") else {})}
 
     def badge(self, row, name):
         """The link to the picture of a badge, or "". (Those of another channel aren't known, but Twitch's own are.)"""
@@ -344,6 +404,7 @@ class ChatLog:
         self.to_obs()
         for one in list(self.shows):
             one.one_changed()
+        self.plugin.questions.changed()
 
     def mark(self, row, color, seconds):
         row.update(mark=color, until=time.time() + seconds if seconds else 0.0, place=time.time(), allowed=True)
@@ -413,20 +474,22 @@ class ChatLog:
     # ------------------------------------------------------------ in a command or reward (see actions.py)
     def needs(self):
         """(AutoMod is asked about what they typed.)"""
-        return {AUTOMOD} if any(action["do"] in ("chat_mark", "chat_one") and action["message"] == "text" for item in self.plugin.doers
+        return {AUTOMOD} if any(action["do"] == "chat_ask" or action["do"] in ("chat_mark", "chat_one") and action["message"] == "text" for item in self.plugin.doers
                                 for action in every(item.get("do", ()))) else set()
 
     def missing(self, action):
         """What it needs that isn't there, or ""."""
-        if self.obs is None:
+        if self.obs is None and action["do"] != "chat_ask":
             return "the plugin OBS overlay is off"
-        if action["do"] != "chat_show" and action["message"] == "text" and not (self.plugin.twitch is not None and self.plugin.twitch.can(AUTOMOD)):
+        if action["do"] != "chat_show" and action.get("message", "text") == "text" and not (self.plugin.twitch is not None and self.plugin.twitch.can(AUTOMOD)):
             return "Twitch has to allow asking AutoMod first"
         return ""
 
     def act(self, action, run, done):
         """One action of a Run. done(why it can't, or "")."""
-        if self.obs is None:
+        if action["do"] == "chat_ask":
+            self.plugin.questions.act(run, done)
+        elif self.obs is None:
             run.told("Nothing in OBS: the plugin OBS overlay isn't on, or it's older than 1.6.0.")
             done(NOT_NOW)
         elif action["do"] == "chat_show":
@@ -457,36 +520,45 @@ class ChatLog:
 
     def _made(self, user, text):
         """A row for what they typed: as they are in chat, if we know that."""
+        return self._row({"user": user, "text": text, **self.look_of(user)})
+
+    def look_of(self, user):
+        """What we know about how this viewer is shown."""
         known = self._people.get(user.casefold())
-        about = {key: known[key] for key in ("user_id", "login", "color", "badges", "roles")} if known else {}
-        return self._row({"user": user, "text": text, **about})
+        return {key: known[key] for key in ("user_id", "login", "color", "badges", "roles")} if known else {}
+
+    def allowed(self, text, who, roles, done):
+        """Can this be on stream? The user's rules and AutoMod look at it. done("no", "allow" (Twitch has to), "failed" or "")."""
+        twitch = self.plugin.twitch
+        channel = getattr(twitch, "channel", None)
+        why = self.plugin.moderation.rule_against(text, who, roles)
+        if why or self.rule("no_links") and links(text):
+            self.api.log(f"a message of {who} isn't shown: {why or 'a link'}")
+            done("no")
+        elif channel is None or not self.plugin.connected:
+            done("failed")
+        elif not twitch.can(AUTOMOD):
+            done("allow")
+        else:
+            channel.automod_allows([text], lambda answer, problem: done("failed" if problem or not answer else "" if answer[0] else "no"))
 
     def _check(self, action, run, done):
         """What they typed isn't in the chat yet: the user's rules and AutoMod look at it first."""
-        text, twitch = " ".join(run.values["text"].split())[:500], self.plugin.twitch
-        channel = getattr(twitch, "channel", None)
+        text = " ".join(run.values["text"].split())[:500]
         if not text:
             done(NO_TEXT)
             return
         known = self._people.get(run.who.casefold())
         roles = set(run.roles or ()) | (known["roles"] if known else set())
-        why = self.plugin.moderation.rule_against(text, run.who, roles)
-        if why or self.rule("no_links") and links(text):
-            self.api.log(f"a message of {run.who} isn't shown: {why or 'a link'}")
-            done(NOT_ALLOWED)
-            return
-        if channel is None or not self.plugin.connected or not twitch.can(AUTOMOD):
-            done(NOT_NOW)
-            return
 
-        def checked(answer, problem):
-            if problem or not answer or not answer[0]:
-                done(NOT_NOW if problem or not answer else NOT_ALLOWED)
+        def checked(why):
+            if why:
+                done(NOT_ALLOWED if why == "no" else NOT_NOW)
                 return
             row = next((one for one in reversed(self.rows) if one["user"].casefold() == run.who.casefold() and not one["event"] and not one["gone"] and not one["ask"]
                         and same(one["text"], text) and time.time() - one["at"] < 60), None)
             self._ask(action, run, row or self._made(run.who, text), done)
-        channel.automod_allows([text], checked)
+        self.allowed(text, run.who, roles, checked)
 
     def _ask(self, action, run, row, done):
         """Does the user have to say yes?"""

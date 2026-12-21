@@ -76,12 +76,20 @@ What's new in the Stream helper plugin for Music Player, newest first.
   once to allow it: press “Allow…” on the page Commands.
 - Examples to start from, and importing commands from a text or CSV file. The words of Nightbot, StreamElements and Streamer.bot are
   changed into ours.
+- For the music: !pause, !play and !volume. !volume 40, !volume + and !volume - change it, up to the most you choose for your mods.
+- !so sends viewers to another streamer, with what they played last, and gives Twitch's own shoutout if you like.
+- Quotes: !quote says something funny from before, !quote 12 that one, and !quote mouse one with that word. Add one with !quote add (you choose who
+  can), or on the new tab Quotes of the page Commands, where you can also change, remove and import them. The game and the day are added by themselves.
+  {quote} says one in any text.
+- Questions: viewers ask one with !ask, and they wait in the new tool Questions. Show one large on your stream, with “Question” above it, take the next
+  one at random, and keep what's answered. Choose how many each viewer can have, and if they close with your stream. AutoMod and your own rules look at a question first.
+  Would you rather have it for points? “Put it in the question list” is under Add… › Chat.
 - Moderation, on a page of its own. Your own rules for links, words and sentences, the same message again and again, spam bots,
   capitals and emotes: choose for each what happens the first time and after that (delete, warn, a timeout, and a ban for
   spam bots), what it says in chat, and what else happens. It starts in Practice: then nobody is touched, and a list shows what
   would have happened. Never for you and your mods, and not for VIPs or subs if you like.
 - A new tool Moderator, in the Tools panel or its own window: messages that Twitch's AutoMod holds with Allow and Deny, what happened
-  with Undo, everything about one viewer, switches for your chat (only followers, only subs, only emotes, slow), Shield, a shoutout,
+  with Undo, one viewer, switches for your chat (only followers, only subs, only emotes, slow), Shield, a shoutout,
   and your counters. A sound tells you when a message is held.
 - Moderation in a command, timer or reward: a timeout, a warning, deleting a message, a mode of the chat, Shield and more, under “Add…”.
   If it can't be done, such as for a mod, the reward gives the points back. {did} tells if it was done.
@@ -90,6 +98,11 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - Your chat, in a new tool Chat (in the Tools panel, its own window or a block of the player's window): badges, emotes, and subs, follows,
   raids and Bits between it. Point at a message to reply, delete it, give a timeout, or put it large on your stream; click a name
   for everything about that viewer. Type messages, commands and announcements there too.
+- For you, a new tab of the page Chat: messages with your name, or a word you choose, light up in the tool, and the tool's tab counts what you haven't seen. A
+  sound can tell you too, also for somebody's first message, a new question, or any message after a quiet time. The sound is off until you turn it on.
+- Everything about one viewer: click a name for a note of your own (it shows as ✎ in your chat), what they said, since when they follow, how old their account
+  is, in how many of your streams they were, and their requests, Bits, gifts, timeouts and warnings. The player counts those from now on, only on your computer;
+  you can turn that off, or empty it for one viewer.
 - The chat on your stream, with the OBS overlay 1.6.0: in four looks (Clean, Bubbles, Panel and Blocky) or your own CSS, with badges, and a
   gold highlight for who you choose. Messages you delete are gone from your stream right away. It leaves out commands, links,
   names you choose and other channels of a shared chat, and it can wait until you allow somebody's first message.

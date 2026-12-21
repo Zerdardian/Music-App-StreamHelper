@@ -7,6 +7,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     keywords.py   commands that also answer to something that's said
     ours.py       our own standard commands: their names and texts
     streamcommands.py  what those do, and webhook.py for clips
+    quotes.py     !quote and {quote}, with quotepage.py
     league.py     those about League of Legends, with riot.py (what Riot and the game tell) and secret.py (the key)
     standard.py   the commands of the Twitch plugin and Sound effects, which are in the same list
     timers.py     the timers
@@ -20,6 +21,9 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
                   rule (ruleeditor.py), the tool Moderator (modtool.py), and what a command or reward can do (modcard.py)
     chatlog.py    the chat: the page Chat (chatpage.py), the tool Chat and its block (chattool.py), what's shown of it in OBS, and what a
                   command or reward can do with it (chatcard.py); emotes.py has the emotes, also those of 7TV, BetterTTV and FrankerFaceZ
+    questions.py  what viewers ask: the tool Questions (questiontool.py)
+    viewers.py    what the player keeps about viewers, and a note of the user; viewercard.py shows it in the tool Moderator
+    sounds.py     the short sounds for the user
     rewardpage.py that last one, and the block with rewards that wait for the user
     editor.py     the window to change a command or timer
     rewardeditor.py  and that for a reward
@@ -45,13 +49,17 @@ from .chatlog import ChatLog
 from .chattool import ChatBlock, ChatTool
 from .chatview import Pictures
 from .eventpage import EventsBlock
+from .questions import Questions
+from .questiontool import QuestionTool
+from .quotes import Quotes
 from .rewardpage import WaitingBlock
 from .rewards import Rewards
-from .settings import CHAT_PAGE, PAGES, SettingsPages
+from .settings import CHAT_PAGE, COMMANDS_PAGE, PAGES, QUOTES, TABS, SettingsPages
 from .standard import Standard
 from .streamcommands import StreamCommands
 from .timers import Timers
 from .variables import Variables
+from .viewers import Viewers
 
 LOOK = 1000                     # ms between looking if the Twitch plugin is (still) on
 SAVE = 1500                     # ms until a counter is kept
@@ -89,6 +97,10 @@ DEFAULTS = {
     "mod_log": [],
     "mod_back": {},
     "chat": {},                 # what's different from RULES in chatlog.py
+    "count_viewers": True,      # see viewers.py
+    "quotes": [],               # see quotes.py
+    "questions": [],            # see questions.py
+    "question_rules": {},
 }
 
 
@@ -101,16 +113,17 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
-                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "quotes": [], "questions": [], "question_rules": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
         self.event_log = Events(self)
         self.alert_list = Alerts(self)
         self.standard = Standard(self)
-        self.stream_commands = StreamCommands(self)
+        self.stream_commands, self.quotes = StreamCommands(self), Quotes(self)
         self.league = League(self)
         self.moderation = Moderation(self)
+        self.questions, self.viewers = Questions(self), Viewers(self)
         self.chat_log, self.pictures = ChatLog(self), Pictures(api)
         self.ours = OurCommands(self, {**self.stream_commands.does, **self.league.does})
         self.chat = Commands(self)
@@ -205,6 +218,7 @@ class StreamHelper:
         self.event_log.to_obs()
         self.moderation.look()
         self.chat_log.look()
+        self.viewers.look()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
             self.save_soon()
@@ -271,6 +285,9 @@ class StreamHelper:
 
     def worked(self, word, rest, message, values):
         self.event_log.command(word, rest, message["user"], values)
+        one = self.standard.named(word)
+        if one is not None and one["id"] == "twitch:sr":
+            self.viewers.requested(message["user_id"], message["user"], values)
         self.standard.worked(word, rest, message, values)
 
     def needs(self):
@@ -283,6 +300,7 @@ class StreamHelper:
         if about["kind"] == "held":
             self.moderation.held_event(about)
         else:
+            self.viewers.alert(about)
             self.chat_log.alert(about)
             self.alert_list.heard(about)
 
@@ -307,7 +325,12 @@ class StreamHelper:
 
     def powerup_used(self, key, use):
         self._log_reward(key, use, use["bits"])
+        self._count_bits(use)
         self.rewards_list.used(key, use, use["bits"])
+
+    def _count_bits(self, use):
+        if use.get("bits") and not use.get("late"):
+            self.viewers.add(use.get("user_id"), use["user"], "bits", use["bits"])
 
     def _log_reward(self, key, use, bits=0):
         item = self.item(key)
@@ -318,6 +341,7 @@ class StreamHelper:
         return [iid.partition(":")[2] for iid, item in self.settings["after_rewards"].items() if iid.startswith("linked:") and item["do"]]
 
     def linked_used(self, twitch_id, use):
+        self._count_bits(use)
         self.event_log.reward(use["user"], use["title"], use["bits"], True)
         self.rewards_list.linked_used(twitch_id, use)
 
@@ -325,6 +349,9 @@ class StreamHelper:
         one = self.rewards_list.get(f"{owner}:{key}")
         if one is not None:
             self.event_log.reward(use["user"], one["name"], one["price"], one["bits"], (values or {}).get("sound", ""))
+        if owner == "twitch" and key in ("reward:song", "reward:bits"):
+            self.viewers.requested(use.get("user_id"), use["user"], values)
+        self._count_bits(use)
         self.rewards_list.worked(owner, key, use, values)
 
     def commands(self):
@@ -339,6 +366,7 @@ class StreamHelper:
         self.chat_log.heard(message)
 
     def seen(self, message, ours):
+        self.viewers.seen(message, ours)
         self.chat_log.seen(message, ours)
 
     def gone(self, what):
@@ -349,7 +377,10 @@ class StreamHelper:
         if live != self._live:
             self._live = live
             # (The player can start, or connect again, in the middle of a stream.)
-            if live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED:
+            new = live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED
+            self.questions.live_changed(live, new)
+            if new:
+                self.viewers.new_stream()
                 self.counters.new_stream()
                 self.variables.new_stream()
                 self.rewards_list.rising.new_stream()
@@ -370,8 +401,16 @@ class StreamHelper:
     def make_chat(self, host):
         return ChatTool(self, host)
 
+    def make_questions(self, host):
+        return QuestionTool(self, host)
+
     def open_chat_page(self):
         self.api.open_settings(CHAT_PAGE)
+
+    def open_quotes(self):
+        self.api.open_settings(COMMANDS_PAGE)
+        if self.page is not None:
+            self.page.show_tab(TABS.index(QUOTES))
 
     def show_viewer(self, name):
         """In the tool Moderator."""
@@ -396,6 +435,7 @@ class StreamHelper:
             self.rewards_list.rising.look_again(everything=True)
         if self._save:
             self.save()
+        self.viewers.save()
         self.alert_list.close()
         self.chat_log.close()
         if self.twitch is not None:
@@ -410,7 +450,9 @@ def activate(api):
     _plugin = StreamHelper(api)
     api.add_settings(PAGES, _plugin.make_pages)
     api.add_tool("Chat", _plugin.make_chat, key="chat")
+    api.add_tool("Questions", _plugin.make_questions, key="questions")
     api.add_tool("Moderator", _plugin.make_tool)
+    _plugin.questions.changed()
     api.share("rising", _plugin.rewards_list.rising)
     api.add_remote(act=_plugin.remote_act, state=_plugin.remote_state)
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)

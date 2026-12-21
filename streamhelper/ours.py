@@ -1,4 +1,5 @@
-"""Our own standard commands: those for mods (!addcom, !editcom, !delcom, !break and !permit) and those about the stream (!clip, !uptime, …), and those about League of Legends.
+"""Our own standard commands: those for mods (!addcom, !editcom, !delcom, !break and !permit), those about the stream (!clip, !uptime, …), the music
+(!pause, !play and !volume), and those about League of Legends.
 This has the same standard(), texts and so on as the object that the Twitch plugin shares (see its extras.py); what they do is in
 streamcommands.py and league.py.
 
@@ -8,6 +9,8 @@ text: {"text", "way", "all"}}.
 
 import re
 import time
+
+from .alerts import AUTOMOD, SHOUTOUTS
 
 FIELD = re.compile(r"\{(\w+)\}")
 MODS = {"mods": "Mods and me", "me": "Only me"}        # who can use those for mods: others could make you say anything
@@ -24,19 +27,30 @@ STREAM = {"clip": ("!clip", "Makes a clip of your stream", "Make a clip", 30, Fa
           "followage": ("!followage", "Tells how long they've followed", "How long they've followed", 10, True),
           "accountage": ("!accountage", "Tells how old their account is", "How old their account is", 10, True),
           "dice": ("!dice", "Throws a dice", "Throw a dice", 10, True),
-          "ball": ("!8ball", "Answers a question", "Answer a question", 10, True)}
+          "ball": ("!8ball", "Answers a question", "Answer a question", 10, True),
+          "quote": ("!quote", "Says something funny from before", "Say a quote", 10, False),
+          "ask": ("!ask", "Puts a question in your list", "Ask you something", 5, True)}
+SHOUT = {"so": ("!so", "Sends viewers to another streamer", "Give a shoutout", 0, False)}
+MUSIC = {"pause": ("!pause", "Pauses the music", "Pause the music", 0, False),
+         "play": ("!play", "Plays the music again", "Play the music again", 0, False),
+         "volume": ("!volume", "Tells how loud it is, or changes it", "How loud the music is", 0, False)}
 LEAGUE = {"rank": ("!rank", "League: a player's rank", "Tell the rank", 5, True),
           "champion": ("!champion", "League: who they play", "Tell who they play", 5, True),
           "mastery": ("!mastery", "League: mastery of a player", "Tell the mastery", 5, True),
           "kda": ("!kda", "League: how your match goes", "Tell how the match goes", 5, False),
           "today": ("!today", "League: wins this stream", "Tell what was won and lost", 10, False)}
-ALL = {**MOD, **STREAM, **LEAGUE}
+ALL = {**MOD, **SHOUT, **STREAM, **MUSIC, **LEAGUE}
+AT_FIRST = {key: "mods" for key in (*SHOUT, *MUSIC)}       # who can use it, if that isn't everyone
+MOST_VOLUME = 70                        # what mods can set at most
 FIRST_ALSO = {"rank": ["!elo"]}         # other names that they have at first
 # key: {a setting: (its text, its value at first)}
 TICKS = {"title": {"mods": ("Mods can change it with !title and the new one", True)},
          "game": {"mods": ("Mods can change it with !game and its name", True)},
+         "so": {"twitch": ("Also Twitch's own shoutout, with a Follow button", True)},
          **{key: {"others": ("Viewers can ask for other players", True)} for key in ("rank", "champion", "mastery")}}
-NEEDS = {"clip": "clips:edit", "followage": "moderator:read:followers", "title": "channel:manage:broadcast", "game": "channel:manage:broadcast"}
+NEEDS = {"clip": "clips:edit", "followage": "moderator:read:followers", "title": "channel:manage:broadcast", "game": "channel:manage:broadcast",
+         "so": SHOUTOUTS, "ask": AUTOMOD}
+ONLY_WITH = {"title": "mods", "game": "mods", "so": "twitch"}      # (that tick of it needs it)
 HOW = {"add": "{addcom} !socials Find me on…", "edit": "{editcom} !socials Now on…", "delete": "{delcom} !socials"}
 ALLOW = ("Twitch hasn't allowed it yet", "That doesn't work yet: {channel} has to allow it on Twitch first.", ("channel", "user"))
 NOBODY = ("There's no such viewer", "There's nobody called {target} on Twitch.", ("target", "user"))
@@ -65,6 +79,34 @@ TEXTS = {
     "break_cant": ("It can't start now", "A break can't start now: “Starting soon” is still on.", ("user",)),
     "permit_done": ("They can", "{target} can post one link in the next minute.", ("target", "user")),
     "permit_how": ("No name with it", "Type {permit} and a name.", ("user", "permit")),
+    "so_done": ("A shoutout", "Go follow {target}! They last played {game}. {link}", ("target", "game", "link", "user")),
+    "so_nogame": ("They never streamed", "Go follow {target}! {link}", ("target", "link", "user")),
+    "so_how": ("No name with it", "Type {so} and a name.", ("user", "so")),
+    "so_nobody": NOBODY,
+    "so_failed": FAILED,
+    "pause_done": ("It's paused", "The music is paused.", ("user", "play")),
+    "pause_already": ("Nothing plays", "There's no music on now.", ("user", "play")),
+    "play_done": ("It plays again", "The music plays again.", ("user", "song", "pause")),
+    "play_already": ("It plays already", "The music plays already.", ("user", "song")),
+    "play_nothing": ("Nothing to play", "There's no song to play.", ("user",)),
+    "volume_done": ("How loud it is", "The music is at {volume}%.", ("volume", "user")),
+    "volume_new": ("It's changed", "The music is at {volume}% now.", ("volume", "user")),
+    "volume_how": ("That's no number", "Type {volume_command} and a number up to {most}, or + or −.", ("volume_command", "most", "user")),
+    "quote_done": ("A quote", "#{number}: “{quote}” ({game}, {date})", ("number", "quote", "game", "date", "by", "user")),
+    "quote_short": ("Without a game or a day", "#{number}: “{quote}”", ("number", "quote", "by", "user")),
+    "quote_none": ("There are none yet", "There are no quotes yet.", ("user",)),
+    "quote_missing": ("There's no such quote", "There's no quote with {text}.", ("text", "user")),
+    "quote_added": ("It's saved", "Quote #{number} is saved.", ("number", "quote", "user")),
+    "quote_deleted": ("It's taken away", "Quote #{number} is gone.", ("number", "user")),
+    "quote_how": ("Something is missing", "Type {quote_command} add and what was said, or {quote_command} delete and its number.", ("quote_command", "user")),
+    "ask_done": ("It's in the list", "{user}, your question is in the list: number {number}.", ("user", "number", "text")),
+    "ask_how": ("Nothing was asked", "Type {ask} and your question.", ("ask", "user")),
+    "ask_closed": ("They're closed", "Questions are closed now.", ("user",)),
+    "ask_already": ("They have one waiting", "{user}, you have a question in the list already.", ("user",)),
+    "ask_full": ("The list is full", "The list is full now. Try it later.", ("user",)),
+    "ask_no": ("It isn't allowed", "{user}, that question can't be in the list.", ("user",)),
+    "ask_failed": FAILED,
+    "ask_allow": ALLOW,
     "clip_done": ("The clip is there", "{user} made a clip: {link}", ("user", "link", "title")),
     "clip_start": ("Right away", "Making a clip…", ("user",)),
     "clip_offline": ("The stream isn't live", "There's nothing to clip: the stream isn't live.", ("user",)),
@@ -122,14 +164,21 @@ ABOUT = {"command": "the command that they typed", "user": "who typed it", "why"
          "player": "such as “PixelFox#EUW”", "rank": "such as “Gold II”", "lp": "their League Points", "wins": "how many were won",
          "losses": "how many were lost", "server": "your server, such as “Europe West”", "champion": "the champion",
          "position": "such as “, mid”, or nothing", "level": "their mastery with them", "points": "their mastery points",
-         "champions": "such as “Ahri (12) and Zed (7)”", "kda": "kills, deaths and assists"}
-CALLED = {"addcom": "add", "editcom": "edit", "delcom": "delete", "break": "break", "8ball": "ball", "permit": "permit"}       # {words} that are the name of a command
+         "champions": "such as “Ahri (12) and Zed (7)”", "kda": "kills, deaths and assists",
+         "volume": "how loud, such as 40", "most": "the most they can set", "quote": "what was said", "by": "who added it", "song": "what's playing"}
+ABOUT_OF = {"quote_done": {"number": "its number", "game": "the game that was on"}, "quote_added": {"number": "its number"}, "quote_deleted": {"number": "its number"},
+            "ask_done": {"number": "its place in the list", "text": "the question"}, "so_done": {"game": "what they streamed last", "link": "the link of their channel"},
+            "so_nogame": {"link": "the link of their channel"}}         # where those above don't fit
+CALLED = {"addcom": "add", "editcom": "edit", "delcom": "delete", "break": "break", "8ball": "ball", "permit": "permit", "so": "so", "ask": "ask",
+          "play": "play", "pause": "pause", "volume_command": "volume", "quote_command": "quote"}       # {words} that are the name of a command
 EXAMPLE = {"command": "!socials", "why": "!sr is a command already: requests a song.", "minutes": "5 minutes", "link": "https://clips.twitch.tv/…",
            "title": "Chill evening with music", "game": "Minecraft", "text": "will we win?", "uptime": "2 hours and 5 minutes",
            "time": "2 years and 3 months", "date": "5 March 2024", "number": "4", "dice": "1d6", "target": "Ann", "player": "PixelFox#EUW", "rank": "Gold II", "lp": "64", "wins": "41",
            "losses": "38", "server": "Europe West", "champion": "Ahri", "position": ", mid", "level": "12", "points": "148,320",
-           "champions": "Ahri (12), Thresh (9) and Zed (7)", "kda": "7 / 2 / 11"}
-EXAMPLES = {"mastery_which": {"text": "Zedd"}, "today_done": {"wins": "3 wins", "losses": "1 loss"}, "kda_done": {"minutes": "24 minutes"},
+           "champions": "Ahri (12), Thresh (9) and Zed (7)", "kda": "7 / 2 / 11", "volume": "40", "most": "70", "quote": "Who put a wall there?", "by": "Zed", "song": "Gourmet Race by Jun Ishikawa"}
+EXAMPLES = {"quote_done": {"number": "25", "game": "Mario Kart World", "date": "14 December"}, "quote_added": {"number": "27"}, "quote_deleted": {"number": "27"},
+            "quote_missing": {"text": "“mouse”"}, "ask_done": {"number": "3"}, "so_done": {"link": "twitch.tv/ann", "game": "Celeste"}, "so_nogame": {"link": "twitch.tv/ann"},
+            "mastery_which": {"text": "Zedd"}, "today_done": {"wins": "3 wins", "losses": "1 loss"}, "kda_done": {"minutes": "24 minutes"},
             **{f"{key}_how": {"command": LEAGUE[key][0]} for key in ("rank", "champion", "mastery")}}      # where those above don't fit
 
 
@@ -170,8 +219,8 @@ class OurCommands:
     def standard(self):
         found = []
         for key, (first, about, title, wait, each) in ALL.items():
-            one = {"key": key, "name": self.name(key), "first": first, "on": self.is_on(key), "about": about, "title": title, "who": "all",
-                   "wait": wait, "each": each, "group": "mods" if key in MOD else "stream"}
+            one = {"key": key, "name": self.name(key), "first": first, "on": self.is_on(key), "about": about, "title": title, "who": AT_FIRST.get(key, "all"),
+                   "wait": wait, "each": each, "group": "mods" if key in MOD or key in SHOUT else "songs" if key in MUSIC else "stream"}
             if key in MOD:
                 one.update(who=self._kept(key).get("who", "mods"), whos=MODS)
             if key in TICKS:
@@ -185,7 +234,7 @@ class OurCommands:
         self.plugin.needs_changed()
 
     def reset(self, key):
-        self.plugin.settings["mod_commands"][key] = {name: value for name, value in self._kept(key).items() if name in ("on", "webhook")}
+        self.plugin.settings["mod_commands"][key] = {name: value for name, value in self._kept(key).items() if name in ("on", "webhook", "most", "adds", "deletes")}
         self._first_names(key, {name for one in self.plugin.settings["commands"] for name in (one["name"], *one["also"])})
         self.plugin.needs_changed()
 
@@ -194,7 +243,7 @@ class OurCommands:
 
     def needs(self):
         """What Twitch has to allow for those that are on."""
-        return {need for key, need in NEEDS.items() if self.is_on(key) and self.setting(key, "mods") is not False}
+        return {need for key, need in NEEDS.items() if self.is_on(key) and (key not in ONLY_WITH or self.setting(key, ONLY_WITH[key]))}
 
     def how(self):
         """How to type those that change commands."""
@@ -222,7 +271,8 @@ class OurCommands:
         self.plugin.save_soon()
 
     def text_words(self, tid):
-        return [(word, ABOUT[word] if word in ABOUT else f"the command {ALL[CALLED[word]][0]}, also if it has another name") for word in TEXTS[tid][2]]
+        own = ABOUT_OF.get(tid, {})
+        return [(word, own.get(word) or ABOUT[word] if word in own or word in ABOUT else f"the command {ALL[CALLED[word]][0]}, also if it has another name") for word in TEXTS[tid][2]]
 
     @property
     def ways(self):

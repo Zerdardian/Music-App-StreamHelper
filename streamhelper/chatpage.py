@@ -1,14 +1,21 @@
-"""The page Chat in Settings, with tabs: Chat (how it looks in OBS, and what's in it) and Emotes (see chatlog.py and emotes.py)."""
+"""The page Chat in Settings, with tabs: Chat (how it looks in OBS, and what's in it), Emotes, and For you: what lights up in the tool, and rings (see chatlog.py
+and emotes.py)."""
 
+import os
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from .chatlog import FADES, MOST_AT_ONCE, QUIET, SIDES
 from .editor import Choice
 from .emotes import SITES, SIZES
+from .sounds import SOUNDS
 from .textbox import TextBox, entry
 
-TABS = ("Chat", "Emotes")
+TABS = ("Chat", "Emotes", "For you")
+FOR_ME = (("me_at", "@ and my name"), ("me_name", "My name without @"), ("my_words", "One of these words:"))
+RINGS_FOR = (("ping_first", "A viewer's very first message"), ("ping_questions", "A new question"), ("ping_quiet", "Every message, while chat is quiet for 5 minutes"))
+LOUD = {n: f"{n}%" for n in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)}
+APART = {0: "Every time", 5: "5 seconds", 10: "10 seconds", 30: "30 seconds", 60: "1 minute", 300: "5 minutes"}
 LOOKS = {"clean": "Clean", "bubbles": "Bubbles", "panel": "Panel", "blocky": "Blocky"}
 HALF = 290                      # pixels of text in a column
 GREEN, ORANGE = "#1db954", "#e0a030"
@@ -35,6 +42,7 @@ class ChatPage:
         ttk.Button(row, text="Open the tool…", takefocus=0, command=lambda: self.plugin.api.open_tool("chat")).pack(side="right")
         self._chat(self.frames["Chat"])
         self._emotes(self.frames["Emotes"])
+        self._for_you(self.frames["For you"])
         self.show(self.tab)
 
     def show(self, name):
@@ -222,6 +230,55 @@ class ChatPage:
         tk.Label(note, bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 9), wraplength=600, justify="left", padx=12, pady=7,
                  text="They work in the tool and in OBS. The websites get your channel's number to know which emotes are yours, and nothing about your viewers. "
                       "Can one not be reached, then the emotes we already have stay.").pack(side="left")
+
+    # ------------------------------------------------------------ For you
+    def _for_you(self, page):
+        pages, log = self.pages, self.log
+        both = ttk.Frame(page)
+        both.pack(fill="x")
+        left, right = self._halves(both)
+        pages._head(left, "LIGHT UP A MESSAGE WITH", 0)
+        for name, text in FOR_ME:
+            self._tick(left, name, text)
+        self.words = self._list(left, "my_list", 4)
+        pages._note(left, "One on each line. Not for what your bot says.", 6, HALF)
+        pages._head(left, "LET ME KNOW")
+        self._tick(left, "ping", "Play a sound")
+        self._choice(left, "ping_sound", "Sound", self._sounds(), 22)
+        self._choice(left, "ping_loud", "How loud", LOUD, 22)
+        self._choice(left, "ping_apart", "At most once in", APART, 22)
+        row = ttk.Frame(left)
+        row.pack(anchor="w", pady=(4, 0))
+        ttk.Button(row, text="Listen", takefocus=0, command=self._listen).pack(side="left")
+        ttk.Button(row, text="Choose a file…", takefocus=0, command=self._file).pack(side="left", padx=8)
+        self.heard = ttk.Label(left, style="Muted.TLabel", wraplength=HALF, justify="left")
+        self.heard.pack(anchor="w", pady=(6, 0))
+        pages._head(right, "ALSO FOR", 0)
+        for name, text in RINGS_FOR:
+            self._tick(right, name, text)
+        pages._note(right, "The number on the tab of the tool Chat counts what you haven't seen, and goes away when you look.", 10, HALF)
+        pages._note(right, "The sound plays where the music plays. If your stream hears your whole PC, viewers hear it too: so it's off until you turn it on.", 10, HALF)
+
+    def _sounds(self):
+        file = self.log.rule("ping_file")
+        return {**SOUNDS, **({"file": os.path.basename(file)} if file else {})}
+
+    def _listen(self):
+        self.heard.configure(text="" if self.log.ring(test=True) else "That sound can't be played.")
+
+    def _file(self):
+        file = filedialog.askopenfilename(parent=self.win, title="A short sound", filetypes=[("Sounds", "*.wav *.ogg *.mp3 *.flac"), ("All files", "*.*")])
+        if file:
+            self.use_file(file)
+
+    def use_file(self, file):
+        self.plugin.settings["chat"]["ping_file"] = file
+        self.log.change_rule("ping_sound", "file")
+        box, sounds = self._choices["ping_sound"], self._sounds()
+        box.choices = list(sounds)
+        box.configure(values=list(sounds.values()))
+        box.current(box.choices.index("file"))
+        self._listen()
 
     # ------------------------------------------------------------ now
     def refresh(self):

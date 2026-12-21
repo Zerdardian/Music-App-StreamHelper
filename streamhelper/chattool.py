@@ -65,6 +65,7 @@ class ChatTool:
     # ------------------------------------------------------------ for the player (see add_tool)
     def shown(self):
         self.seen = True
+        self.log.looked()
         self._fit()
 
     def hidden(self):

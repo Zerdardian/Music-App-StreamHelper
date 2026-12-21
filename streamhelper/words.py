@@ -7,7 +7,8 @@ import time
 LONGEST = 450                   # of one text: Twitch takes 500 characters
 MOST = 50                       # texts of which one is picked
 ALWAYS = [("count", "the counter"), ("random", "1 to 100, or {random:1-6}, {random:yes|no}"), ("song", "what's playing"),
-          ("game", "the game of your stream"), ("uptime", "how long you've been live"), ("request", "how to request a song, such as !sr")]
+          ("game", "the game of your stream"), ("uptime", "how long you've been live"), ("request", "how to request a song, such as !sr"),
+          ("quote", "one of your quotes")]
 VIEWER = [("user", "who typed it"), ("target", "the name after it, or who typed it"), ("text", "all they typed after it"),
           ("1", "the 1st word after it; {2} the 2nd, and so on"), ("their_game", "what {target} streamed last"),
           ("their_link", "the channel of {target}")]

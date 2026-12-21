@@ -16,7 +16,7 @@ from .textbox import TextBox, entry
 from .textcard import TextCard
 from .alerts import LAST
 from .league import ABOUT as LEAGUE_WORDS
-from .ours import LEAGUE
+from .ours import LEAGUE, MOST_VOLUME
 from .words import ALWAYS, MODERATION, OBS, VIEWER, var_name, var_words
 
 SIZE = (960, 700)
@@ -35,7 +35,7 @@ OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
 MENU = (("say",), ("sound",), ("alert",), ("next",), ("count", "set", "wait"))
 OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
 MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "mod_followers", "mod_subs", "mod_emotes"), ("mod_shield",))
-CHAT_MENU = (("chat_mark", "chat_one", "chat_show"),)
+CHAT_MENU = (("chat_mark", "chat_one", "chat_show"), ("chat_ask",))
 MORE_MENU = ("if", "var")
 MOST_VAR_WORDS = 12             # in the list of {words}
 DEEPEST = 2                     # an If can be in an If, not deeper
@@ -768,12 +768,19 @@ class StandardEditor(Editor):
             ttk.Label(left, style="Muted.TLabel", text=about, wraplength=LEFT - 10, justify="left").pack(anchor="w")
             ttk.Button(left, text=button, takefocus=0, command=lambda: self.save() and does()).pack(anchor="w", pady=(8, 0))
         self.hook = Webhook(self, left) if one["id"] == "streamhelper:clip" else None
+        self.most = None
+        if one["id"] == "streamhelper:volume":
+            self.most = Choice(self._row(left, "The most mods can set"), {n: f"{n}%" for n in range(10, 101, 10)}, self.owner.setting("volume", "most") or MOST_VOLUME, 10)
+            self.most.pack(side="right")
+            ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="Not for you. A number after it sets the volume, and + and − change it by 10.").pack(anchor="w")
+        if one["id"] == "streamhelper:quote":
+            ttk.Button(left, text="Quotes, and who can add them…", takefocus=0, command=lambda: self.save() and self.plugin.open_quotes()).pack(anchor="w", pady=(10, 0))
         self._league(left)
         self._head(left, "A STANDARD COMMAND")
         ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="What it does can't be taken out, but you can add "
                   "things after it. Those only happen if it worked." + (
                       "\n\nRequests with channel points or Bits say the same texts." if one["id"] == "twitch:sr" else
-                      "\n\nViewers can't use it." if one.get("group") == "mods" else "")).pack(anchor="w")
+                      "\n\nViewers can't use it." if "whos" in one and one.get("group") == "mods" else "")).pack(anchor="w")
 
     def _league(self, left):
         """What can be typed with one about League of Legends."""
@@ -854,6 +861,8 @@ class StandardEditor(Editor):
         self.texts.save()
         if self.hook is not None:
             self.hook.save()
+        if self.most is not None:
+            self.owner.change_standard("volume", most=self.most.value)
         self.close()
         self.plugin.standard.change(self.item, now)
         return True

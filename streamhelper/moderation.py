@@ -406,7 +406,8 @@ class Moderation:
             if problem:
                 done(problem)
             else:
-                self._do(one, done, lambda channel, over: channel.warn(person["id"], reason, over))
+                self._do(one, done, lambda channel, over: channel.warn(person["id"], reason, over),
+                         lambda answer: self.plugin.viewers.add(person["id"], person["name"], "warnings"))
         if not message_id:
             warn_them()
         else:
@@ -416,6 +417,7 @@ class Moderation:
         def after(answer):
             person["timeouts"] = person.get("timeouts", 0) + 1
             person["until"] = time.monotonic() + seconds
+            self.plugin.viewers.add(person["id"], person["name"], "timeouts")
             self._gone(person)
         self._do(self.add("timeout", person, why, seconds), done, lambda channel, over: channel.timeout(person["id"], seconds, reason, over), after)
 

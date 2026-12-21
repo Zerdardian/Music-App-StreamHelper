@@ -1,19 +1,18 @@
-"""The tool Moderator, in the Tools panel or a window of its own: what AutoMod holds, what happened, one viewer, the chat and the counters
-(see moderation.py). What the user presses here is always real, also in practice."""
+"""The tool Moderator, in the Tools panel or a window of its own: what AutoMod holds, what happened, the chat and the counters
+(see moderation.py), or one viewer (viewercard.py). What the user presses here is always real, also in practice."""
 
 import time
 import tkinter as tk
-from datetime import datetime
 from tkinter import messagebox, simpledialog, ttk
 
 from .actions import counts_itself, every
 from .moderation import HELD, HELD_FOR, OFF, PRACTICE, SECONDS, long
-from .streamcommands import MONTHS
 from .textbox import entry
+from .viewercard import ViewerCard
 
 RED, ORANGE, YELLOW = "#ff6b6b", "#e0a030", "#f2b84b"
 SIDE, BOTH = 250, 640           # pixels: the width of the right side, and from what width it's next to the rest
-FEW_ROWS, MOST_ROWS, MOST_COUNTERS, MOST_SAID = 7, 60, 6, 6
+FEW_ROWS, MOST_ROWS, MOST_COUNTERS = 7, 60, 6
 ROOMY = 620                     # pixels: from what width a line of the list has everything next to each other
 TIMEOUTS = (10, 60, 300, 600, 3600, 86400)
 LOOK_MODES = 30                 # seconds between asking Twitch how the chat is, while it's seen
@@ -37,13 +36,6 @@ def what(one):
 def why(one):
     return one["why"] + (" (practice)" if one["practice"] else "") + (f". Not done: {one['failed']}" if one["failed"] else "") + (
         " (undone)" if one["undone"] else "")
-
-
-def follows(answer):
-    if answer["followed"] is None:
-        return "doesn't follow"
-    then, now = datetime.fromtimestamp(answer["followed"]), datetime.now()
-    return "follows since " + ("today" if then.date() == now.date() else f"{MONTHS[then.month - 1]}" + (f" {then.year}" if then.year != now.year else ""))
 
 
 class ModTool:
@@ -81,8 +73,9 @@ class ModTool:
         self.find.pack(side="right", ipady=3)
         self.find.bind("<Return>", lambda e: self._find())
         self._text(row, "Name", c["MUTED"], 9).pack(side="right", padx=8)
-        self.person = tk.Frame(self.main, bg=c["PANEL"])
-        self.person.pack(fill="x")
+        self._text(self.main, "Click a name in the chat or in one of the lists, or type one here.", c["MUTED"], 9).pack(anchor="w")
+        self.person = tk.Frame(self.inside, bg=c["BG"])         # (instead of the rest)
+        self.card = ViewerCard(self, self.person)
         self.told = self._text(self.main, "", c["MUTED"], 9)
         self.told.configure(wraplength=420, justify="left")
         self.told.pack(anchor="w", pady=(6, 0))
@@ -107,6 +100,7 @@ class ModTool:
 
     def closed(self):
         self.seen = False
+        self.card.keep()
         if self.moderation.tool is self:
             self.moderation.tool = None
 
@@ -152,18 +146,22 @@ class ModTool:
 
     def _fit(self):
         wide = self.canvas.winfo_width()
-        both = wide >= BOTH
-        if self._now.get("both") != both:
-            self._now["both"] = both
-            for frame in (self.main, self.side):
+        both, one = wide >= BOTH, self.viewer is not None
+        if self._now.get("both") != (both, one):
+            self._now["both"] = both, one
+            for frame in (self.main, self.side, self.person):
                 frame.grid_forget()
+        if one:
+            self.card.fit(wide)
+            self.person.grid(row=0, column=0, sticky="new")
+        elif not self.main.winfo_manager():
             self.main.grid(row=0, column=0, sticky="new")
             self.side.grid(row=0 if both else 1, column=1 if both else 0, sticky="new", padx=(22, 0) if both else 0, pady=0 if both else (16, 0))
         roomy = wide - (SIDE + 22 if both else 0) >= ROOMY
         if roomy != self.roomy:
             self.roomy = roomy
             self._later()
-        self.inside.columnconfigure(1, minsize=SIDE if both else 0)
+        self.inside.columnconfigure(1, minsize=SIDE if both and not one else 0)
         self.canvas.itemconfigure(self._inside, width=wide)
         for label in (self.status, self.told):
             label.configure(wraplength=max(200, wide - (SIDE + 40 if both else 20)))
@@ -189,6 +187,8 @@ class ModTool:
     def tell(self, text):
         if self.win.winfo_exists():
             self.told.configure(text=text)
+            if self.viewer is not None:
+                self._later()
 
     def _over(self, done=""):
         """For what the moderation calls when it's done."""
@@ -236,8 +236,9 @@ class ModTool:
             self.moderation.clear_chat(self._over("The chat is empty."))
 
     def _shoutout(self):
-        name = simpledialog.askstring("Shoutout", "For which channel?", parent=self.win, initialvalue=self.viewer["name"] if self.viewer else "")
-        name = (name or "").strip().lstrip("@")
+        self.shoutout((simpledialog.askstring("Shoutout", "For which channel?", parent=self.win) or "").strip().lstrip("@"))
+
+    def shoutout(self, name):
         channel = self.moderation.channel
         if not name or channel is None:
             return
@@ -253,25 +254,42 @@ class ModTool:
 
     # ------------------------------------------------------------ one viewer
     def show(self, name):
-        """This viewer, in A VIEWER."""
+        """This viewer, instead of the rest."""
+        self.card.keep()
         person = self.moderation.named(name)
         self.viewer = person or {"name": name, "id": "", "said": (), "count": 0, "timeouts": 0, "login": name.casefold(), "roles": set()}
         name, channel = self.viewer["name"], self.moderation.channel
         key = name.casefold()
         self.tell("")
         self._draw()
+        self._fit()
+        self.canvas.yview_moveto(0)
         if channel is None or key in self._about:
             return
 
-        def found(answer, problem):
-            if problem == "permission":
-                self._about[key] = {"text": ""}
-            elif not problem:
-                if len(self._about) > 500:
-                    self._about.clear()
-                self._about[key] = {"text": follows(answer) if answer else "isn't on Twitch", "id": answer["id"] if answer else ""}
-            self._draw()
+        def found(answer, problem, unsure=False):
+            if problem == "permission" and not unsure:          # (who follows, that is)
+                channel.viewer(name, lambda answer, problem: found(answer, problem, True))
+                return
+            if len(self._about) > 500:
+                self._about.clear()
+            if not problem:
+                self._about[key] = {**answer, "unsure": unsure} if answer else {"id": "", "nobody": True}
+            if self.win.winfo_exists():
+                self._draw()
         channel.viewer(name, found, follows=True)
+
+    def about(self, name):
+        """What Twitch told about them, or {}: see viewer() in the Twitch plugin's channel.py; "unsure": not if they follow, "nobody": there's no such one."""
+        return self._about.get(name.casefold(), {})
+
+    def close_viewer(self):
+        """Back to the rest."""
+        self.card.keep()
+        self.viewer = None
+        self.tell("")
+        self._draw()
+        self._fit()
 
     def _find(self):
         name = self.find.get().strip().lstrip("@")
@@ -288,7 +306,7 @@ class ModTool:
     def _whom(self):
         """The viewer that's shown, with their id: also if they didn't say anything, or None."""
         viewer = self.viewer
-        uid = viewer["id"] or self._about.get(viewer["name"].casefold(), {}).get("id", "")
+        uid = viewer["id"] or self.about(viewer["name"]).get("id", "")
         if not uid:
             self.tell(f"Twitch doesn't know {viewer['name']}.")
             return None
@@ -379,7 +397,7 @@ class ModTool:
                 self.status.pack(anchor="w", before=self.held_title)
             else:
                 self.status.pack_forget()
-        drawn = [self._draw_held(), self._draw_log(), self._draw_person(), self._draw_counters()]
+        drawn = [self._draw_held(), self._draw_log(), self._draw_counters(), self.viewer is not None and self.card.draw()]
         for name, (title, on, text) in self.modes.items():
             is_on, now = self._is_on(name), moderation.now
             if name == "followers":
@@ -457,52 +475,6 @@ class ModTool:
             about.configure(justify="left")
             about.pack(**({"side": "left", "padx": (0 if one["user"] else 12, 0)} if roomy else {}), fill="x", expand=roomy)
             about.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(80, e.width - 4)))
-        return True
-
-    def _draw_person(self):
-        c, viewer = self.colors, self.viewer
-        about = self._about.get(viewer["name"].casefold(), {}) if viewer else {}
-        said = list(viewer["said"])[-MOST_SAID:] if viewer else []
-        free = viewer is not None and not self.moderation.never(viewer)
-        if not self._changed("person", viewer and (self.roomy, viewer["name"], about.get("text"), viewer["count"], viewer["timeouts"], free, [one["gone"] for one in said])):
-            return False
-        for child in self.person.winfo_children():
-            child.destroy()
-        page = tk.Frame(self.person, bg=c["PANEL"], padx=12, pady=9)
-        page.pack(fill="x")
-        if viewer is None:
-            self._text(page, "Click a name in one of the lists, or type one.", c["MUTED"], 9).pack(anchor="w")
-            return True
-        row = tk.Frame(page, bg=c["PANEL"])
-        row.pack(fill="x", pady=(0, 4))
-        self._text(row, viewer["name"], c["FG"], 11, True).pack(side="left")
-        n, times = viewer["count"], viewer["timeouts"]
-        parts = [about.get("text", ""), f"{n} message{'s' * (n != 1)} this time" if n else "said nothing yet", f"{times} timeout{'s' * (times != 1)}" if times else ""]
-        self._text(row if self.roomy else page, " · ".join(filter(None, parts)), c["MUTED"], 9).pack(**({"side": "left", "padx": 10} if self.roomy else {"anchor": "w"}))
-        for one in said:
-            row = tk.Frame(page, bg=c["PANEL"])
-            row.pack(fill="x")
-            self._text(row, time.strftime("%H:%M", time.localtime(one["at"])), c["MUTED"], 9, width=6).pack(side="left", anchor="n")
-            text = self._text(row, one["text"], c["MUTED" if one["gone"] else "FG"])
-            if one["gone"]:
-                text.configure(font=("Segoe UI", 10, "overstrike"))
-            text.configure(justify="left")
-            text.pack(side="left", fill="x", expand=True)
-            text.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(80, e.width - 4)))
-        row = tk.Frame(page, bg=c["PANEL"])
-        row.pack(fill="x", pady=(8, 0))
-        if not free:
-            self._text(row, "You and your mods can't be moderated here.", c["MUTED"], 9).pack(anchor="w")
-            return True
-        delete = self._button(row, "Delete", self._delete)
-        delete.state(["!disabled" if self._last_said() else "disabled"])
-        self._button(row, "Warn…", self._warn)
-        self.timeout = self._button(row, "Timeout ▾", self._timeouts)
-        if not self.roomy:
-            row = tk.Frame(page, bg=c["PANEL"])
-            row.pack(fill="x", pady=(6, 0))
-        self._button(row, "Ban…", self._ban)
-        self._button(row, "Allow one link", self._permit, pad=0)
         return True
 
     # ------------------------------------------------------------ the counters

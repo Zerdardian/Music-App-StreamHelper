@@ -34,6 +34,11 @@ class ChatCard:
     def _chat_one(self):
         self._chat_message(False)
 
+    def _chat_ask(self):
+        self._note("What they typed after the command or with the reward goes in the tool Questions. AutoMod and your own rules look at it first. If it isn't allowed, or "
+                   "questions are closed, points go back.").pack(anchor="w", pady=(6, 0))
+        self.get = lambda: {"do": "chat_ask"}
+
     def _chat_show(self):
         show = self._mod_choice("The chat on stream", SHOWS, self.action["show"])
         seconds = self._mod_choice("Goes back after", {0: "It stays so", **STAYS}, self.action["seconds"])

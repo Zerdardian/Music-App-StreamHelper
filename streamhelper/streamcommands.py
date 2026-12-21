@@ -7,11 +7,14 @@ import time
 from datetime import datetime
 
 from . import webhook
+from .ours import MOST_VOLUME
 from .words import uptime
 
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 OFF = {"off", "stop", "end", "back", "over"}
 MOST_MINUTES, MOST_SIDES, MOST_DICE = 180, 1000, 10
+STEP = 10                       # what !volume + and − do
+LOUD = re.compile(r"([+-]?)(\d{0,3})")
 DICE = re.compile(r"(?:(\d{1,2})\s*)?d\s*(\d{1,4})|(\d{1,4})", re.I)
 
 
@@ -43,7 +46,9 @@ class StreamCommands:
         self._clipping = False
         self.does = {"add": self._change("add"), "edit": self._change("edit"), "delete": self._change("delete"), "break": self._break,
                      "clip": self._clip, "title": self._title, "game": self._game, "uptime": self._uptime, "followage": self._followage,
-                     "accountage": self._accountage, "permit": self._permit, "dice": self._dice, "ball": self._ball}
+                     "accountage": self._accountage, "permit": self._permit, "dice": self._dice, "ball": self._ball,
+                     "so": self._so, "pause": self._pause, "play": self._play, "volume": self._volume,
+                     "quote": lambda *asked: plugin.quotes.typed(*asked), "ask": lambda *asked: plugin.questions.typed(*asked)}
 
     @property
     def channel(self):
@@ -191,6 +196,66 @@ class StreamCommands:
 
     def _accountage(self, rest, message, reply):
         self._about(rest, message, reply, False)
+
+    # ------------------------------------------------------------ another streamer
+    def _so(self, rest, message, reply):
+        name = rest.split()[0].lstrip("@") if rest else ""
+        if not name:
+            reply("how")
+            return
+
+        def found(viewer, problem):
+            if problem:
+                self._problem("", reply)
+            elif viewer is None:
+                reply("nobody", target=name)
+            else:
+                self.plugin.twitch.about(viewer["name"], lambda about: told(viewer, about or {}))
+
+        def told(viewer, about):
+            values = {"target": viewer["name"], "link": (about.get("link") or f"twitch.tv/{name.casefold()}").removeprefix("https://").removeprefix("www.")}
+            if about.get("game"):
+                reply("done", True, game=about["game"], **values)
+            else:
+                reply("nogame", True, **values)
+            if self.plugin.ours.setting("so", "twitch") and self.plugin.live and not viewer["own"]:
+                self.channel.shoutout(viewer["id"], lambda ok, problem: problem and self.api.log(f"no shoutout of Twitch for {viewer['name']}: {problem}"))
+        self.channel.viewer(name, found)
+
+    # ------------------------------------------------------------ the music
+    def _pause(self, rest, message, reply):
+        reply("done", True) if self.api.pause() else reply("already")
+
+    def _play(self, rest, message, reply):
+        song = self.api.current_song()
+        name = f"{song['title']} by {song['artist']}" if song and song.get("artist") else song["title"] if song else ""
+        if song is None:
+            reply("nothing")
+        elif song["playing"]:
+            reply("already", song=name)
+        else:
+            self.api.resume()
+            reply("done", True, song=name)
+
+    def _volume(self, rest, message, reply):
+        now, typed = self.api.volume, rest.replace("%", "").replace("−", "-").replace(" ", "")
+        most = 100 if "broadcaster" in message["roles"] else self.plugin.ours.setting("volume", "most") or MOST_VOLUME
+        if not typed:
+            reply("done", volume=now)
+            return
+        found = LOUD.fullmatch(typed)
+        if found is None:
+            reply("how", most=most)
+            return
+        by, number = found[1], int(found[2] or STEP)
+        if by == "-":
+            new = max(0, now - number)
+        elif by:                                # (never softer because it's above the most already)
+            new = max(now, min(most, now + number))
+        else:
+            new = min(most, number)
+        self.api.set_volume(new)
+        reply("new", True, volume=new)
 
     # ------------------------------------------------------------ for fun
     def _dice(self, rest, message, reply):

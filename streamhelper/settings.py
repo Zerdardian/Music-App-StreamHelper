@@ -16,6 +16,7 @@ from .eventpage import EventsPage
 from .generalpage import AllSettings
 from .modpage import ModerationPage
 from .ours import LEAGUE as OF_LEAGUE
+from .quotepage import QuotesPart
 from .rewardpage import RewardsPage
 from .rewards import ago
 from .words import var_name
@@ -32,8 +33,8 @@ MINE = ("Mine", "#5b9bff")
 SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9"), "streamhelper": ("Stream", "#9b7fe0")}
 FOR_MODS = ("Mods", "#e0a030")
 LEAGUE = ("League", "#c8a24b")
-VARIABLES = "Variables"
-TABS = ("All", "My own", *FROM.values(), MODS, VARIABLES)
+VARIABLES, QUOTES = "Variables", "Quotes"
+TABS = ("All", "My own", *FROM.values(), MODS, LEAGUE[0], VARIABLES, QUOTES)
 VAR_COLOR = "#a98bff"
 BIGGEST = 2_000_000             # bytes of a file with commands
 
@@ -202,19 +203,26 @@ class SettingsPages:
         self.needs_text.pack(side="left")
         self.allow = ttk.Button(self.needs, takefocus=0, command=lambda: self.plugin.twitch is not None and self.plugin.twitch.ask_permission())
         self.allow.pack(side="right")
-        left, right = self._halves(page)
+        bottom = ttk.Frame(page)
+        bottom.pack(side="bottom", fill="x")
+        left, right = self._halves(bottom)
+        self.halves = left.master
         self._head(left, "FROM CHAT")
         self.from_chat = self._note(left, "", width=290)
         self._head(right, "FOR ALL MY OWN")
         self._elsewhere(right, "Who has to wait, and only while you're streaming.")
-        low = ttk.Frame(page)
-        low.pack(side="bottom", fill="x")
-        row = self.command_buttons = self._add_buttons(low, "command", lambda: self.edit_command(new_command("")), COMMANDS, self._example)
-        ttk.Button(row, text="Import…", takefocus=0, command=self._import).pack(side="right")
-        self.var_buttons = ttk.Frame(low)
+        above = ttk.Frame(page)                 # (the buttons of the tab, and the box to search in)
+        buttons = ttk.Frame(above)
+        buttons.pack(side="left")
+        row = self.command_buttons = self._add_buttons(buttons, "command", lambda: self.edit_command(new_command("")), COMMANDS, self._example)
+        row.pack_configure(pady=0)
+        ttk.Button(row, text="Import…", takefocus=0, command=self._import).pack(side="left")
+        self.var_buttons = ttk.Frame(buttons)
         ttk.Button(self.var_buttons, text="Add a variable", style="Accent.TButton", takefocus=0, command=self._add_variable).pack(side="left")
-        self._tick(self.var_buttons, "vars_reset", "Back to their start when a stream starts").pack_configure(side="right")
-        self.filter = Filter(self.colors, page, TABS, self._fill_commands, 9, 8)
+        self._tick(self.var_buttons, "vars_reset", "Back to their start when a stream starts").pack_configure(side="left", padx=14, pady=0)
+        self.quotes = QuotesPart(self, page, buttons, bottom)
+        self.filter = Filter(self.colors, page, TABS, self._fill_commands, 24, 6, above, 9)
+        above.pack(fill="x", pady=(0, 10))
         self.tabs, self.search = self.filter.tabs, self.filter.search
         self.table = Table(self.colors, page, [("COMMAND", 100), ("WHAT IT DOES", 0), ("WHO", 98), ("WAIT", 54), ("FROM, AND ALSO", 132)], 120,
                            self._toggle, self._open, self._remove, "Nothing here. Add a command, or start from an example.")
@@ -231,8 +239,10 @@ class SettingsPages:
         whos = {"subs": "Subs, VIPs", "vips": "VIPs, mods"}
         theirs = {"subs_vips": "Subs, VIPs", "subs": "Only subs", "vips": "Only VIPs", "mods": "Only mods"}     # (of !sr)
         def source(one):
-            return FOR_MODS if one.get("group") == "mods" else LEAGUE if one["owner"] == "streamhelper" and one["key"] in OF_LEAGUE else SOURCES[one["owner"]]
-        rows = [(MODS if one.get("group") == "mods" else FROM[one["owner"]], " ".join(one["also"] + one["says"]), {"id": one["id"], "on": one["on"], "color": source(one)[1], "cross": False, "cells": [
+            return SOURCES["twitch"] if one.get("group") == "songs" else FOR_MODS if one.get("group") == "mods" else LEAGUE if one["owner"] == "streamhelper" and one["key"] in OF_LEAGUE else SOURCES[one["owner"]]
+        def tab(one):
+            return {FOR_MODS: MODS, LEAGUE: LEAGUE[0], SOURCES["twitch"]: FROM["twitch"]}.get(source(one)) or FROM[one["owner"]]
+        rows = [(tab(one), " ".join(one["also"] + one["says"]), {"id": one["id"], "on": one["on"], "color": source(one)[1], "cross": False, "cells": [
             one["name"], one["about"], one["owner"] == "twitch" and "whos" in one and theirs.get(one["who"]) or whos.get(one["who"]) or WHO[one["who"]], short_time(one["wait"]),
             [source(one), *chips(one)]]}) for one in self.plugin.standard.list]
         rows += [("My own", " ".join(c["also"] + c.get("says", [])), {"id": c["id"], "on": c["on"], "color": MINE[1], "cells": [
@@ -240,25 +250,34 @@ class SettingsPages:
             for c in self.plugin.settings["commands"]]
         shown = self.filter.rows(rows)
         variables = self.plugin.variables
-        self.tabs[-1].configure(text=f"{VARIABLES}  {len(variables.all)}")
-        on = self.filter.tab == len(TABS) - 1
-        if on != bool(self.var_table.frame.winfo_manager()):
-            (self.table if on else self.var_table).frame.pack_forget()
-            (self.var_table if on else self.table).frame.pack(fill="both", expand=True)
-            (self.command_buttons if on else self.var_buttons).pack_forget()
-            (self.var_buttons if on else self.command_buttons).pack(fill="x", pady=(10, 0))
-        if not on:
+        self.tabs[-2].configure(text=f"{VARIABLES}  {len(variables.all)}")
+        self.tabs[-1].configure(text=f"{QUOTES}  {len(self.plugin.quotes.all)}")
+        now, typed = TABS[self.filter.tab], self.search.get().strip().casefold()
+        parts = {VARIABLES: (self.var_table.frame, self.var_buttons, self.halves), QUOTES: (self.quotes.table.frame, self.quotes.buttons, self.quotes.low)}
+        usual = self.table.frame, self.command_buttons, self.halves
+        chosen = parts.get(now, usual)
+        for frame in {*usual, *(part for them in parts.values() for part in them)} - {*chosen}:
+            frame.pack_forget()
+        for frame, how in zip(chosen, ({"fill": "both", "expand": True}, {}, {"fill": "x"})):
+            if not frame.winfo_manager():
+                frame.pack(**how)
+        if now == QUOTES:
+            self.quotes.fill(typed)
+            return
+        if now != VARIABLES:
             self.table.fill(shown)
             return
-        typed = self.search.get().strip().casefold()
         self.var_table.fill([{"id": name, "on": True, "tick": False, "color": VAR_COLOR, "cells": [
             "{var." + name + "}", one["value"] or "(empty)", ", ".join(filter(None, (one["by"], ago(time.time() - one["at"])))),
             ", ".join(variables.used_in(name)) or "Nothing yet"]}
             for name, one in sorted(variables.all.items()) if typed in name or typed in one["value"].casefold()])
 
     def variables_changed(self):
-        if self.filter.tab == len(TABS) - 1:
+        if TABS[self.filter.tab] == VARIABLES:
             self._fill_commands()
+
+    def quotes_changed(self):
+        self._fill_commands()
 
     def _add_variable(self):
         name = var_name(simpledialog.askstring("Add a variable", "Its name (letters, numbers and _), such as deaths:", parent=self.win) or "")

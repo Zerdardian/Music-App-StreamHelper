@@ -22,8 +22,13 @@ program next to it.
 - **Counters**, with {count} in a text. They can start again with every stream, have a number for each game, and be shared by more
   commands.
 - **Words** that are filled in: {user}, {target}, {song}, {game}, {uptime}, {random:1-6} and more. Type { to see them all.
-- **About your stream**: !clip (also to a Discord channel), !title, !game, !uptime, !followage, !accountage, !dice, !8ball and !break.
+- **About your stream**: !clip (also to a Discord channel), !title, !game, !uptime, !followage, !accountage, !dice, !8ball, !so and !break.
+- **The music**: !pause, !play and !volume, for your mods.
 - **Chat**: your chat in the player and on your stream, with badges, emotes (7TV, BetterTTV and FrankerFaceZ too) and highlights.
+- **For you**: messages with your name or a word you choose light up, with a sound if you like.
+- **Questions**: viewers ask with !ask, and you show one large on your stream.
+- **Quotes**: !quote, and {quote} in any text.
+- **Viewers**: click a name for a note of your own, since when they follow, and what the player counted. It all stays on your computer.
 - **Moderation**: rules for links, words, spam and more, with a practice mode that touches nobody. A tool Moderator has what
   AutoMod holds, what happened with Undo, and Shield for when a raid goes wrong. Commands and rewards can moderate too.
 - **League of Legends**: !rank, !champion, !mastery, !kda and !today, about you or another player, and {lol.rank} and the like in your own

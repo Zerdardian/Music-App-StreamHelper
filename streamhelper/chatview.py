@@ -7,7 +7,7 @@ import urllib.request
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from PIL import Image, ImageSequence, ImageTk
+from PIL import Image, ImageChops, ImageDraw, ImageSequence, ImageTk
 
 from .chatlog import GOLD, readable
 from .events import COLORS as EVENT_COLORS
@@ -44,15 +44,15 @@ class Pictures:
         self._running = False
         self.seen = {}                  # a view -> the names of the pictures that move and are seen there
 
-    def get(self, link, high, then):
-        """A picture for tk, this high, or None: then it's looked up, and then() is called once it's there."""
-        photo = self._photos.get((link, high))
+    def get(self, link, high, then, round=False):
+        """A picture for tk, this high (round: cut out as a circle), or None: then it's looked up, and then() is called once it's there."""
+        photo = self._photos.get((link, high, round))
         if photo is not None:
             return photo[0]
         if link in self._frames:
-            frames = [(self._fit(frame, high), ms) for frame, ms in self._frames[link]]
+            frames = [(self._fit(frame, high, round), ms) for frame, ms in self._frames[link]]
             photo = ImageTk.PhotoImage(frames[0][0])
-            self._photos[link, high] = photo, frames, sum(ms for _, ms in frames)
+            self._photos[link, high, round] = photo, frames, sum(ms for _, ms in frames)
             return photo
         if time.monotonic() - self._failed.get(link, -1e9) < 60:
             return None
@@ -72,14 +72,19 @@ class Pictures:
         return None
 
     @staticmethod
-    def _fit(frame, high):
-        return frame.resize((max(1, round(frame.width * high / frame.height)), high), Image.LANCZOS)
+    def _fit(frame, high, circle=False):
+        frame = frame.resize((max(1, round(frame.width * high / frame.height)), high), Image.LANCZOS)
+        if circle:
+            cut = Image.new("L", (frame.width * 4, high * 4))
+            ImageDraw.Draw(cut).ellipse((0, 0, frame.width * 4 - 1, high * 4 - 1), fill=255)
+            frame.putalpha(ImageChops.multiply(frame.getchannel("A"), cut.resize(frame.size, Image.LANCZOS)))
+        return frame
 
     def tidy(self, used):
         """Forget the pictures that aren't in any list any more, if there are too many. used: their names."""
         if len(self._photos) > MOST_PICTURES:
             self._photos = {key: one for key, one in self._photos.items() if str(one[0]) in used}
-            links_ = {link for link, _ in self._photos}
+            links_ = {link for link, _, _ in self._photos}
             self._frames = {link: frames for link, frames in self._frames.items() if link in links_}
 
     def look(self, view, names):
@@ -222,7 +227,7 @@ class ChatView:
         text.mark_gravity("from", "left")
         text.mark_set("put", at)
         text.mark_gravity("put", "right")
-        event, mine, asked = row["event"], self._is_mine(row), row["ask"] is not None or row["gone"] in ("allowed", "not allowed")
+        event, mine, asked = row["event"], self.log.is_mine(row), row["ask"] is not None or row["gone"] in ("allowed", "not allowed")
         stripe = EVENT_COLORS[event] if event else GOLD if mine or row["ask"] else RED if row["gone"] and not asked else row["mark"]
         if stripe:
             text.tag_configure("s" + stripe, foreground=stripe)
@@ -238,6 +243,8 @@ class ChatView:
         name = readable(row["color"], self.dark) if not event else c["FG"]
         text.tag_configure("c" + name, foreground=name)
         self._insert(row["user"], "c" + name, "bold", "name")
+        if self.plugin.viewers.note(row["user_id"]):
+            self._insert(" ✎", "muted", "name")
         if event:
             self._insert(" " + row["text"])
         elif asked:
@@ -269,22 +276,23 @@ class ChatView:
         big = only and self.log.rule("large")
         if big:
             parts = self.log.emotes.parts(row["pieces"], large=True)[0]
-        me = self.plugin.streamer.casefold()
+        mine = self.log.mine if self.log.is_mine(row) else None
         for part in parts:
             if "e" in part:
                 self._picture(part["e"], self.high * (2 if big else 1), row, part["n"])
                 continue
-            for n, word in enumerate(part["t"].split(" ")):
-                if n:
-                    self._insert(" ")
-                bare = word.strip("@,.!?:;").casefold()
-                self._insert(word, *(("at",) if bare == me else ("word",) if "." in word and links(word) else ()))
+            at = 0
+            for found in mine.finditer(part["t"]) if mine is not None else ():
+                self._words(part["t"][at:found.start()])
+                self._insert(found[0], "at")
+                at = found.end()
+            self._words(part["t"][at:])
 
-    def _is_mine(self, row):
-        """Is the streamer named in it?"""
-        me = self.plugin.streamer.casefold()
-        return not row["event"] and not row["ours"] and not row["gone"] and row["login"] != me and any(
-            word.strip("@,.!?:;").casefold() == me for word in row["text"].split())
+    def _words(self, text):
+        for n, word in enumerate(text.split(" ")):
+            if n:
+                self._insert(" ")
+            self._insert(word, *(("word",) if "." in word and links(word) else ()))
 
     # ------------------------------------------------------------ what happens
     def added(self, row):
