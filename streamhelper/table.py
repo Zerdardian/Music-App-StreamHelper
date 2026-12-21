@@ -21,6 +21,7 @@ class Table:
         self.toggle, self.open, self.remove = toggle, open, remove
         self.rows, self._over = [], None
         self.font, self.small = tkfont.Font(font=FONT), tkfont.Font(font=HEAD)
+        self._widths = {}               # text -> how wide it is
         self.frame = ttk.Frame(parent)
         self.head = tk.Canvas(self.frame, height=20, width=10, bg=colors["BG"], highlightthickness=0)
         if any(title for title, _ in columns):
@@ -59,9 +60,25 @@ class Table:
             x += width
         return found
 
+    def _width(self, text):
+        """(Measuring is slow in Tk: what was measured before is remembered.)"""
+        found = self._widths.get(text)
+        if found is None:
+            if len(self._widths) > 5000:
+                self._widths.clear()
+            found = self._widths[text] = self.font.measure(text)
+        return found
+
     def _short(self, text, wide):
-        while text and self.font.measure(text + "…") > wide:
-            text = text[:-1]
+        """The longest start of text that fits with "…" after it (found by halving)."""
+        low, high = 0, len(text)
+        while low < high:
+            middle = (low + high + 1) // 2
+            if self._width(text[:middle] + "…") <= wide:
+                low = middle
+            else:
+                high = middle - 1
+        text = text[:low]
         return text.rstrip() + "…" if text else ""
 
     def draw(self):
@@ -99,21 +116,21 @@ class Table:
     def _cell(self, cell, x, y, wide, on):
         canvas, colors, end = self.canvas, self.colors, x + wide
         if isinstance(cell, tuple):             # (a text, and what's under it)
-            canvas.create_text(x, y - 9, anchor="w", text=cell[0] if self.font.measure(cell[0]) <= wide else self._short(cell[0], wide), font=FONT, fill=colors["FG"])
+            canvas.create_text(x, y - 9, anchor="w", text=cell[0] if self._width(cell[0]) <= wide else self._short(cell[0], wide), font=FONT, fill=colors["FG"])
             canvas.create_text(x, y + 10, anchor="w", text=cell[1], font=("Segoe UI", 9), fill=colors["MUTED"])
             return
         if isinstance(cell, str):
-            whole = self.font.measure(cell) <= wide
+            whole = self._width(cell) <= wide
             for text, word in parts(cell):
-                shown = text if whole or self.font.measure(text + "…") <= end - x else self._short(text, end - x) or "…"
+                shown = text if whole or self._width(text + "…") <= end - x else self._short(text, end - x) or "…"
                 canvas.create_text(x, y, anchor="w", text=shown, font=FONT,
                                    fill=colors["MUTED"] if not on else colors["ACCENT"] if word else colors["FG"])
-                x += self.font.measure(shown)
+                x += self._width(shown)
                 if shown != text:
                     break
             return
         for name, color in cell:
-            width = self.font.measure(name) + 10
+            width = self._width(name) + 10
             if x + width > end:
                 canvas.create_text(x, y, anchor="w", text="…", font=FONT, fill=colors["MUTED"])
                 break

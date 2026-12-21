@@ -39,6 +39,28 @@ VAR_COLOR = "#a98bff"
 BIGGEST = 2_000_000             # bytes of a file with commands
 
 
+LATER = 150                     # ms between making one of the later pages and the next one, see Later
+
+
+class Later:
+    """A page that's made the first time it's needed (all at once took almost a second). Until then, refreshing it does nothing:
+    it's made with what's there now."""
+    QUIET = {"refresh", "time_passed", "fill_waiting", "events_changed", "show_status"}
+
+    def __init__(self, make):
+        self._make, self.real = make, None
+
+    def made(self):
+        if self.real is None:
+            self.real = self._make()
+        return self.real
+
+    def __getattr__(self, name):
+        if self.real is None and name in self.QUIET:
+            return lambda *args, **kwargs: None
+        return getattr(self.made(), name)
+
+
 def short_time(seconds):
     return "None" if not seconds else f"{seconds // 60} min" if seconds % 60 == 0 else f"{seconds} sec"
 
@@ -68,17 +90,51 @@ class SettingsPages:
         self._overview(host.frames[OVERVIEW])
         self._commands(host.frames[COMMANDS_PAGE])
         self._timers(host.frames[TIMERS_PAGE])
-        self.rewards = RewardsPage(self, host.frames[REWARDS_PAGE])
-        self.alerts = AlertsPage(self, host.frames[ALERTS_PAGE])
-        self.events = EventsPage(self, host.frames[EVENTS_PAGE])
-        self.chat = ChatPage(self, host.frames[CHAT_PAGE])
-        self.moderation = ModerationPage(self, host.frames[MOD_PAGE])
-        self.all = AllSettings(self, host.frames[SETTINGS_PAGE])
-        self.league = self.all.league
+        frames = host.frames
+        self.rewards = Later(lambda: RewardsPage(self, frames[REWARDS_PAGE]))
+        self.alerts = Later(lambda: AlertsPage(self, frames[ALERTS_PAGE]))
+        self.events = Later(lambda: EventsPage(self, frames[EVENTS_PAGE]))
+        self.chat = Later(lambda: ChatPage(self, frames[CHAT_PAGE]))
+        self.moderation = Later(lambda: ModerationPage(self, frames[MOD_PAGE]))
+        self.all = Later(lambda: AllSettings(self, frames[SETTINGS_PAGE]))
+        self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events, CHAT_PAGE: self.chat,
+                       MOD_PAGE: self.moderation, SETTINGS_PAGE: self.all}
+        self._making = None
         self.refresh()
+        self._fresh = True              # (just made: no need to refresh it again when it's shown)
+
+    @property
+    def league(self):
+        return self.all.league if self.all.real is not None else Later(lambda: None)
+
+    def _make_next(self):
+        """The later pages, one at a time, after the one that's shown."""
+        self._making = None
+        left = [page for page in self._later.values() if page.real is None]
+        if left and self.win.winfo_exists():
+            left[0].made()
+            self._refresh_made(left[0])
+            if len(left) > 1:
+                self._making = self.win.after(LATER, self._make_next)
+
+    def _refresh_made(self, page):
+        """(As refresh() does it.)"""
+        if page is self.rewards:
+            text, color = self._status_now()
+            page.refresh(text, color)
+        else:
+            page.refresh()
 
     def shown(self, index):
-        self.refresh()
+        page = self._later.get(index)
+        if page is not None and page.real is None:
+            page.made()
+            self._fresh = False
+        if not self._fresh:
+            self.refresh()
+        self._fresh = False
+        if self._making is None and any(page.real is None for page in self._later.values()):
+            self._making = self.win.after(LATER, self._make_next)       # (first the page is drawn)
         if index == SETTINGS_PAGE:
             self.all.shown()
         elif index == MOD_PAGE:
@@ -93,6 +149,8 @@ class SettingsPages:
         self.events.events_changed()
 
     def closed(self):
+        if self._making is not None:
+            self.win.after_cancel(self._making)
         self.plugin.page = self.plugin.moderation.page = None
 
     # ------------------------------------------------------------ parts
@@ -424,11 +482,8 @@ class SettingsPages:
         self.allow.configure(text="Open it again" if asking else "Allow…")
         self.needs.pack(fill="x", pady=(0, 10), before=self.filter.row)
 
-    def refresh(self):
+    def _status_now(self):
         plugin, settings = self.plugin, self.plugin.settings
-        for name, var in self._ticks.items():
-            if var.get() != settings[name]:
-                var.set(settings[name])
         twitch = plugin.api.shared("twitch", "extras")
         if settings["paused"]:
             text, color = "●  Paused: turn it on again on the page Overview", ORANGE
@@ -440,6 +495,14 @@ class SettingsPages:
             text, color = "●  The plugin Twitch isn't connected: see Plugins › Twitch", ORANGE
         else:
             text, color = "●  Connected through the Twitch plugin" + (", and you're live" if plugin.live else ""), GREEN
+        return text, color
+
+    def refresh(self):
+        plugin, settings = self.plugin, self.plugin.settings
+        for name, var in self._ticks.items():
+            if var.get() != settings[name]:
+                var.set(settings[name])
+        text, color = self._status_now()
         for label in self._status:
             label.configure(text=text, foreground=color)
         how = plugin.ours.how()

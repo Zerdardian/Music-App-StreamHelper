@@ -2,6 +2,9 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.0.2** (2026-12-21)
+- Its pages in Settings open faster: the one you open first, and the others right after it. Long lists draw faster too.
+
 **1.0.1** (2026-12-21)
 - !clip: choose how long a clip is (5 to 60 seconds; Twitch's own is 30), and an alert on stream, “… made a clip”, in the window
   of !clip. During its wait, !clip says the clip that was just made (a new text: “During the wait”). Needs Music Player 1.21.2
