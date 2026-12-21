@@ -1,5 +1,5 @@
 """The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers, Rewards (see rewardpage.py), Alerts (alertpage.py),
-Events (eventpage.py), Moderation (modpage.py) and Settings (generalpage.py, leaguepage.py)."""
+Events (eventpage.py), Chat (chatpage.py), Moderation (modpage.py) and Settings (generalpage.py, leaguepage.py)."""
 
 import tkinter as tk
 import time
@@ -11,6 +11,7 @@ from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM, MODS
 from .alertpage import AlertsPage
+from .chatpage import ChatPage
 from .eventpage import EventsPage
 from .generalpage import AllSettings
 from .modpage import ModerationPage
@@ -21,8 +22,8 @@ from .words import var_name
 from .table import Filter, Table
 from .timers import new_timer
 
-PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Moderation", "Settings")
-OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, MOD_PAGE, SETTINGS_PAGE = range(8)
+PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Chat", "Moderation", "Settings")
+OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, CHAT_PAGE, MOD_PAGE, SETTINGS_PAGE = range(9)
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 MODERATES = ("Mod", "#ff6b6b")
@@ -69,6 +70,7 @@ class SettingsPages:
         self.rewards = RewardsPage(self, host.frames[REWARDS_PAGE])
         self.alerts = AlertsPage(self, host.frames[ALERTS_PAGE])
         self.events = EventsPage(self, host.frames[EVENTS_PAGE])
+        self.chat = ChatPage(self, host.frames[CHAT_PAGE])
         self.moderation = ModerationPage(self, host.frames[MOD_PAGE])
         self.all = AllSettings(self, host.frames[SETTINGS_PAGE])
         self.league = self.all.league
@@ -386,6 +388,7 @@ class SettingsPages:
     def time_passed(self):
         self.rewards.fill_waiting()
         self.alerts.time_passed()
+        self.chat.time_passed()
         self.timer_table.fill([{"id": t["id"], "on": t["on"], "cells": [
             t["name"], f"{t['every']} min", f"{t['after']} msg" if t["after"] else "–", says(t), chips(t), self.plugin.timers.next(t)]}
             for t in self.plugin.settings["timers"]])
@@ -426,6 +429,7 @@ class SettingsPages:
         self.rewards.refresh(text, color)
         self.alerts.refresh()
         self.events.refresh()
+        self.chat.refresh()
         self.moderation.refresh()
         self.all.refresh()
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")

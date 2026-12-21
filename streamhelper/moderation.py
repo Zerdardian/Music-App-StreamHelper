@@ -260,6 +260,15 @@ class Moderation:
         if self.tool is not None:
             self.tool.chatted(person)
 
+    def rule_against(self, text, name, roles):
+        """The rule that's against this text, that somebody wants to show on stream, or "". (Also in practice: it isn't in the chat yet.)"""
+        if self.mode == OFF or roles & MODS or self.tick("vips") and "vip" in roles or self.tick("subs") and "subscriber" in roles:
+            return ""
+        person = {"name": name, "login": name.casefold(), "count": 1, "roles": roles, "said": ()}
+        message = {"text": text, "plain": text, "emotes": 0}
+        return next((self.rule(key)["name"] for key in ("bots", "words", "links", "caps")
+                     if self.rule(key)["on"] and getattr(self, "_is_" + key)(self.rule(key), message, person)), "")
+
     @staticmethod
     def _is_bots(now, message, person):
         """(Only the first thing they say: a viewer can make a joke about it.)"""
@@ -315,12 +324,15 @@ class Moderation:
         if self.mode == PRACTICE:
             self.add({"delete": "deleted", "warn": "warned", "timeout": "timeout", "ban": "banned"}[does], person, why, seconds, practice=True)
             return
+        self.plugin.chat_log.take_away(now["name"], mid=message["id"])      # (right away: it could be on stream)
         if does in ("timeout", "ban"):
             person["until"] = time.monotonic() + (seconds or 1e9)       # (what they said meanwhile is gone too)
 
         def over(problem):
             if problem:
                 person["until"] = 0.0
+                if not any(said["gone"] for said in person["said"] if said["id"] == message["id"]):
+                    self.plugin.chat_log.back(message["id"])
                 return
             if text and way != "none" and time.monotonic() - self._said.get(key, -1e9) >= SAY_APART and self.plugin.twitch is not None:
                 self._said[key] = time.monotonic()
@@ -375,9 +387,9 @@ class Moderation:
             call(self.channel, over)
 
     # ------------------------------------------------------------ to somebody. person: with "name" and "id"; done(why not, or "")
-    @staticmethod
-    def _gone(person, message_id=""):
+    def _gone(self, person, message_id=""):
         """Their messages (or this one) aren't in the chat any more."""
+        self.plugin.chat_log.take_away("deleted" if message_id else "timeout", message_id, "" if message_id else person["id"])
         for said in person.get("said", ()):
             if not message_id or said["id"] == message_id:
                 said["gone"] = True
@@ -520,6 +532,7 @@ class Moderation:
 
     def clear_chat(self, done=lambda why: None):
         def after(answer):
+            self.plugin.chat_log.take_away("chat cleared", everything=True)
             for person in self.people.values():
                 self._gone(person)
         self._do(self.add("chat", None, "you, in the tool", text="Chat cleared"), done, lambda channel, over: channel.clear_chat(over), after)

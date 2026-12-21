@@ -4,7 +4,7 @@ what they do comes first; a Power-up that was made on Twitch can only get things
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .actions import Run, new_item
+from .actions import Run, every, new_item
 from .editor import LEFT, WAITS, Choice, Editor, StandardEditor
 from .editor import MENU as ACTIONS
 from .rewards import LEAST_BITS, LONGEST_ABOUT, LONGEST_NAME, MOST_BITS, MOST_POINTS
@@ -260,6 +260,8 @@ class RewardEditor(Editor):
             return "Somebody who used it is still waiting for you: press Done or Points back first."
         if not self.owner and not self.cards and not now["waits"]:
             return "Add something that happens, or choose “When I say so”."
+        if not self.owner and not now["asks"] and any(action.get("message") == "text" for action in every(now["do"])):
+            return "Tick “Viewers type something with it”, or choose “Their next message in chat”."
         return self.rewards.problem(self.item, now["name"], bits) or wrong
 
     def try_it(self):

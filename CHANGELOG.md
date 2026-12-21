@@ -86,5 +86,16 @@ What's new in the Stream helper plugin for Music Player, newest first.
   If it can't be done, such as for a mod, the reward gives the points back. {did} tells if it was done.
 - !permit: a mod lets a viewer post one link.
 - How strict AutoMod is, on the same page. For all of this, Twitch asks you once to allow it: press “Allow…”.
+- Your chat, in a new tool Chat (in the Tools panel, its own window or a block of the player's window): badges, emotes, and subs, follows,
+  raids and Bits between it. Point at a message to reply, delete it, give a timeout, or put it large on your stream; click a name
+  for everything about that viewer. Type messages, commands and announcements there too.
+- The chat on your stream, with the OBS overlay 1.6.0: in four looks (Clean, Bubbles, Panel and Blocky) or your own CSS, with badges, and a
+  gold highlight for who you choose. Messages you delete are gone from your stream right away. It leaves out commands, links,
+  names you choose and other channels of a shared chat, and it can wait until you allow somebody's first message.
+- It hides by itself when it's silent, in scenes you don't want it in, and during “Starting soon…” and “Break…” if you like.
+- One message, large, is a source of its own in OBS.
+- Emotes of 7TV, BetterTTV and FrankerFaceZ, each with its own switch. New ones, and those you took away, are noticed by themselves.
+- Under “Add… › Chat” for a command or reward: highlight a message, one message large, and show or hide the chat. AutoMod and your own
+  rules look at the message first, and you can choose to allow each one yourself. If it isn't shown, the points go back.
 - “Pause everything” on the page Overview, and “Try it” in the window of each command, timer and reward.
 - Needs Music Player 1.21.1.

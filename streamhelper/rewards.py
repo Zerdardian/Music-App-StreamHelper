@@ -200,6 +200,8 @@ class Rewards:
                 return "the plugin OBS overlay is off"
             if action["do"] in SCOPES and not self.plugin.moderation.can(SCOPES[action["do"]]):
                 return "Twitch has to allow moderating first"
+            if action["do"].startswith("chat_") and self.plugin.chat_log.missing(action):
+                return self.plugin.chat_log.missing(action)
             if needs_obs(action):
                 effects = self.plugin.effects
                 if effects is None:
@@ -298,7 +300,7 @@ class Rewards:
                 self.give_back(item["id"], use, why.strip()) if item["waits"] else answer(why.strip(), False)
                 return
         typed = use.get("typed", "")
-        if not bits and not item["waits"] and not use.get("late") and any(action["do"].startswith("mod_") for action in every(item["do"])):
+        if not bits and not item["waits"] and not use.get("late") and any(action["do"].startswith(("mod_", "chat_")) for action in every(item["do"])):
             def settled(ok, why):               # (Twitch can still say no: then the points go back)
                 answer(why, ok)
                 if ok:

@@ -26,7 +26,12 @@ On Twitch (see moderation.py; seconds: how long, before it goes back):
     mod_slow    wait (seconds between messages), seconds
     mod_followers  minutes (that they follow), seconds
     mod_subs, mod_emotes, mod_shield    seconds
-If one of the first four can't be done, nothing after it happens, unless {did} is used somewhere: then an If can look at that.
+In the chat on stream (see chatlog.py):
+    chat_mark   message (text: what they typed, or next: their next message), color, seconds (0: as long as it's there), say (also in Twitch's
+                chat), allow (the user has to say yes)
+    chat_one    the same, without a color: that message, large
+    chat_show   show (True, False or "toggle"), seconds (0: it stays)
+If one of the first four, or of the first two of the chat, can't be done, nothing after it happens, unless {did} is used somewhere: then an If can look at that.
 And:
     if          tests: [{"left", "test" (of TESTS), "right"}], all have to be true; then and else: lists of actions
     var         name, how (set, up or down), to: a text with {words}, or a number for up and down (see variables.py)
@@ -48,7 +53,7 @@ KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show
          "scene": "OBS: go to a scene", "media": "OBS: play a video", "text": "OBS: change a text", "mute": "OBS: mute a microphone",
          "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "if": "If", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
          "mod_warn": "Warn", "mod_slow": "Slow mode", "mod_followers": "Only followers", "mod_subs": "Only subs", "mod_emotes": "Only emotes",
-         "mod_shield": "Shield"}
+         "mod_shield": "Shield", "chat_mark": "Highlight a message", "chat_one": "One message, large", "chat_show": "Show or hide the chat"}
 TESTS = {"is": "is", "not": "isn't", "has": "has in it", "more": "is more than", "less": "is less than", "empty": "is empty",
          "full": "isn't empty", "mod": "is a mod", "sub": "is a sub", "follows": "follows"}
 ALONE = ("empty", "full", "mod", "sub", "follows")        # tests without a right side
@@ -76,7 +81,10 @@ def new_action(kind):
                            "mod_end": {"who": "{target}", "tell": True}, "mod_delete": {"who": "{user}", "tell": False},
                            "mod_warn": {"who": "{target}", "reason": "", "all": True, "tell": True}, "mod_slow": {"wait": 10, "seconds": 300},
                            "mod_followers": {"minutes": 10, "seconds": 300}, "mod_subs": {"seconds": 60}, "mod_emotes": {"seconds": 60},
-                           "mod_shield": {"seconds": 300}}.get(kind, {})}
+                           "mod_shield": {"seconds": 300},
+                           "chat_mark": {"message": "text", "color": "#ffbf3f", "seconds": 60, "say": True, "allow": False},
+                           "chat_one": {"message": "text", "seconds": 60, "say": True, "allow": False},
+                           "chat_show": {"show": "toggle", "seconds": 0}}.get(kind, {})}
 
 
 def every(actions):
@@ -127,7 +135,7 @@ class Run:
     answer(text, way): say it to them; values: other {words} than usual, such as the {song} that was requested; test: from its
     window, so counters stay as they are; told(text): what happened; paid: with Bits, so it goes on while everything is paused;
     roles: of who typed it ("moderator", "subscriber", …), if that's known; said: the message, if a keyword started it; settle(ok, why): called once, for a reward for points:
-    are they used, or do they go back because the moderation in it can't be done?"""
+    are they used, or do they go back because the moderation or the message in it can't be done?"""
 
     def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None, values=None, paid=False,
                  roles=None, said=None, settle=None):
@@ -221,20 +229,25 @@ class Run:
             if action["do"] == "if":
                 self._if(action, lambda: self._go(actions, place + 1, then))
                 return
-            if action["do"].startswith("mod_"):
-                self._moderate(action, lambda: self._go(actions, place + 1, then))
+            if action["do"].startswith(("mod_", "chat_")):
+                self._ask_first(action, lambda: self._go(actions, place + 1, then))
                 return
             getattr(self, "_" + action["do"], self._obs)(action)
         then()
 
-    def _moderate(self, action, then):
+    def _ask_first(self, action, then):
+        """Something that can still turn out not to be possible."""
+        chat = action["do"].startswith("chat_")
+
         def over(why):
             self.did = not why
             if not why:
                 self._settled()
                 then()
                 return
-            tell = why if action.get("tell") else ""
+            tell = why if action.get("tell", chat) else ""
+            if chat and self.paid:
+                self.api.flash(f"The message of {self.who} isn't on stream, and Bits can't go back: {why}")
             if self.settle is not None:         # (the points go back)
                 self._settled(False, tell)
                 return
@@ -246,7 +259,7 @@ class Run:
                 self.plugin.twitch.say(tell, self.who)
             if self._looks:
                 then()
-        self.plugin.moderation.act(action, self, over)
+        (self.plugin.chat_log if chat else self.plugin.moderation).act(action, self, over)
 
     # ------------------------------------------------------------ If
     def _if(self, action, then):

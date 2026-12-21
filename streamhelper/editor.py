@@ -9,6 +9,7 @@ from . import webhook
 from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, PICKS, TESTS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, word, words
 from .keywords import NOT, sentences
+from .chatcard import ChatCard
 from .modcard import ModCard, mod_problem
 from .obscard import ObsCard, needs_obs, obs_problem
 from .textbox import TextBox, entry
@@ -23,7 +24,8 @@ LEFT = 360                      # the width of that side
 RED = "#ff6b6b"
 STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a",
            **dict.fromkeys(("effect", "source", "filter", "scene", "media", "text", "mute", "replay", "marker"), "#a98bff"),
-           **dict.fromkeys((kind for kind in KINDS if kind.startswith("mod_")), "#ff6b6b")}
+           **dict.fromkeys((kind for kind in KINDS if kind.startswith("mod_")), "#ff6b6b"),
+           **dict.fromkeys((kind for kind in KINDS if kind.startswith("chat_")), "#e0b040")}
 WAITS = {0: "None", 5: "5 seconds", 10: "10 seconds", 15: "15 seconds", 20: "20 seconds", 30: "30 seconds", 60: "1 minute",
          120: "2 minutes", 300: "5 minutes", 900: "15 minutes", 3600: "1 hour"}
 EVERY = (5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120)
@@ -33,6 +35,7 @@ OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
 MENU = (("say",), ("sound",), ("alert",), ("next",), ("count", "set", "wait"))
 OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
 MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "mod_followers", "mod_subs", "mod_emotes"), ("mod_shield",))
+CHAT_MENU = (("chat_mark", "chat_one", "chat_show"),)
 MORE_MENU = ("if", "var")
 MOST_VAR_WORDS = 12             # in the list of {words}
 DEEPEST = 2                     # an If can be in an If, not deeper
@@ -47,7 +50,7 @@ def kind_menu(win, button, groups, add, with_if=True):
         for kind in kinds:
             menu.add_command(label=KINDS[kind], command=lambda kind=kind: add(kind))
     menu.add_separator()
-    for name, groups in (("In OBS", OBS_MENU), ("Moderation", MOD_MENU)):
+    for name, groups in (("In OBS", OBS_MENU), ("Moderation", MOD_MENU), ("Chat", CHAT_MENU)):
         more = tk.Menu(menu, tearoff=False)
         for n, kinds in enumerate(groups):
             if n:
@@ -87,7 +90,7 @@ class Choice(ttk.Combobox):
         self.current(self.choices.index(now) if now in self.choices else 0)
 
 
-class Card(ObsCard, ModCard):
+class Card(ObsCard, ModCard, ChatCard):
     """One action on the right. get() gives it as it is now; problem: why it can't stay like this, or ""."""
 
     def __init__(self, editor, action, holder=None):

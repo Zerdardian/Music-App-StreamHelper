@@ -1,0 +1,41 @@
+"""The actions about the chat on stream on a card of the editor (see editor.Card, which has these as a part). chatlog.py does them."""
+
+from .chatlog import MARKS
+
+MESSAGES = {"text": "What they typed", "next": "Their next message in chat"}
+STAYS = {10: "10 seconds", 20: "20 seconds", 30: "30 seconds", 60: "60 seconds", 120: "2 minutes", 300: "5 minutes", 600: "10 minutes"}
+SHOWS = {"toggle": "The other way round", True: "Show it", False: "Hide it"}
+
+
+class ChatCard:
+    """(A part of editor.Card.)"""
+
+    def _chat_note(self, text=""):
+        if self.editor.plugin.chat_log.obs is None:
+            text = "Turn on the plugin OBS overlay (1.6.0 or newer) to have the chat on stream."
+        if text:
+            self._note(text).pack(anchor="w", pady=(6, 0))
+
+    def _chat_message(self, colors):
+        action, kind = self.action, self.action["do"]
+        message = self._mod_choice("Message", MESSAGES, action["message"])
+        color = self._mod_choice("Colour", MARKS, action["color"]) if colors else None
+        stays = self._mod_choice("Stays", STAYS, action["seconds"])
+        say = self._mod_tick("Also in Twitch's chat, said by my bot", action["say"])
+        allow = self._mod_tick("Wait until I allow it", action["allow"])
+        self._chat_note("What they typed is what comes after a command, or what they type with a reward. AutoMod and your own rules look at it first: if it isn't "
+                        "allowed, it isn't shown and points go back.")
+        self.get = lambda: {"do": kind, "message": message.value, **({"color": color.value} if color is not None else {}), "seconds": stays.value,
+                            "say": bool(say.get()), "allow": bool(allow.get())}
+
+    def _chat_mark(self):
+        self._chat_message(True)
+
+    def _chat_one(self):
+        self._chat_message(False)
+
+    def _chat_show(self):
+        show = self._mod_choice("The chat on stream", SHOWS, self.action["show"])
+        seconds = self._mod_choice("Goes back after", {0: "It stays so", **STAYS}, self.action["seconds"])
+        self._chat_note()
+        self.get = lambda: {"do": "chat_show", "show": show.value, "seconds": seconds.value}
