@@ -303,7 +303,9 @@ class Rewards:
         if not bits and not item["waits"]:
             answer("", True)
         if not use.get("late"):
-            self.rising.used(iid)
+            more = self.rising.used(iid)
+            if item["waits"]:
+                self.waiting[-1]["more"] = more         # (for if the points are given back)
 
     def linked_used(self, twitch_id, use):
         item = self.after.get("linked:" + twitch_id)
@@ -341,6 +343,8 @@ class Rewards:
                 if not self.plugin.connected or self.owner("twitch") is None:
                     return False
                 self.plugin.twitch.finish(self.api.id, one["reward"], one, "", ok)
+                if not ok:
+                    self.rising.undo(one["reward"], one.get("more", 0))
         self.plugin.settings["waiting"] = [other for other in self.waiting if other is not one]
         self.plugin.changed()
         return True

@@ -61,13 +61,22 @@ class Rising:
         self.all.pop(iid, None)
 
     def used(self, iid):
-        """It worked: the next one is more expensive."""
+        """It worked: the next one is more expensive. Returns by how much."""
         rise, one = self.of(iid), self.rewards.get(iid)
         if not rise or one is None or one["bits"]:
-            return
-        price = next_price(rise, one["price"])
+            return 0
+        price, before = next_price(rise, one["price"]), one["price"]
         rise.update(base=self.normal(one), now=price, at=time.time())
         self._set(one, price)
+        return price - before
+
+    def undo(self, iid, more):
+        """That use doesn't count after all: the points were given back."""
+        one = self.rewards.get(iid)
+        if more and one is not None and self.is_up(one):
+            rise = self.of(iid)
+            rise["now"] = price = max(rise["base"], one["price"] - more)
+            self._set(one, price)
 
     def new_stream(self):
         for rise in self.all.values():
