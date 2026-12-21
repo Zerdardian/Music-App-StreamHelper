@@ -321,7 +321,7 @@ class Alerts:
             self.api.after(int((seconds + GAP) * 1000), self._done)
         sound, player = self.sound_of(one), self.plugin.player
         if sound and player is not None:
-            if not player.play(sound, user):
+            if not player.play(sound, user, alert=True):
                 told("That sound can't play now.")
         elif one["sound"] and player is None:
             told("No sound: the plugin Sound effects isn't on.")

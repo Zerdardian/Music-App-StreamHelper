@@ -106,7 +106,7 @@ class AlertEditor(Editor):
     def _try_sound(self):
         player, sound = self.plugin.player, self.sound.value
         if player is not None and sound and not sound.startswith("find:"):
-            player.play(sound, self.plugin.streamer)
+            player.play(sound, self.plugin.streamer, alert=True)
 
     # ------------------------------------------------------------ the right side
     def _first(self):

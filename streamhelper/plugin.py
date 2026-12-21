@@ -381,6 +381,7 @@ def activate(api):
     _plugin = StreamHelper(api)
     api.add_settings(PAGES, _plugin.make_pages)
     api.add_tool("Moderator", _plugin.make_tool)
+    api.share("rising", _plugin.rewards_list.rising)
     api.add_remote(act=_plugin.remote_act, state=_plugin.remote_state)
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)
     api.add_block("events", "Events", lambda block: EventsBlock(_plugin, block), place="side", height=160)
