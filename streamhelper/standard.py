@@ -55,12 +55,12 @@ class Standard:
     # ------------------------------------------------------------ changing them
     def turn(self, one, on):
         if one["on"] is None or one["key"].startswith("sound:"):
-            self._keep(one["id"], off=not on)
+            self.keep(one["id"], off=not on)
         else:
             self.owner(one["owner"]).change_standard(one["key"], on=on)
         self.plugin.changed()
 
-    def _keep(self, iid, **values):
+    def keep(self, iid, **values):
         self.saved[iid] = {**new_item(id=iid, also=[], says=[], whole=False, who=None, wait=None, each=None, off=False), **self.saved.get(iid, {}), **values}
 
     def change(self, one, now):
@@ -74,7 +74,7 @@ class Standard:
             who = None
         if theirs:
             owner.change_standard(one["key"], **theirs)
-        self._keep(one["id"], also=now["also"], says=now["says"], whole=now["whole"], do=now["do"], **{
+        self.keep(one["id"], also=now["also"], says=now["says"], whole=now["whole"], do=now["do"], **{
             key: None if value == before[key] else value for key, value in (("wait", now["wait"]), ("each", now["each"]))},
             who=None if who == before["who"] else who)
         self.plugin.changed()

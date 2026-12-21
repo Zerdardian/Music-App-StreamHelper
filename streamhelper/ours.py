@@ -1,6 +1,6 @@
-"""Our own standard commands: those for mods (!addcom, !editcom, !delcom and !break) and those about the stream (!clip, !uptime, …).
+"""Our own standard commands: those for mods (!addcom, !editcom, !delcom and !break) and those about the stream (!clip, !uptime, …), and those about League of Legends.
 This has the same standard(), texts and so on as the object that the Twitch plugin shares (see its extras.py); what they do is in
-streamcommands.py.
+streamcommands.py and league.py.
 
 What's changed is in settings["mod_commands"], {"add": {"on", "name", "who", and the ticks}}, and settings["mod_texts"], {id of a
 text: {"text", "way", "all"}}.
@@ -24,14 +24,26 @@ STREAM = {"clip": ("!clip", "Makes a clip of your stream", "Make a clip", 30, Fa
           "accountage": ("!accountage", "Tells how old their account is", "How old their account is", 10, True),
           "dice": ("!dice", "Throws a dice", "Throw a dice", 10, True),
           "ball": ("!8ball", "Answers a question", "Answer a question", 10, True)}
-ALL = {**MOD, **STREAM}
+LEAGUE = {"rank": ("!rank", "League: a player's rank", "Tell the rank", 5, True),
+          "champion": ("!champion", "League: who they play", "Tell who they play", 5, True),
+          "mastery": ("!mastery", "League: mastery of a player", "Tell the mastery", 5, True),
+          "kda": ("!kda", "League: how your match goes", "Tell how the match goes", 5, False),
+          "today": ("!today", "League: wins this stream", "Tell what was won and lost", 10, False)}
+ALL = {**MOD, **STREAM, **LEAGUE}
+FIRST_ALSO = {"rank": ["!elo"]}         # other names that they have at first
 # key: {a setting: (its text, its value at first)}
 TICKS = {"title": {"mods": ("Mods can change it with !title and the new one", True)},
-         "game": {"mods": ("Mods can change it with !game and its name", True)}}
+         "game": {"mods": ("Mods can change it with !game and its name", True)},
+         **{key: {"others": ("Viewers can ask for other players", True)} for key in ("rank", "champion", "mastery")}}
 NEEDS = {"clip": "clips:edit", "followage": "moderator:read:followers", "title": "channel:manage:broadcast", "game": "channel:manage:broadcast"}
 HOW = {"add": "{addcom} !socials Find me on…", "edit": "{editcom} !socials Now on…", "delete": "{delcom} !socials"}
 ALLOW = ("Twitch hasn't allowed it yet", "That doesn't work yet: {channel} has to allow it on Twitch first.", ("channel", "user"))
 NOBODY = ("There's no such viewer", "There's nobody called {target} on Twitch.", ("target", "user"))
+NO_PLAYER = ("Nobody with that name", "I can't find {player} on {server}.", ("player", "server", "user"))
+NO_NAME = ("No name, and none of yours", "Type a name with it: {command} name#tag", ("command", "user"))
+RIOT = ("Riot doesn't answer", "Riot doesn't answer now. Try again in a minute.", ("user",))
+RIOT_KEY = ("It isn't set up yet", "That doesn't work yet: {channel} has to fill in their Riot ID and a key first.", ("channel", "user"))
+IDLE = ("No match", "{player} isn't in a match now.", ("player", "user"))
 FAILED = ("It didn't work", "Twitch didn't answer. Try it again in a moment.", ("user",))
 # id: (when it's said, the text, the words in it)
 TEXTS = {
@@ -81,15 +93,41 @@ TEXTS = {
     "ball_done": ("The answer", "Yes, for sure.\nLooks good to me.\nI'd say so.\nThe signs say yes.\nOnly if you believe in it.\nAsk me again after this song."
                   "\nHard to say right now.\nThe stars are busy, try again later.\nI wouldn't count on it.\nBetter not.\nNo.\nHa! No way.", ("user", "text")),
     "ball_how": ("Nothing was asked", "Ask me something, such as: {8ball} will we win this one?", ("user", "8ball")),
+    "rank_done": ("The rank", "{player} is {rank} with {lp} LP", ("player", "rank", "lp", "wins", "losses", "server", "user")),
+    "rank_unranked": ("Not ranked (yet)", "{player} has no rank this season.", ("player", "server", "user")),
+    "rank_none": NO_PLAYER, "rank_how": NO_NAME, "rank_failed": RIOT, "rank_key": RIOT_KEY,
+    "champion_done": ("In a match", "{player} is playing {champion}{position}", ("player", "champion", "position", "server", "user")),
+    "champion_last": ("Not in a match", "{player} isn't in a match. The last one was with {champion}.", ("player", "champion", "server", "user")),
+    "champion_idle": ("No match at all", *IDLE[1:]),
+    "champion_none": NO_PLAYER, "champion_how": NO_NAME, "champion_failed": RIOT, "champion_key": RIOT_KEY,
+    "mastery_done": ("With one champion", "{player} has mastery {level} with {champion}: {points} points", ("player", "champion", "level", "points", "user")),
+    "mastery_best": ("The best three", "{player} is best with {champions}", ("player", "champions", "user")),
+    "mastery_never": ("Never played", "{player} has no mastery with {champion} yet.", ("player", "champion", "user")),
+    "mastery_which": ("No such champion", "I know no champion called {text}. For a player, type their tag too: {command} name#tag", ("text", "command", "user")),
+    "mastery_none": NO_PLAYER, "mastery_how": NO_NAME, "mastery_failed": RIOT, "mastery_key": RIOT_KEY,
+    "kda_done": ("In a match", "{kda} with {champion}, after {minutes}", ("kda", "champion", "minutes", "player", "user")),
+    "kda_last": ("Not in a match", "The last match: {kda} with {champion}", ("kda", "champion", "player", "user")),
+    "kda_idle": ("No match at all", *IDLE[1:]), "kda_none": NO_PLAYER, "kda_failed": RIOT, "kda_key": RIOT_KEY,
+    "today_done": ("Won and lost", "{wins} and {losses} today", ("wins", "losses", "player", "user")),
+    "today_nothing": ("Nothing yet", "No matches are over yet today.", ("player", "user")),
+    "today_none": NO_PLAYER, "today_failed": RIOT, "today_key": RIOT_KEY,
 }
 ABOUT = {"command": "the command that they typed", "user": "who typed it", "why": "why not, such as “!sr is a command already”",
          "channel": "your channel", "target": "who it's about", "minutes": "such as “5 minutes”", "link": "the link of the clip",
          "title": "the title", "game": "the game", "text": "what they typed", "uptime": "such as “2 hours and 5 minutes”",
-         "time": "such as “2 years and 3 months”", "date": "such as “5 March 2024”", "number": "what they threw", "dice": "such as “2d6”"}
+         "time": "such as “2 years and 3 months”", "date": "such as “5 March 2024”", "number": "what they threw", "dice": "such as “2d6”",
+         "player": "such as “PixelFox#EUW”", "rank": "such as “Gold II”", "lp": "their League Points", "wins": "how many were won",
+         "losses": "how many were lost", "server": "your server, such as “Europe West”", "champion": "the champion",
+         "position": "such as “, mid”, or nothing", "level": "their mastery with them", "points": "their mastery points",
+         "champions": "such as “Ahri (12) and Zed (7)”", "kda": "kills, deaths and assists"}
 CALLED = {"addcom": "add", "editcom": "edit", "delcom": "delete", "break": "break", "8ball": "ball"}       # {words} that are the name of a command
 EXAMPLE = {"command": "!socials", "why": "!sr is a command already: requests a song.", "minutes": "5 minutes", "link": "https://clips.twitch.tv/…",
            "title": "Chill evening with music", "game": "Minecraft", "text": "will we win?", "uptime": "2 hours and 5 minutes",
-           "time": "2 years and 3 months", "date": "5 March 2024", "number": "4", "dice": "1d6", "target": "Ann"}
+           "time": "2 years and 3 months", "date": "5 March 2024", "number": "4", "dice": "1d6", "target": "Ann", "player": "PixelFox#EUW", "rank": "Gold II", "lp": "64", "wins": "41",
+           "losses": "38", "server": "Europe West", "champion": "Ahri", "position": ", mid", "level": "12", "points": "148,320",
+           "champions": "Ahri (12), Thresh (9) and Zed (7)", "kda": "7 / 2 / 11"}
+EXAMPLES = {"mastery_which": {"text": "Zedd"}, "today_done": {"wins": "3 wins", "losses": "1 loss"}, "kda_done": {"minutes": "24 minutes"},
+            **{f"{key}_how": {"command": LEAGUE[key][0]} for key in ("rank", "champion", "mastery")}}      # where those above don't fit
 
 
 class OurCommands:
@@ -107,6 +145,12 @@ class OurCommands:
                 settings["met"].append(key)
                 if ALL[key][0] in theirs:
                     settings["mod_commands"].setdefault(key, {"on": False})
+                self._first_names(key, theirs)
+
+    def _first_names(self, key, taken=()):
+        also = [name for name in FIRST_ALSO.get(key, ()) if name not in taken]
+        if also and f"streamhelper:{key}" not in self.plugin.settings["standard"]:
+            self.plugin.standard.keep(f"streamhelper:{key}", also=also)
 
     def _kept(self, key):
         return self.plugin.settings["mod_commands"].get(key, {})
@@ -139,6 +183,7 @@ class OurCommands:
 
     def reset(self, key):
         self.plugin.settings["mod_commands"][key] = {name: value for name, value in self._kept(key).items() if name in ("on", "webhook")}
+        self._first_names(key, {name for one in self.plugin.settings["commands"] for name in (one["name"], *one["also"])})
         self.plugin.needs_changed()
 
     def words(self):
@@ -184,7 +229,7 @@ class OurCommands:
         return self.plugin.connected
 
     def example(self, tid, line, way="", user="Ann"):
-        values = {**EXAMPLE, "user": user, "channel": self.plugin.streamer}
+        values = {**EXAMPLE, **EXAMPLES.get(tid, {}), "user": user, "channel": self.plugin.streamer}
         return ("@Ann " if way == "mention" else "") + self._fill(line, {word: values[word] for word in TEXTS[tid][2] if word in values})
 
     def test_text(self, tid, line, way=""):

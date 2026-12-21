@@ -1,5 +1,5 @@
-"""The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers, Rewards (see rewardpage.py), Alerts (alertpage.py) and
-Events (eventpage.py)."""
+"""The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers, Rewards (see rewardpage.py), Alerts (alertpage.py),
+Events (eventpage.py) and League of Legends (leaguepage.py)."""
 
 import tkinter as tk
 import time
@@ -12,20 +12,23 @@ from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM, MODS
 from .alertpage import AlertsPage
 from .eventpage import EventsPage
+from .leaguepage import LeaguePage
+from .ours import LEAGUE as OF_LEAGUE
 from .rewardpage import RewardsPage
 from .rewards import ago
 from .words import var_name
 from .table import Filter, Table
 from .timers import new_timer
 
-PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events")
-OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE = range(6)
+PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "League of Legends")
+OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, LEAGUE_PAGE = range(7)
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
 MINE = ("Mine", "#5b9bff")
 SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9"), "streamhelper": ("Stream", "#9b7fe0")}
 FOR_MODS = ("Mods", "#e0a030")
+LEAGUE = ("League", "#c8a24b")
 VARIABLES = "Variables"
 TABS = ("All", "My own", *FROM.values(), MODS, VARIABLES)
 VAR_COLOR = "#a98bff"
@@ -64,10 +67,13 @@ class SettingsPages:
         self.rewards = RewardsPage(self, host.frames[REWARDS_PAGE])
         self.alerts = AlertsPage(self, host.frames[ALERTS_PAGE])
         self.events = EventsPage(self, host.frames[EVENTS_PAGE])
+        self.league = LeaguePage(self, host.frames[LEAGUE_PAGE])
         self.refresh()
 
     def shown(self, index):
         self.refresh()
+        if index == LEAGUE_PAGE:
+            self.league.shown()
 
     def events_changed(self):
         self.events.events_changed()
@@ -209,7 +215,7 @@ class SettingsPages:
         whos = {"subs": "Subs, VIPs", "vips": "VIPs, mods"}
         theirs = {"subs_vips": "Subs, VIPs", "subs": "Only subs", "vips": "Only VIPs", "mods": "Only mods"}     # (of !sr)
         def source(one):
-            return FOR_MODS if one.get("group") == "mods" else SOURCES[one["owner"]]
+            return FOR_MODS if one.get("group") == "mods" else LEAGUE if one["owner"] == "streamhelper" and one["key"] in OF_LEAGUE else SOURCES[one["owner"]]
         rows = [(MODS if one.get("group") == "mods" else FROM[one["owner"]], " ".join(one["also"] + one["says"]), {"id": one["id"], "on": one["on"], "color": source(one)[1], "cross": False, "cells": [
             one["name"], one["about"], one["owner"] == "twitch" and "whos" in one and theirs.get(one["who"]) or whos.get(one["who"]) or WHO[one["who"]], short_time(one["wait"]),
             [source(one), *chips(one)]]}) for one in self.plugin.standard.list]
@@ -417,6 +423,7 @@ class SettingsPages:
         self.rewards.refresh(text, color)
         self.alerts.refresh()
         self.events.refresh()
+        self.league.refresh()
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):
             self.cards[index].configure(text=f"{len([i for i in settings[name] + (plugin.standard.list if name == 'commands' else []) if i['on']])} on")

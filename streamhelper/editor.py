@@ -13,6 +13,8 @@ from .obscard import ObsCard, needs_obs, obs_problem
 from .textbox import TextBox, entry
 from .textcard import TextCard
 from .alerts import LAST
+from .league import ABOUT as LEAGUE_WORDS
+from .ours import LEAGUE
 from .words import ALWAYS, OBS, VIEWER, var_name, var_words
 
 SIZE = (960, 700)
@@ -424,7 +426,9 @@ class Editor:
 
     @property
     def more_words(self):
-        return [*OBS, *LAST, *var_words(self.plugin.variables.all)[:MOST_VAR_WORDS]]
+        league = self.plugin.league
+        return [*OBS, *LAST, *([(f"lol.{name}", about) for name, about in LEAGUE_WORDS.items()] if league.used or league.on and league.rule(
+            "when") == "league" else ()), *var_words(self.plugin.variables.all)[:MOST_VAR_WORDS]]
 
     def knows_words(self, box):
         self.plugin.api.field_menu(box, self.words)
@@ -754,11 +758,33 @@ class StandardEditor(Editor):
             ttk.Label(left, style="Muted.TLabel", text=about, wraplength=LEFT - 10, justify="left").pack(anchor="w")
             ttk.Button(left, text=button, takefocus=0, command=lambda: self.save() and does()).pack(anchor="w", pady=(8, 0))
         self.hook = Webhook(self, left) if one["id"] == "streamhelper:clip" else None
+        self._league(left)
         self._head(left, "A STANDARD COMMAND")
         ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="What it does can't be taken out, but you can add "
                   "things after it. Those only happen if it worked." + (
                       "\n\nRequests with channel points or Bits say the same texts." if one["id"] == "twitch:sr" else
                       "\n\nViewers can't use it." if one.get("group") == "mods" else "")).pack(anchor="w")
+
+    def _league(self, left):
+        """What can be typed with one about League of Legends."""
+        key, tag = self.item["key"], self.plugin.league.riot.tag()
+        if self.item["owner"] != "streamhelper" or key not in LEAGUE:
+            return
+        name = self.item["name"]
+        them = {"rank": (("", "yours"), (f" Zed#{tag}", "of that player"), (" Zed", f"of Zed#{tag}")),
+                "mastery": (("", "you, with who you play now, or your best three"), (" Ahri", "you, with Ahri"), (f" Mika#{tag}", "the best three of that player"),
+                            (f" Ahri Mika#{tag}", "that player, with Ahri"))}
+        them["champion"] = them["rank"]
+        if key in them:
+            self._head(left, "WHOSE?")
+            table = ttk.Frame(left)
+            table.pack(fill="x")
+            for n, (typed, about) in enumerate(them[key]):
+                ttk.Label(table, text=name + typed).grid(row=n, column=0, sticky="nw", padx=(0, 14), pady=(0, 3))
+                ttk.Label(table, text=about, style="Muted.TLabel", wraplength=LEFT - 185, justify="left").grid(row=n, column=1, sticky="nw", pady=(0, 3))
+        text = ("Your Riot ID and your key are on the page League of Legends. " + (
+            "Without a Riot ID there, it needs a name. Answers are kept for a minute." if key in them else "It's always about you."))
+        ttk.Label(left, style="Muted.TLabel", text=text, wraplength=LEFT - 10, justify="left").pack(anchor="w", pady=(8 if key in them else 14, 0))
 
     @property
     def words(self):

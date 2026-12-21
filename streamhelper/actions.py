@@ -135,7 +135,7 @@ class Run:
             "their_link": lambda: self.about["link"] if self.about else "twitch.tv/" + self.target,
             **{str(n): words[n - 1] if n <= len(words) else "" for n in range(1, 10)},
             "obs.scene": self._scene, "obs.live": lambda: "yes" if plugin.live else "no", "var.*": plugin.variables.get,
-            "last.*": plugin.alert_list.last,
+            "last.*": plugin.alert_list.last, "lol.*": plugin.league.word,
             **(values or {})}
 
     def _scene(self):
@@ -162,9 +162,17 @@ class Run:
     def start(self):
         if counts_itself(self.item):
             self._set_count(self.count + 1)
-        twitch = self.plugin.twitch
         whole = "\n".join(str(value) for action in every(self.item["do"]) for value in
-                          (*action.get("texts", ()), action.get("title", ""), action.get("text", "")))
+                          (*action.get("texts", ()), action.get("title", ""), action.get("text", ""), action.get("to", ""),
+                           *(test.get(side, "") for test in action.get("tests", ()) for side in ("left", "right"))))
+        league = self.plugin.league.wanted(whole)
+        if league:
+            self.plugin.league.look_up(league, lambda: self._start(whole))
+        else:
+            self._start(whole)
+
+    def _start(self, whole):
+        twitch = self.plugin.twitch
         if twitch is not None and self.target and any(word in whole for word in ABOUT_THEM):
             def found(about):
                 self.about = about

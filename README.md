@@ -23,6 +23,8 @@ program next to it.
   commands.
 - **Words** that are filled in: {user}, {target}, {song}, {game}, {uptime}, {random:1-6} and more. Type { to see them all.
 - **About your stream**: !clip (also to a Discord channel), !title, !game, !uptime, !followage, !accountage, !dice, !8ball and !break.
+- **League of Legends**: !rank, !champion, !mastery, !kda and !today, about you or another player, and {lol.rank} and the like in your own
+  texts. This needs your own (free) key from Riot; your champion and score during a match work without one.
 - **From chat**: your mods can use `!addcom`, `!editcom` and `!delcom`.
 - **Import** a text or CSV file with the commands of another bot.
 
@@ -40,6 +42,10 @@ It has no login of its own: the plugin **Twitch** (it comes with the player) rea
 Do you use another bot with the same commands, timers or rewards? Turn them off there, or your viewers get everything twice.
 
 The player tells you when there's a newer version, on that same page. Your commands, timers and rewards stay.
+
+Stream helper isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in
+producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot
+Games, Inc.
 
 ## Make the zip file
 

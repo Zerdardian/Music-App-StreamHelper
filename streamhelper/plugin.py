@@ -7,13 +7,14 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     keywords.py   commands that also answer to something that's said
     ours.py       our own standard commands: their names and texts
     streamcommands.py  what those do, and webhook.py for clips
+    league.py     those about League of Legends, with riot.py (what Riot and the game tell) and secret.py (the key)
     standard.py   the commands of the Twitch plugin and Sound effects, which are in the same list
     timers.py     the timers
     rewards.py    all rewards for channel points and Bits, also those of other plugins
     examples.py   commands and timers to start from, and reading those of another bot
     alerts.py     follows, subs, raids and so on: shown in the OBS overlay's own source
     events.py     what happened: on the page Events and in a block (eventpage.py), and in OBS
-    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards, Alerts (alertpage.py) and Events
+    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards, Alerts (alertpage.py), Events and League of Legends (leaguepage.py)
     alerteditor.py  the window of one alert
     rewardpage.py that last one, and the block with rewards that wait for the user
     editor.py     the window to change a command or timer
@@ -32,6 +33,7 @@ from .events import Events
 from .commands import Commands
 from .obscard import needs_obs
 from .keywords import Keywords
+from .league import League
 from .ours import OurCommands
 from .eventpage import EventsBlock
 from .rewardpage import WaitingBlock
@@ -73,6 +75,7 @@ DEFAULTS = {
     "last_alerts": {},          # {last.follower} and so on
     "events": [],               # what happened, see events.py
     "event_rules": {},
+    "league": {},               # see league.py
 }
 
 
@@ -84,7 +87,7 @@ class StreamHelper:
         self._last = {}                 # texts -> the one that was picked the last time
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
-                         "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {},
+                         "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -92,7 +95,8 @@ class StreamHelper:
         self.alert_list = Alerts(self)
         self.standard = Standard(self)
         self.stream_commands = StreamCommands(self)
-        self.ours = OurCommands(self, self.stream_commands.does)
+        self.league = League(self)
+        self.ours = OurCommands(self, {**self.stream_commands.does, **self.league.does})
         self.chat = Commands(self)
         self.keywords = Keywords(self)
         self.timers = Timers(self)

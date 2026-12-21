@@ -1,0 +1,163 @@
+"""The page League of Legends in Settings (see league.py)."""
+
+import tkinter as tk
+import webbrowser
+from tkinter import ttk
+
+from .league import RULES, WHEN
+from .riot import SERVERS
+from .textbox import entry
+
+GREEN, ORANGE = "#1db954", "#e0a030"
+HALF = 285                      # pixels of text on one side
+SITE = "https://developer.riotgames.com"
+ABOUT_ME = ("A personal tool for my own Twitch stream. Chat commands (!rank, !champion, !mastery, !kda, !today) say my own rank, champion, "
+            "mastery and results in my chat, and the rank, champion or mastery of a player whose Riot ID a viewer types. It runs on my own PC in a "
+            "music player with a chat plugin, only for my channel. It keeps no data, shows no hidden ratings and reveals no hidden names.")
+SAYS = {"rank": ("you, or {} name", "PixelFox#EUW is Gold II with 64 LP"), "champion": ("you, or {} name", "PixelFox#EUW is playing Ahri, mid"),
+        "mastery": ("you, a champion, a name", "PixelFox#EUW has mastery 12 with Ahri: 148,320 points"), "kda": ("you, in this match", "7 / 2 / 11 with Ahri, after 24 minutes"),
+        "today": ("you, this stream", "3 wins and 1 loss today")}
+
+
+class LeaguePage:
+    def __init__(self, pages, page):
+        self.pages, self.plugin, self.colors, self.win = pages, pages.plugin, pages.colors, pages.win
+        self.league = self.plugin.league
+        both = ttk.Frame(page)
+        both.pack(fill="x")
+        for column in (0, 1):
+            both.columnconfigure(column, weight=1, uniform="half")
+        left, right = ttk.Frame(both), ttk.Frame(both)
+        left.grid(row=0, column=0, sticky="new", padx=(0, 24))
+        right.grid(row=0, column=1, sticky="new")
+        self._account(left)
+        self._key(right)
+        pages._head(page, "COMMANDS (ALSO ON THE PAGE COMMANDS)")
+        self.list = tk.Frame(page, bg=self.colors["PANEL"])
+        self.list.pack(fill="x")
+        self.rows = {}
+        for key, (who, said) in SAYS.items():
+            self._row(key, who, said)
+        pages._head(page, "WHAT WORKS WITHOUT A KEY")
+        pages._note(page, "Your own !champion and !kda during a match: the game itself tells the player on this PC. Only the rest needs the key.")
+
+    def _line(self, page, text):
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(0, 8))
+        ttk.Label(row, text=text).pack(side="left")
+        return row
+
+    def _choice(self, page, text, choices, name):
+        box = ttk.Combobox(self._line(page, text), state="readonly", width=21, values=list(choices.values()))
+        box.current(list(choices).index(self.league.rule(name)))
+        box.pack(side="right")
+
+        def chosen(event):
+            box.selection_clear()
+            self.league.change(**{name: list(choices)[box.current()]})
+            if name == "server":
+                self.league.check()
+        box.bind("<<ComboboxSelected>>", chosen)
+        box.bind("<MouseWheel>", lambda e: "break")
+        return box
+
+    def _account(self, page):
+        self.pages._head(page, "YOUR ACCOUNT", 0)
+        self.name = entry(self.colors, self._line(page, "Riot ID"), self.league.rule("id"), 23)
+        self.name.pack(side="right", ipady=3)
+        self.server = self._choice(page, "Server", {key: names[0] for key, names in SERVERS.items()}, "server")
+        self.found = ttk.Label(page, wraplength=HALF, justify="left")
+        self.found.pack(anchor="w")
+        self.pages._head(page, "WHEN", 10)
+        self.when = self._choice(page, "The commands work", WHEN, "when")
+        self.pages._note(page, "That's your category on Twitch. In another game they say nothing, so !rank can't be about the wrong game.", width=HALF)
+
+    def _key(self, page):
+        self.pages._head(page, "YOUR KEY FROM RIOT", 0)
+        self.key = entry(self.colors, self._line(page, "Key"), self.league.key, 23)
+        self.key.configure(show="•")
+        self.key.pack(side="right", ipady=3)
+        for box in (self.name, self.key):
+            box.bind("<Return>", lambda e: self._typed())
+            box.bind("<FocusOut>", lambda e: self._typed())
+        self.works = ttk.Label(page, wraplength=HALF, justify="left")
+        self.works.pack(anchor="w", pady=(0, 2))
+        self.pages._note(page, "For ranks, matches that are over and other players. Riot gives you one for free: ask for a personal key, as the quick "
+                         "one stops after a day. It's kept locked on this PC.", width=HALF)
+        ttk.Button(page, text="How do I get one…", takefocus=0, command=self.how).pack(anchor="w", pady=(9, 0))
+
+    def _row(self, key, who, said):
+        c, row = self.colors, tk.Frame(self.list, bg=self.colors["PANEL"], cursor="hand2")
+        row.pack(fill="x")
+        var = tk.BooleanVar(self.win, True)
+        tick = tk.Checkbutton(row, variable=var, bg=c["PANEL"], activebackground=c["PANEL"], selectcolor=c["BG"], fg=c["FG"], activeforeground=c["FG"],
+                              relief="flat", highlightthickness=0, takefocus=0, cursor="", command=lambda: self._turn(key))
+        tick.pack(side="left", padx=(8, 2), pady=3)
+        name = tk.Label(row, bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold"), width=11, anchor="w")
+        about = tk.Label(row, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), width=24, anchor="w")
+        text = tk.Label(row, bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 9), text=said, anchor="w")
+        for label in (name, about, text):
+            label.pack(side="left")
+        for part in (row, name, about, text):
+            part.bind("<Button-1>", lambda e: self.pages._open(f"streamhelper:{key}"))
+        self.rows[key] = (var, name, about, who)
+
+    def _turn(self, key):
+        self.pages._toggle(f"streamhelper:{key}")
+        self.refresh()                  # (it stays off if there's another command with that name)
+
+    def _typed(self):
+        name, key = " ".join(self.name.get().split()), "".join(self.key.get().split())
+        if (name, key) != (self.league.rule("id"), self.league.key):
+            self.league.change(key=key, id=name)
+            self.league.check()
+
+    def shown(self):
+        if self.league.status is None:
+            self.league.check()
+
+    def show_status(self):
+        for label, (text, right) in zip((self.found, self.works), self.league.status or (("", True), ("", True))):
+            label.configure(text=text, foreground=GREEN if right else ORANGE)
+        if self.win.focus_get() is not self.name and self.name.get() != self.league.rule("id"):
+            self.name.delete(0, "end")
+            self.name.insert(0, self.league.rule("id"))
+
+    def refresh(self):
+        ours = self.plugin.ours
+        for key, (var, name, about, who) in self.rows.items():
+            var.set(ours.is_on(key))
+            name.configure(text=ours.name(key))
+            about.configure(text=who.format(ours.name(key)))
+        self.show_status()
+
+    # ------------------------------------------------------------ how to get a key
+    def how(self):
+        c, win = self.colors, self.plugin.api.open_window("A key from Riot", "600x400")
+        win.transient(self.win)
+        page = ttk.Frame(win, padding=(22, 18))
+        page.pack(fill="both", expand=True)
+        ttk.Label(page, text="A key from Riot", font=("Segoe UI Semibold", 15)).pack(anchor="w", pady=(0, 8))
+        for n, text in enumerate((
+                "Open Riot's page for developers, and log in with your own Riot account.",
+                "The key you see there right away works, but it stops after 24 hours. It's fine to try it out.",
+                "For one that stays: choose Register Product, then Personal API Key. As description you can use the text below. Riot "
+                "looks at it first, which can take some days.",
+                "Copy the key, and paste it in the box Key. Don't show it on your stream, and don't send it to anybody."), 1):
+            row = ttk.Frame(page)
+            row.pack(fill="x", pady=(0, 6))
+            ttk.Label(row, text=f"{n}.", style="Muted.TLabel", width=3).pack(side="left", anchor="n")
+            ttk.Label(row, text=text, wraplength=510, justify="left").pack(side="left")
+        box = tk.Text(page, height=6, wrap="word", bg=c["PANEL"], fg=c["FG"], relief="flat", font=("Segoe UI", 9), padx=8, pady=6)
+        box.insert("1.0", ABOUT_ME)
+        box.configure(state="disabled")
+        box.pack(fill="x", pady=(4, 12))
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        ttk.Button(row, text="Open Riot's page", style="Accent.TButton", takefocus=0, command=lambda: webbrowser.open(SITE)).pack(side="left")
+        ttk.Button(row, text="Copy the text", takefocus=0, command=lambda: (win.clipboard_clear(), win.clipboard_append(ABOUT_ME))).pack(side="left", padx=8)
+        ttk.Button(row, text="Close", takefocus=0, command=win.destroy).pack(side="right")
+        win.bind("<Escape>", lambda e: win.destroy())
+        win.geometry(f"+{max(0, self.win.winfo_rootx() + 150)}+{max(0, self.win.winfo_rooty() + 90)}")
+        win.focus_set()
+        return win

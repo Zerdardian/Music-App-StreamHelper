@@ -16,9 +16,10 @@ REWARD = [("reward", "the name of the reward"), ("price", "what it cost, such as
 SOUND = [("sound", "the sound that played")]
 ALERT = [("months", "how many months"), ("tier", "1, 2 or 3"), ("number", "how many"), ("bits", "how many Bits"), ("message", "what they wrote"),
          ("goal", "what the goal was")]
+LOL = ("player", "rank", "lp", "champion", "kda", "mastery", "time", "wins", "losses", "match")        # {lol.…}: see league.py
 LAST = ("follower", "sub", "gift", "raid", "bits_amount", "bits")      # {last.…}: see alerts.py
-FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30}|last\.(?:%s))\}" % ("|".join(
-    re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS + ALERT), "|".join(LAST)), re.I)
+FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30}|last\.(?:%s)|lol\.(?:%s))\}" % ("|".join(
+    re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS + ALERT), "|".join(LAST), "|".join(LOL)), re.I)
 ABOUT_THEM = ("{their_game}", "{their_link}")       # Twitch has to be asked for these
 
 
@@ -60,6 +61,9 @@ def fill(text, values):
             value = get(var_name(name)) if get is not None else match[0]
         elif name.casefold().startswith("last."):
             get = values.get("last.*")
+            value = get(name) if get is not None else match[0]
+        elif name.casefold().startswith("lol."):
+            get = values.get("lol.*")
             value = get(name) if get is not None else match[0]
         else:
             value = values.get(name.casefold() if name.casefold() in values else name, match[0])
