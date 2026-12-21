@@ -22,6 +22,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     chatlog.py    the chat: the page Chat (chatpage.py), the tool Chat and its block (chattool.py), what's shown of it in OBS, and what a
                   command or reward can do with it (chatcard.py); emotes.py has the emotes, also those of 7TV, BetterTTV and FrankerFaceZ
     questions.py  what viewers ask: the tool Questions (questiontool.py)
+    polls.py      polls and predictions of Twitch: the tool Polls (polltool.py, polleditor.py, pollcard.py)
     viewers.py    what the player keeps about viewers, and a note of the user; viewercard.py shows it in the tool Moderator
     sounds.py     the short sounds for the user
     rewardpage.py that last one, and the block with rewards that wait for the user
@@ -49,6 +50,8 @@ from .chatlog import ChatLog
 from .chattool import ChatBlock, ChatTool
 from .chatview import Pictures
 from .eventpage import EventsBlock
+from .polls import Polls
+from .polltool import PollTool
 from .questions import Questions
 from .questiontool import QuestionTool
 from .quotes import Quotes
@@ -101,6 +104,9 @@ DEFAULTS = {
     "quotes": [],               # see quotes.py
     "questions": [],            # see questions.py
     "question_rules": {},
+    "polls": [],                # the saved ones, see polls.py
+    "poll_rules": {},
+    "poll_items": {},
 }
 
 
@@ -113,7 +119,7 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
-                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "quotes": [], "questions": [], "question_rules": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -123,6 +129,7 @@ class StreamHelper:
         self.stream_commands, self.quotes = StreamCommands(self), Quotes(self)
         self.league = League(self)
         self.moderation = Moderation(self)
+        self.polls = Polls(self)
         self.questions, self.viewers = Questions(self), Viewers(self)
         self.chat_log, self.pictures = ChatLog(self), Pictures(api)
         self.ours = OurCommands(self, {**self.stream_commands.does, **self.league.does})
@@ -218,6 +225,7 @@ class StreamHelper:
         self.event_log.to_obs()
         self.moderation.look()
         self.chat_log.look()
+        self.polls.look()
         self.viewers.look()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
@@ -257,7 +265,7 @@ class StreamHelper:
     def doers(self):
         """Everything that has a list of actions."""
         return (*self.items, *self.settings["after_rewards"].values(), *self.settings["standard"].values(), *self.settings["alerts"].values(),
-                *self.moderation.items)
+                *self.moderation.items, *self.polls.items)
 
     def uses_obs(self):
         return self.chat_log.rule("scenes_on") or any(needs_obs(action) for item in self.doers for action in every(item.get("do", ())))
@@ -291,14 +299,16 @@ class StreamHelper:
         self.standard.worked(word, rest, message, values)
 
     def needs(self):
-        return self.ours.needs() | self.alert_list.needs() | self.moderation.needs() | self.chat_log.needs()
+        return self.ours.needs() | self.alert_list.needs() | self.moderation.needs() | self.chat_log.needs() | self.polls.needs()
 
     def alerts(self):
-        return [*dict.fromkeys((*self.alert_list.wanted(), *self.moderation.wanted(), *self.chat_log.wanted()))]
+        return [*dict.fromkeys((*self.alert_list.wanted(), *self.moderation.wanted(), *self.chat_log.wanted(), *self.polls.wanted()))]
 
     def alert(self, about):
         if about["kind"] == "held":
             self.moderation.held_event(about)
+        elif about["kind"] in ("poll", "prediction"):
+            self.polls.heard(about)
         else:
             self.viewers.alert(about)
             self.chat_log.alert(about)
@@ -379,6 +389,7 @@ class StreamHelper:
             # (The player can start, or connect again, in the middle of a stream.)
             new = live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED
             self.questions.live_changed(live, new)
+            self.polls.live_changed(live)
             if new:
                 self.viewers.new_stream()
                 self.counters.new_stream()
@@ -403,6 +414,9 @@ class StreamHelper:
 
     def make_questions(self, host):
         return QuestionTool(self, host)
+
+    def make_polls(self, host):
+        return PollTool(self, host)
 
     def open_chat_page(self):
         self.api.open_settings(CHAT_PAGE)
@@ -451,6 +465,7 @@ def activate(api):
     api.add_settings(PAGES, _plugin.make_pages)
     api.add_tool("Chat", _plugin.make_chat, key="chat")
     api.add_tool("Questions", _plugin.make_questions, key="questions")
+    api.add_tool("Polls", _plugin.make_polls, key="polls")
     api.add_tool("Moderator", _plugin.make_tool)
     _plugin.questions.changed()
     api.share("rising", _plugin.rewards_list.rising)

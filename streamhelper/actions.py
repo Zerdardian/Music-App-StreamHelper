@@ -31,6 +31,7 @@ In the chat on stream (see chatlog.py):
                 chat), allow (the user has to say yes)
     chat_one    the same, without a color: that message, large
     chat_ask    (what they typed is a question for the user: see questions.py)
+    poll_start, predict_start    saved (the id of a saved one of the tool Polls), name (see polls.py)
     chat_show   show (True, False or "toggle"), seconds (0: it stays)
 If one of the first four, or of the first three of the chat, can't be done, nothing after it happens, unless {did} is used somewhere: then an If can look at that.
 And:
@@ -55,7 +56,7 @@ KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show
          "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "if": "If", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
          "mod_warn": "Warn", "mod_slow": "Slow mode", "mod_followers": "Only followers", "mod_subs": "Only subs", "mod_emotes": "Only emotes",
          "mod_shield": "Shield", "chat_mark": "Highlight a message", "chat_one": "One message, large", "chat_show": "Show or hide the chat",
-         "chat_ask": "Put it in the question list (!ask)"}
+         "chat_ask": "Put it in the question list (!ask)", "poll_start": "Start a poll", "predict_start": "Start a prediction"}
 TESTS = {"is": "is", "not": "isn't", "has": "has in it", "more": "is more than", "less": "is less than", "empty": "is empty",
          "full": "isn't empty", "mod": "is a mod", "sub": "is a sub", "follows": "follows"}
 ALONE = ("empty", "full", "mod", "sub", "follows")        # tests without a right side
@@ -86,7 +87,8 @@ def new_action(kind):
                            "mod_shield": {"seconds": 300},
                            "chat_mark": {"message": "text", "color": "#ffbf3f", "seconds": 60, "say": True, "allow": False},
                            "chat_one": {"message": "text", "seconds": 60, "say": True, "allow": False},
-                           "chat_show": {"show": "toggle", "seconds": 0}}.get(kind, {})}
+                           "chat_show": {"show": "toggle", "seconds": 0},
+                           "poll_start": {"saved": "", "name": ""}, "predict_start": {"saved": "", "name": ""}}.get(kind, {})}
 
 
 def every(actions):
@@ -232,7 +234,7 @@ class Run:
             if action["do"] == "if":
                 self._if(action, lambda: self._go(actions, place + 1, then))
                 return
-            if action["do"].startswith(("mod_", "chat_")):
+            if action["do"].startswith(("mod_", "chat_", "poll_", "predict_")):
                 self._ask_first(action, lambda: self._go(actions, place + 1, then))
                 return
             getattr(self, "_" + action["do"], self._obs)(action)
@@ -248,7 +250,7 @@ class Run:
                 self._settled()
                 then()
                 return
-            tell = why if action.get("tell", chat) else ""
+            tell = why if action.get("tell", not action["do"].startswith("mod_")) else ""
             if chat and self.paid:
                 self.api.flash(f"The message of {self.who} isn't on stream, and Bits can't go back: {why}")
             if self.settle is not None:         # (the points go back)
@@ -262,7 +264,7 @@ class Run:
                 self.plugin.twitch.say(tell, self.who)
             if self._looks:
                 then()
-        (self.plugin.chat_log if chat else self.plugin.moderation).act(action, self, over)
+        (self.plugin.chat_log if chat else self.plugin.polls if action["do"].endswith("_start") else self.plugin.moderation).act(action, self, over)
 
     # ------------------------------------------------------------ If
     def _if(self, action, then):

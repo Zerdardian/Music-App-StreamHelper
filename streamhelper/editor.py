@@ -11,6 +11,7 @@ from .commands import MOST, WHO, word, words
 from .keywords import NOT, sentences
 from .chatcard import ChatCard
 from .modcard import ModCard, mod_problem
+from .pollcard import PollCard
 from .obscard import ObsCard, needs_obs, obs_problem
 from .textbox import TextBox, entry
 from .textcard import TextCard
@@ -25,7 +26,7 @@ RED = "#ff6b6b"
 STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a",
            **dict.fromkeys(("effect", "source", "filter", "scene", "media", "text", "mute", "replay", "marker"), "#a98bff"),
            **dict.fromkeys((kind for kind in KINDS if kind.startswith("mod_")), "#ff6b6b"),
-           **dict.fromkeys((kind for kind in KINDS if kind.startswith("chat_")), "#e0b040")}
+           **dict.fromkeys((kind for kind in KINDS if kind.startswith("chat_")), "#e0b040"), "poll_start": "#9b7fe0", "predict_start": "#9b7fe0"}
 WAITS = {0: "None", 5: "5 seconds", 10: "10 seconds", 15: "15 seconds", 20: "20 seconds", 30: "30 seconds", 60: "1 minute",
          120: "2 minutes", 300: "5 minutes", 900: "15 minutes", 3600: "1 hour"}
 EVERY = (5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120)
@@ -36,6 +37,7 @@ MENU = (("say",), ("sound",), ("alert",), ("next",), ("count", "set", "wait"))
 OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
 MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "mod_followers", "mod_subs", "mod_emotes"), ("mod_shield",))
 CHAT_MENU = (("chat_mark", "chat_one", "chat_show"),)
+POLL_MENU = (("poll_start", "predict_start"),)
 ASK_MENU = ("chat_ask",)         # (only for what a viewer starts)
 MORE_MENU = ("if", "var")
 MOST_VAR_WORDS = 12             # in the list of {words}
@@ -52,7 +54,7 @@ def kind_menu(win, button, groups, add, with_if=True, viewer=False):
         for kind in kinds:
             menu.add_command(label=KINDS[kind], command=lambda kind=kind: add(kind))
     menu.add_separator()
-    for name, groups in (("In OBS", OBS_MENU), ("Moderation", MOD_MENU), ("Chat", CHAT_MENU)):
+    for name, groups in (("In OBS", OBS_MENU), ("Moderation", MOD_MENU), ("Chat", CHAT_MENU), ("Polls", POLL_MENU)):
         more = tk.Menu(menu, tearoff=False)
         for n, kinds in enumerate(groups):
             if n:
@@ -92,7 +94,7 @@ class Choice(ttk.Combobox):
         self.current(self.choices.index(now) if now in self.choices else 0)
 
 
-class Card(ObsCard, ModCard, ChatCard):
+class Card(ObsCard, ModCard, ChatCard, PollCard):
     """One action on the right. get() gives it as it is now; problem: why it can't stay like this, or ""."""
 
     def __init__(self, editor, action, holder=None):
@@ -276,6 +278,8 @@ class Card(ObsCard, ModCard, ChatCard):
             return self.then.problem() or self.other.problem()
         if now["do"] == "var" and not now["name"]:
             return "Type the name of the variable, or take that out with ✕."
+        if now["do"] in POLL_MENU[0] and not now["saved"]:
+            return "Save one first in the tool Polls, or take that out with ✕."
         if now["do"] == "say" and not now["texts"]:
             return "Type what it should say, or take that out with ✕."
         if now["do"] == "alert" and not now["title"]:

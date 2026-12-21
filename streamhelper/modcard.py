@@ -24,11 +24,11 @@ class ModCard:
         box.pack(side="right", ipady=3)
         return box
 
-    def _mod_choice(self, text, choices, now):
+    def _mod_choice(self, text, choices, now, unknown=None):
         from .editor import Choice
         from .moderation import long
         row = self._row(text)
-        choice = Choice(row, choices, now, 30, unknown=lambda n: long(int(n)))
+        choice = Choice(row, choices, now, 30, unknown=unknown or (lambda n: long(int(n))))
         choice.pack(side="right")
         return choice
 

@@ -48,7 +48,9 @@ class StreamCommands:
                      "clip": self._clip, "title": self._title, "game": self._game, "uptime": self._uptime, "followage": self._followage,
                      "accountage": self._accountage, "permit": self._permit, "dice": self._dice, "ball": self._ball,
                      "so": self._so, "pause": self._pause, "play": self._play, "volume": self._volume,
-                     "quote": lambda *asked: plugin.quotes.typed(*asked), "ask": lambda *asked: plugin.questions.typed(*asked)}
+                     "quote": lambda *asked: plugin.quotes.typed(*asked), "ask": lambda *asked: plugin.questions.typed(*asked),
+                     "poll": lambda *asked: plugin.polls.typed_poll(*asked), "endpoll": lambda *asked: plugin.polls.typed_end(*asked),
+                     "predict": lambda *asked: plugin.polls.typed_predict(*asked)}
 
     @property
     def channel(self):

@@ -60,7 +60,8 @@ class Variables:
         them = [(item.get("name") or "a timer", item) for item in self.plugin.items] + \
                [(one["name"], one) for one in self.plugin.standard.list if one.get("do")] + \
                [(f"after {key.rpartition(':')[2]}", item) for key, item in self.plugin.settings["after_rewards"].items()] + \
-               [(f"the rule {item['name']}", item) for item in self.plugin.moderation.items]
+               [(f"the rule {item['name']}", item) for item in self.plugin.moderation.items] + \
+               [(item["name"], item) for item in self.plugin.polls.items]
         for title, item in them:
             actions = list(every(item.get("do", ())))
             if word in json.dumps(actions, ensure_ascii=False).casefold() or any(a["do"] == "var" and a["name"] == name for a in actions):

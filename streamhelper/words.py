@@ -17,12 +17,14 @@ REWARD = [("reward", "the name of the reward"), ("price", "what it cost, such as
 SOUND = [("sound", "the sound that played")]
 ALERT = [("months", "how many months"), ("plan", "Prime, Tier 1, Tier 2 or Tier 3"), ("tier", "1, 2 or 3"), ("number", "how many"), ("bits", "how many Bits"), ("message", "what they wrote"),
          ("goal", "what the goal was")]
+POLL = [("poll", "the question"), ("winner", "the answer that won, or is ahead"), ("percent", "how much of the votes that has"), ("votes", "how many votes"),
+        ("points", "how many channel points"), ("viewers", "such as “24 viewers”: how many chose it")]
 MODERATION = [("did", "yes or no: did the last moderation work"), ("rule", "the rule it was about"), ("minutes", "how long"),
               ("times", "how often"), ("permit", "how a mod allows one link")]       # (all but the first: only of the rules, see moderation.py)
 LOL = ("player", "rank", "lp", "champion", "kda", "mastery", "time", "wins", "losses", "match")        # {lol.…}: see league.py
 LAST = ("follower", "sub", "gift", "raid", "bits_amount", "bits")      # {last.…}: see alerts.py
 FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30}|last\.(?:%s)|lol\.(?:%s))\}" % ("|".join(
-    re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS + ALERT + MODERATION), "|".join(LAST), "|".join(LOL)), re.I)
+    re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS + ALERT + MODERATION + POLL), "|".join(LAST), "|".join(LOL)), re.I)
 ABOUT_THEM = ("{their_game}", "{their_link}")       # Twitch has to be asked for these
 
 

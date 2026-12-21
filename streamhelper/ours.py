@@ -19,7 +19,10 @@ MOD = {"add": ("!addcom", "Adds a command from chat", "Add a command", 0, True),
        "edit": ("!editcom", "Changes what a command says", "Change a command", 0, True),
        "delete": ("!delcom", "Removes a command", "Remove a command", 0, True),
        "break": ("!break", "Starts and ends your break", "Take a break", 0, True),
-       "permit": ("!permit", "Lets a viewer post one link", "Allow one link", 0, True)}
+       "permit": ("!permit", "Lets a viewer post one link", "Allow one link", 0, True),
+       "poll": ("!poll", "Starts a poll on Twitch", "Start a poll", 0, True),
+       "endpoll": ("!endpoll", "Ends the poll", "End the poll", 0, True),
+       "predict": ("!predict", "Starts and ends a prediction", "A prediction", 0, True)}
 STREAM = {"clip": ("!clip", "Makes a clip of your stream", "Make a clip", 30, False),
           "title": ("!title", "Says the title, mods change it", "The title of your stream", 5, False),
           "game": ("!game", "Says the game, mods change it", "The game you stream", 5, False),
@@ -79,6 +82,21 @@ TEXTS = {
     "break_cant": ("It can't start now", "A break can't start now: “Starting soon” is still on.", ("user",)),
     "permit_done": ("They can", "{target} can post one link in the next minute.", ("target", "user")),
     "permit_how": ("No name with it", "Type {permit} and a name.", ("user", "permit")),
+    "poll_how": ("Something is missing", "Type {poll_command} and: the question | an answer | another one", ("user", "poll_command")),
+    "poll_wrong": ("Twitch wouldn't take it", "{why}", ("why", "user")),
+    "poll_already": ("There's one already", "There's a poll already. End it with {endpoll}.", ("user", "endpoll")),
+    "poll_failed": ("It didn't work", "{why}", ("why", "user")),
+    "poll_allow": ALLOW,
+    "endpoll_none": ("There's none", "There's no poll now.", ("user", "poll_command")),
+    "endpoll_failed": ("It didn't work", "{why}", ("why", "user")),
+    "predict_how": ("Something is missing", "Type {predict} and: the question | an answer | another one. Later {predict} close, {predict} won 1 or {predict} back.", ("user", "predict")),
+    "predict_wrong": ("Twitch wouldn't take it", "{why}", ("why", "user")),
+    "predict_already": ("There's one already", "There's a prediction already. End it with {predict} won 1, or {predict} back.", ("user", "predict")),
+    "predict_none": ("There's none", "There's no prediction now.", ("user", "predict")),
+    "predict_closed": ("It's closed already", "Nobody can choose any more. Who won? Type {predict} won and the number.", ("user", "predict")),
+    "predict_which": ("Which one won?", "Type {predict} won and the number: {answers}", ("answers", "user", "predict")),
+    "predict_failed": ("It didn't work", "{why}", ("why", "user")),
+    "predict_allow": ALLOW,
     "so_done": ("A shoutout", "Go follow {target}! They last played {game}. {link}", ("target", "game", "link", "user")),
     "so_nogame": ("They never streamed", "Go follow {target}! {link}", ("target", "link", "user")),
     "so_how": ("No name with it", "Type {so} and a name.", ("user", "so")),
@@ -165,20 +183,22 @@ ABOUT = {"command": "the command that they typed", "user": "who typed it", "why"
          "losses": "how many were lost", "server": "your server, such as “Europe West”", "champion": "the champion",
          "position": "such as “, mid”, or nothing", "level": "their mastery with them", "points": "their mastery points",
          "champions": "such as “Ahri (12) and Zed (7)”", "kda": "kills, deaths and assists",
-         "volume": "how loud, such as 40", "most": "the most they can set", "quote": "what was said", "by": "who added it", "song": "what's playing"}
+         "volume": "how loud, such as 40", "most": "the most they can set", "quote": "what was said", "by": "who added it", "song": "what's playing",
+         "answers": "such as “1 Yes, 2 No”"}
 ABOUT_OF = {"quote_done": {"number": "its number", "game": "the game that was on"}, "quote_added": {"number": "its number"}, "quote_deleted": {"number": "its number"},
             "ask_done": {"number": "its place in the list", "text": "the question"}, "so_done": {"game": "what they streamed last", "link": "the link of their channel"},
             "so_nogame": {"link": "the link of their channel"}}         # where those above don't fit
 CALLED = {"addcom": "add", "editcom": "edit", "delcom": "delete", "break": "break", "8ball": "ball", "permit": "permit", "so": "so", "ask": "ask",
-          "play": "play", "pause": "pause", "volume_command": "volume", "quote_command": "quote"}       # {words} that are the name of a command
+          "play": "play", "pause": "pause", "volume_command": "volume", "quote_command": "quote", "poll_command": "poll", "endpoll": "endpoll", "predict": "predict"}       # {words} that are the name of a command
 EXAMPLE = {"command": "!socials", "why": "!sr is a command already: requests a song.", "minutes": "5 minutes", "link": "https://clips.twitch.tv/…",
            "title": "Chill evening with music", "game": "Minecraft", "text": "will we win?", "uptime": "2 hours and 5 minutes",
            "time": "2 years and 3 months", "date": "5 March 2024", "number": "4", "dice": "1d6", "target": "Ann", "player": "PixelFox#EUW", "rank": "Gold II", "lp": "64", "wins": "41",
            "losses": "38", "server": "Europe West", "champion": "Ahri", "position": ", mid", "level": "12", "points": "148,320",
-           "champions": "Ahri (12), Thresh (9) and Zed (7)", "kda": "7 / 2 / 11", "volume": "40", "most": "70", "quote": "Who put a wall there?", "by": "Zed", "song": "Gourmet Race by Jun Ishikawa"}
+           "champions": "Ahri (12), Thresh (9) and Zed (7)", "kda": "7 / 2 / 11", "volume": "40", "most": "70", "quote": "Who put a wall there?", "by": "Zed", "song": "Gourmet Race by Jun Ishikawa", "answers": "1 Yes!, 2 Never"}
 EXAMPLES = {"quote_done": {"number": "25", "game": "Mario Kart World", "date": "14 December"}, "quote_added": {"number": "27"}, "quote_deleted": {"number": "27"},
             "quote_missing": {"text": "“mouse”"}, "ask_done": {"number": "3"}, "so_done": {"link": "twitch.tv/ann", "game": "Celeste"}, "so_nogame": {"link": "twitch.tv/ann"},
-            "mastery_which": {"text": "Zedd"}, "today_done": {"wins": "3 wins", "losses": "1 loss"}, "kda_done": {"minutes": "24 minutes"},
+            "mastery_which": {"text": "Zedd"}, **{f"{key}_wrong": {"why": "Type two answers or more."} for key in ("poll", "predict")},
+            **{f"{key}_failed": {"why": "Twitch didn't answer. Try it again in a moment."} for key in ("poll", "endpoll", "predict")}, "today_done": {"wins": "3 wins", "losses": "1 loss"}, "kda_done": {"minutes": "24 minutes"},
             **{f"{key}_how": {"command": LEAGUE[key][0]} for key in ("rank", "champion", "mastery")}}      # where those above don't fit
 
 
@@ -306,7 +326,8 @@ class OurCommands:
         self._used[viewer] = now
 
         def reply(which, done=False, **values):
-            self._say(f"{one['key']}_{which}", message, {"user": message["user"], "channel": plugin.streamer, **values})
+            if which:                   # ("": it did what it does, and there's nothing to say)
+                self._say(f"{one['key']}_{which}", message, {"user": message["user"], "channel": plugin.streamer, **values})
             if done:
                 plugin.standard.worked(word, rest, message, {})
         self.does[one["key"]](" ".join(rest.split()), message, reply)

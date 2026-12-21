@@ -27,6 +27,7 @@ program next to it.
 - **Chat**: your chat in the player and on your stream, with badges, emotes (7TV, BetterTTV and FrankerFaceZ too) and highlights.
 - **For you**: messages with your name or a word you choose light up, with a sound if you like.
 - **Questions**: viewers ask with !ask, and you show one large on your stream.
+- **Polls and predictions** of Twitch: start, follow and end them, also from chat, and show them on your stream.
 - **Quotes**: !quote, and {quote} in any text.
 - **Viewers**: click a name for a note of your own, since when they follow, and what the player counted. It all stays on your computer.
 - **Moderation**: rules for links, words, spam and more, with a practice mode that touches nobody. A tool Moderator has what

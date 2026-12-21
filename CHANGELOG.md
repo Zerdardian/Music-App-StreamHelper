@@ -57,6 +57,12 @@ What's new in the Stream helper plugin for Music Player, newest first.
   a resub is an upgraded card (“PixelFox+”), and each alert has its own card colour.
 - With the look Blocky (OBS overlay 1.6.0), gifts from 10 and Bits from 1000 get the purple “Challenge complete!”, and smaller
   amounts of Bits are counted in their slot.
+- Polls and predictions of Twitch, in the tool Polls: start one, save them for later, see the votes come in, and end it or tell who won. One that
+  you or a mod starts on Twitch itself is found too, also when the player was opened later. Choose what's said in chat about it, and what else
+  happens once it's over. Only for Affiliates and Partners, and Twitch has to allow it once.
+- !poll, !endpoll and !predict for mods and you: “!poll Which game next? | Celeste | Mario Kart World”, “!predict won 1”.
+- “Start a poll” and “Start a prediction” under Add… › Polls: a command, reward or timer starts one that you saved.
+- On your stream they have a source of their own (OBS overlay 1.6.0) in four looks, with a style you choose. “Add to OBS” puts it in your scene.
 - “Say something in chat” with more lines: one of them at random, or all of them, one after the other.
 - Events: what happened on stream, on a new page with tabs and a search. Every alert (also those that are off), rewards and sounds,
   and commands in chat if you like, with “Show again” and a shoutout for a raid. The last 500 are kept when the player closes. Also
