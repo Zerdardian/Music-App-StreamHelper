@@ -85,6 +85,28 @@ class LeaguePage:
         self.pages._note(page, "For ranks, matches that are over and other players. Riot gives you one for free: ask for a personal key, as the quick "
                          "one stops after a day. It's kept locked on this PC.", width=HALF)
         ttk.Button(page, text="How do I get one…", takefocus=0, command=self.how).pack(anchor="w", pady=(9, 0))
+        self.pages._head(page, "STANDARD CHAMPION", 14)
+        self.champion = entry(self.colors, self._line(page, "For !mastery"), self.league.rule("champion"), 23)
+        self.champion.pack(side="right", ipady=3)
+        for event in ("<Return>", "<FocusOut>"):
+            self.champion.bind(event, lambda e: self._chose_champion())
+        self.no_champion = ttk.Label(page, foreground=ORANGE, wraplength=HALF, justify="left")
+        self.no_champion.pack(anchor="w")
+        self.pages._note(page, "Empty: who you play now, or else your best three.", width=HALF)
+
+    def _chose_champion(self):
+        typed = " ".join(self.champion.get().split())
+        if typed == self.league.rule("champion"):
+            self.no_champion.configure(text="")
+            return
+
+        def told(wrong):
+            if self.champion.winfo_exists():
+                self.no_champion.configure(text=wrong)
+                if not wrong:                   # (as the game writes it)
+                    self.champion.delete(0, "end")
+                    self.champion.insert(0, self.league.rule("champion"))
+        self.league.choose_champion(typed, told)
 
     def _row(self, key, who, said):
         c, row = self.colors, tk.Frame(self.list, bg=self.colors["PANEL"], cursor="hand2")

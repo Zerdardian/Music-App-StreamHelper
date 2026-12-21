@@ -1,7 +1,8 @@
 """League of Legends: what !rank, !champion, !mastery, !kda and !today do (their names and texts are in ours.py), and the {lol.…} words. Riot and
 the game itself answer (riot.py). Its tab on the page Settings is leaguepage.py.
 
-In the settings: "league": {"id": "Name#TAG", "server", "when": "league" (only when that's the game on Twitch) or "always"}. The key is in a
+In the settings: "league": {"id": "Name#TAG", "server", "when": "league" (only when that's the game on Twitch) or "always", "champion": the one that
+!mastery is about when nothing is typed after it ("": who the streamer plays now, or their best three)}. The key is in a
 file of its own that only this Windows user can read (secret.py).
 """
 
@@ -14,7 +15,7 @@ from .riot import Nothing, Riot, RiotError, SERVERS, squeezed
 
 GAME = "league of legends"
 WHEN = {"league": "When I stream League", "always": "Always"}
-RULES = {"id": "", "server": "euw1", "when": "league"}
+RULES = {"id": "", "server": "euw1", "when": "league", "champion": ""}
 WORD = re.compile(r"\{lol\.(\w+)\}", re.I)
 MATCH = {"champion", "kda", "time", "match", "mastery"}      # words that need to know if there's a match
 ABOUT = {"player": "your Riot ID", "rank": "your rank, such as “Gold II”", "lp": "your League Points", "champion": "who you play now, or played last",
@@ -44,7 +45,7 @@ class League:
         self.riot = Riot()
         self.riot.change(self.key, self.rule("server"))
         self.status = None              # (what the page says about the account, about the key), each: (text, is it right?)
-        self._checks = 0
+        self._checks = self._choices = 0
         self._words = {}                # {lol.…} as they were the last time
         self.does = {"rank": self._command(self._rank), "champion": self._command(self._champion), "mastery": self._command(self._mastery),
                      "kda": self._command(self._kda), "today": self._command(self._today)}
@@ -131,6 +132,26 @@ class League:
                 self._show()
         self.api.run_in_background(ask, done)
 
+    def choose_champion(self, typed, told):
+        """The standard one for !mastery. told(what's wrong, or "")."""
+        self._choices += 1
+        number = self._choices
+
+        def done(found, error):
+            if number != self._choices:
+                return
+            champion, wrong = found if error is None else (None, "That didn't work: see the log")
+            if champion or not typed:
+                self.change(champion=champion[1] if champion else "")
+            told(wrong or ("" if champion or not typed else f"There's no champion called {typed}"))
+
+        def look():
+            try:
+                return (self.riot.champion(typed) if typed else None), ""
+            except RiotError:
+                return None, "Riot doesn't answer now. Try again in a minute"
+        self.api.run_in_background(look, done)
+
     def _show(self):
         if self.plugin.page is not None:
             self.plugin.page.league.show_status()
@@ -211,6 +232,8 @@ class League:
             who = self._who("")
             if who is None:
                 return ("how" if self.key else "key"), {}
+            if champion is None and self.rule("champion"):
+                champion = self.riot.champion(self.rule("champion"))
             if champion is None:
                 live = self.riot.live()
                 name = live["champion"] if live else self.riot.playing(who[0])

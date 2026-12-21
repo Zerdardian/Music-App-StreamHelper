@@ -41,7 +41,7 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - A page Settings, with what's about all commands, timers, alerts and events together, and with League of Legends.
 - League of Legends: !rank (or !elo), !champion, !mastery, !kda and !today, with texts you can change. Viewers can ask
   about other players too, such as !rank name#tag. They only answer while League is your game on Twitch, unless you choose Always.
-  For most of it you need a key of your own from Riot, which is free; the page Settings says how to get one.
+  Choose a standard champion for !mastery, or let it be who you play now. For most of it you need a key of your own from Riot, which is free; the page Settings says how to get one.
 - {lol.rank}, {lol.champion}, {lol.kda}, {lol.match} and more in every text, and in If … then.
 - The list of words left in the windows is gone: type { in a text for all of them.
 - Alerts on your stream for a new follower, a sub, gifted subs, a raid, Bits and a reached goal, on the new page Alerts. They have

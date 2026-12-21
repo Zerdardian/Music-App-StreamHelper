@@ -772,7 +772,7 @@ class StandardEditor(Editor):
             return
         name = self.item["name"]
         them = {"rank": (("", "yours"), (f" Zed#{tag}", "of that player"), (" Zed", f"of Zed#{tag}")),
-                "mastery": (("", "you, with who you play now, or your best three"), (" Ahri", "you, with Ahri"), (f" Mika#{tag}", "the best three of that player"),
+                "mastery": (("", f"you, with {self.plugin.league.rule('champion')}" if self.plugin.league.rule("champion") else "you, with who you play now, or your best three"), (" Ahri", "you, with Ahri"), (f" Mika#{tag}", "the best three of that player"),
                             (f" Ahri Mika#{tag}", "that player, with Ahri"))}
         them["champion"] = them["rank"]
         if key in them:
