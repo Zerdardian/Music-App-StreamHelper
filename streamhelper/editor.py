@@ -701,11 +701,17 @@ class Webhook:
     def __init__(self, editor, left):
         self.editor, plugin = editor, editor.plugin
         kept = plugin.ours.setting("clip", "webhook") or {}
+        editor._head(left, "THE CLIP")
+        self.length = Choice(editor._row(left, "How long"), {n: f"{n} seconds" for n in (5, 10, 15, 20, 30, 45, 60)},
+                             plugin.ours.setting("clip", "length") or 30, 12)
+        self.length.pack(side="right")
+        self.alert = tk.BooleanVar(editor.win, bool(plugin.ours.setting("clip", "alert")))
+        ttk.Checkbutton(left, text="An alert on stream: “… made a clip”", variable=self.alert, takefocus=0).pack(anchor="w", pady=(4, 0))
         editor._head(left, "ALSO TO DISCORD, OR ANOTHER WEBHOOK")
         self.link = entry(editor.colors, left, kept.get("link", ""))
         self.link.pack(fill="x", ipady=3)
-        ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="Discord: the settings of a channel › Integrations › "
-                  "Webhooks › Copy Webhook URL. Keep this link to yourself. No name: that of the webhook.").pack(anchor="w", pady=(4, 6))
+        ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="Discord: a channel's settings › Integrations › "
+                  "Webhooks › Copy Webhook URL. Keep it to yourself.").pack(anchor="w", pady=(4, 6))
         self.text = self._entry(left, "It says", kept.get("text") or webhook.TEXT)
         self.name = self._entry(left, "Name", kept.get("name", webhook.NAME))
         self.picture = tk.BooleanVar(editor.win, kept.get("picture", True))
@@ -734,7 +740,7 @@ class Webhook:
         return webhook.problem(self.now()["link"])
 
     def save(self):
-        self.editor.plugin.ours.change_standard("clip", webhook=self.now())
+        self.editor.plugin.ours.change_standard("clip", webhook=self.now(), length=self.length.value, alert=bool(self.alert.get()))
 
     def _test(self):
         now, plugin = self.now(), self.editor.plugin

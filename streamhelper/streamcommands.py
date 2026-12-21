@@ -7,6 +7,7 @@ import time
 from datetime import datetime
 
 from . import webhook
+from .actions import ALERT_SECONDS
 from .ours import MOST_VOLUME
 from .words import uptime
 
@@ -44,6 +45,7 @@ class StreamCommands:
     def __init__(self, plugin):
         self.plugin, self.api = plugin, plugin.api
         self._clipping = False
+        self.last_clip = None           # {"link", "title", "at": time.monotonic()}, for during the wait
         self.does = {"add": self._change("add"), "edit": self._change("edit"), "delete": self._change("delete"), "break": self._break,
                      "clip": self._clip, "title": self._title, "game": self._game, "uptime": self._uptime, "followage": self._followage,
                      "accountage": self._accountage, "permit": self._permit, "dice": self._dice, "ball": self._ball,
@@ -109,12 +111,23 @@ class StreamCommands:
             if clip is None:
                 reply("offline") if problem == "offline" else self._problem(problem, reply)
                 return
+            self.last_clip = {**clip, "at": time.monotonic()}
             reply("done", True, **clip)
             self.to_webhook({"user": message["user"], **clip}, message["user_id"])
+            self._clip_alert(message["user"], rest)
         # (Twitch needs a few seconds. Only say so if there's something to wait for.)
         if self.plugin.live and self.plugin.twitch.can("clips:edit"):
             reply("start")
-        self.channel.clip(rest, made)
+        seconds = self.plugin.ours.setting("clip", "length") or 30
+        try:
+            self.channel.clip(rest, made, seconds=seconds)
+        except TypeError:                       # (the Twitch plugin before 1.8.1: always 30 seconds)
+            self.channel.clip(rest, made)
+
+    def _clip_alert(self, user, title):
+        alerts = self.plugin.obs_alerts
+        if self.plugin.ours.setting("clip", "alert") and alerts is not None:
+            alerts.show("Clip!", "{user} made a clip" + (f": {title}" if title else ""), user, "!", seconds=ALERT_SECONDS, kind="clip")
 
     def to_webhook(self, values, user_id="", kept=None, told=lambda problem: None):
         """user_id: of values["user"]. kept: {"link", "text", "name", "picture"}, None: as it was saved."""

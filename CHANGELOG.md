@@ -3,6 +3,9 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.0.1** (2026-12-21)
+- !clip: choose how long a clip is (5 to 60 seconds; Twitch's own is 30), and an alert on stream, “… made a clip”, in the window
+  of !clip. During its wait, !clip says the clip that was just made (a new text: “During the wait”). Needs Music Player 1.21.2
+  for the length.
 - “The message they reply to”, for One message, large and Highlight a message: a mod replies to a message in chat with your
   command, such as !show, and that message is shown on stream. Needs Music Player 1.21.2.
 - A reply comes with the message it answers, in the tool Chat and on stream. Settings › Chat: “With the message a reply answers”.

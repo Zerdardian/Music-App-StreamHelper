@@ -129,6 +129,7 @@ TEXTS = {
     "clip_start": ("Right away", "Making a clip…", ("user",)),
     "clip_offline": ("The stream isn't live", "There's nothing to clip: the stream isn't live.", ("user",)),
     "clip_failed": ("It didn't work", "That clip didn't work. Try it again in a moment.", ("user",)),
+    "clip_wait": ("During the wait", "A clip was just made: {link}", ("user", "link", "title")),
     "clip_allow": ALLOW,
     "title_done": ("The title", "The title is: {title}", ("title", "user")),
     "title_new": ("It's changed", "The title is now: {title}", ("title", "user")),
@@ -254,7 +255,7 @@ class OurCommands:
         self.plugin.needs_changed()
 
     def reset(self, key):
-        self.plugin.settings["mod_commands"][key] = {name: value for name, value in self._kept(key).items() if name in ("on", "webhook", "most", "adds", "deletes")}
+        self.plugin.settings["mod_commands"][key] = {name: value for name, value in self._kept(key).items() if name in ("on", "webhook", "most", "adds", "deletes", "length", "alert")}
         self._first_names(key, {name for one in self.plugin.settings["commands"] for name in (one["name"], *one["also"])})
         self.plugin.needs_changed()
 
@@ -320,6 +321,9 @@ class OurCommands:
             return True
         now, viewer = time.monotonic(), (one["key"], message["user_id"] if one["each"] else "")
         if not (message["mod"] and plugin.settings["mods_free"]) and now - self._used.get(viewer, -1e9) < one["wait"]:
+            last = plugin.stream_commands.last_clip
+            if one["key"] == "clip" and last is not None and now - last["at"] < one["wait"] + 60:      # (the one that was just made)
+                self._say("clip_wait", message, {"user": message["user"], "channel": plugin.streamer, "link": last["link"], "title": last["title"]})
             return True
         if len(self._used) > 5000:
             self._used.clear()
