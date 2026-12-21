@@ -1,5 +1,5 @@
 """The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers, Rewards (see rewardpage.py), Alerts (alertpage.py),
-Events (eventpage.py) and Settings (generalpage.py, leaguepage.py)."""
+Events (eventpage.py), Moderation (modpage.py) and Settings (generalpage.py, leaguepage.py)."""
 
 import tkinter as tk
 import time
@@ -13,6 +13,7 @@ from .standard import FROM, MODS
 from .alertpage import AlertsPage
 from .eventpage import EventsPage
 from .generalpage import AllSettings
+from .modpage import ModerationPage
 from .ours import LEAGUE as OF_LEAGUE
 from .rewardpage import RewardsPage
 from .rewards import ago
@@ -20,10 +21,11 @@ from .words import var_name
 from .table import Filter, Table
 from .timers import new_timer
 
-PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Settings")
-OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, SETTINGS_PAGE = range(7)
+PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Moderation", "Settings")
+OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, MOD_PAGE, SETTINGS_PAGE = range(8)
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
+MODERATES = ("Mod", "#ff6b6b")
 CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
 MINE = ("Mine", "#5b9bff")
 SOURCES = {"twitch": ("Songs", "#57c98a"), "soundeffects": ("Sounds", "#ff6ba9"), "streamhelper": ("Stream", "#9b7fe0")}
@@ -51,7 +53,8 @@ SAYS = ("Keyword", "#9aa3b2")
 
 
 def chips(item):
-    return [SAYS] * bool(item.get("says")) + [CHIPS[kind] for kind in dict.fromkeys(action["do"] for action in item["do"]) if kind in CHIPS]
+    return [SAYS] * bool(item.get("says")) + [CHIPS[kind] for kind in dict.fromkeys(action["do"] for action in item["do"]) if kind in CHIPS] + \
+        [MODERATES] * any(action["do"].startswith("mod_") for action in item["do"])
 
 
 class SettingsPages:
@@ -66,6 +69,7 @@ class SettingsPages:
         self.rewards = RewardsPage(self, host.frames[REWARDS_PAGE])
         self.alerts = AlertsPage(self, host.frames[ALERTS_PAGE])
         self.events = EventsPage(self, host.frames[EVENTS_PAGE])
+        self.moderation = ModerationPage(self, host.frames[MOD_PAGE])
         self.all = AllSettings(self, host.frames[SETTINGS_PAGE])
         self.league = self.all.league
         self.refresh()
@@ -74,6 +78,8 @@ class SettingsPages:
         self.refresh()
         if index == SETTINGS_PAGE:
             self.all.shown()
+        elif index == MOD_PAGE:
+            self.moderation.shown()
 
     def open_settings(self, tab="General"):
         """The page Settings, with this tab."""
@@ -84,7 +90,7 @@ class SettingsPages:
         self.events.events_changed()
 
     def closed(self):
-        self.plugin.page = None
+        self.plugin.page = self.plugin.moderation.page = None
 
     # ------------------------------------------------------------ parts
     @staticmethod
@@ -420,6 +426,7 @@ class SettingsPages:
         self.rewards.refresh(text, color)
         self.alerts.refresh()
         self.events.refresh()
+        self.moderation.refresh()
         self.all.refresh()
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):

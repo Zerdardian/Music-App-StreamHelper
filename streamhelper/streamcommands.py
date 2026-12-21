@@ -43,7 +43,7 @@ class StreamCommands:
         self._clipping = False
         self.does = {"add": self._change("add"), "edit": self._change("edit"), "delete": self._change("delete"), "break": self._break,
                      "clip": self._clip, "title": self._title, "game": self._game, "uptime": self._uptime, "followage": self._followage,
-                     "accountage": self._accountage, "dice": self._dice, "ball": self._ball}
+                     "accountage": self._accountage, "permit": self._permit, "dice": self._dice, "ball": self._ball}
 
     @property
     def channel(self):
@@ -82,6 +82,14 @@ class StreamCommands:
     @staticmethod
     def _minutes(seconds):
         return plural(max(1, round(seconds / 60)), "minute")
+
+    def _permit(self, rest, message, reply):
+        name = rest.split()[0].lstrip("@") if rest else ""
+        if not name:
+            reply("how")
+            return
+        self.plugin.moderation.permit(name)
+        reply("done", True, target=name)
 
     # ------------------------------------------------------------ about the stream
     def _clip(self, rest, message, reply):

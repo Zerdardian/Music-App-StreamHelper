@@ -75,5 +75,16 @@ What's new in the Stream helper plugin for Music Player, newest first.
   once to allow it: press “Allow…” on the page Commands.
 - Examples to start from, and importing commands from a text or CSV file. The words of Nightbot, StreamElements and Streamer.bot are
   changed into ours.
+- Moderation, on a page of its own. Your own rules for links, words and sentences, the same message again and again, spam bots,
+  capitals and emotes: choose for each what happens the first time and after that (delete, warn, a timeout, and a ban for
+  spam bots), what it says in chat, and what else happens. It starts in Practice: then nobody is touched, and a list shows what
+  would have happened. Never for you and your mods, and not for VIPs or subs if you like.
+- A new tool Moderator, in the Tools panel or its own window: messages that Twitch's AutoMod holds with Allow and Deny, what happened
+  with Undo, everything about one viewer, switches for your chat (only followers, only subs, only emotes, slow), Shield, a shoutout,
+  and your counters. A sound tells you when a message is held.
+- Moderation in a command, timer or reward: a timeout, a warning, deleting a message, a mode of the chat, Shield and more, under “Add…”.
+  If it can't be done, such as for a mod, the reward gives the points back. {did} tells if it was done.
+- !permit: a mod lets a viewer post one link.
+- How strict AutoMod is, on the same page. For all of this, Twitch asks you once to allow it: press “Allow…”.
 - “Pause everything” on the page Overview, and “Try it” in the window of each command, timer and reward.
 - Needs Music Player 1.21.1.

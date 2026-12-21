@@ -13,6 +13,7 @@ Twitch has no way to give Bits back. So one for Bits is paused while something t
 import time
 
 from .actions import Run, every, new_item
+from .moderation import SCOPES
 from .obscard import needs_obs
 from .rising import Rising
 
@@ -197,6 +198,8 @@ class Rewards:
                     return why
             if action["do"] == "alert" and self.plugin.obs_alerts is None:
                 return "the plugin OBS overlay is off"
+            if action["do"] in SCOPES and not self.plugin.moderation.can(SCOPES[action["do"]]):
+                return "Twitch has to allow moderating first"
             if needs_obs(action):
                 effects = self.plugin.effects
                 if effects is None:
@@ -288,10 +291,20 @@ class Rewards:
                 else "That can't be done right now." if self.missing(item) else ""
             if item["waits"] and any(one["id"] == use["id"] for one in self.waiting):
                 return                          # (it came by before, and still waits)
+            if not why and not use.get("late"):
+                why, tell = self.plugin.moderation.refuses(item["do"], self._made(item, use["user"], use.get("typed", ""), item["name"], item["price"], 0).values)
+                why = why if tell or not why else " "
             if why:
-                self.give_back(item["id"], use, why) if item["waits"] else answer(why, False)
+                self.give_back(item["id"], use, why.strip()) if item["waits"] else answer(why.strip(), False)
                 return
         typed = use.get("typed", "")
+        if not bits and not item["waits"] and not use.get("late") and any(action["do"].startswith("mod_") for action in every(item["do"])):
+            def settled(ok, why):               # (Twitch can still say no: then the points go back)
+                answer(why, ok)
+                if ok:
+                    self.rising.used(iid)
+            self._made(item, use["user"], typed, item["name"], item["price"], 0, settle=settled).start()
+            return
         if item["waits"]:
             self.waiting.append({"id": use.get("id", "") or f"bits{time.time()}", "reward": iid, "name": item["name"], "user": use["user"],
                                  "typed": typed[:300], "at": time.time(), "bits": bits})
@@ -320,10 +333,13 @@ class Rewards:
             self._run(item, use["user"], use.get("typed", use.get("text", "")), one["name"], one["price"], one["bits"], values)
         self.rising.used(f"{owner}:{key}")
 
-    def _run(self, item, user, typed, name, price, bits, values=None):
+    def _run(self, *about):
+        self._made(*about).start()
+
+    def _made(self, item, user, typed, name, price, bits, values=None, settle=None):
         points = self.plugin.twitch.points_name() if self.plugin.twitch is not None else ""
-        Run(self.plugin, item, user, typed, values={
-            **(values or {}), "reward": name, "price": f"{price} " + ("Bits" if bits else points or "points")}, paid=bool(bits)).start()
+        return Run(self.plugin, item, user, typed, values={
+            **(values or {}), "reward": name, "price": f"{price} " + ("Bits" if bits else points or "points")}, paid=bool(bits), settle=settle)
 
     # ------------------------------------------------------------ those that wait for the user
     @property

@@ -1,4 +1,4 @@
-"""Our own standard commands: those for mods (!addcom, !editcom, !delcom and !break) and those about the stream (!clip, !uptime, …), and those about League of Legends.
+"""Our own standard commands: those for mods (!addcom, !editcom, !delcom, !break and !permit) and those about the stream (!clip, !uptime, …), and those about League of Legends.
 This has the same standard(), texts and so on as the object that the Twitch plugin shares (see its extras.py); what they do is in
 streamcommands.py and league.py.
 
@@ -15,7 +15,8 @@ MODS = {"mods": "Mods and me", "me": "Only me"}        # who can use those for m
 MOD = {"add": ("!addcom", "Adds a command from chat", "Add a command", 0, True),
        "edit": ("!editcom", "Changes what a command says", "Change a command", 0, True),
        "delete": ("!delcom", "Removes a command", "Remove a command", 0, True),
-       "break": ("!break", "Starts and ends your break", "Take a break", 0, True)}
+       "break": ("!break", "Starts and ends your break", "Take a break", 0, True),
+       "permit": ("!permit", "Lets a viewer post one link", "Allow one link", 0, True)}
 STREAM = {"clip": ("!clip", "Makes a clip of your stream", "Make a clip", 30, False),
           "title": ("!title", "Says the title, mods change it", "The title of your stream", 5, False),
           "game": ("!game", "Says the game, mods change it", "The game you stream", 5, False),
@@ -62,6 +63,8 @@ TEXTS = {
     "break_already": ("It's a break already", "It's a break already, with {minutes} to go. End it with {break} off.", ("minutes", "user", "break")),
     "break_none": ("There's no break to end", "There's no break now.", ("user", "break")),
     "break_cant": ("It can't start now", "A break can't start now: “Starting soon” is still on.", ("user",)),
+    "permit_done": ("They can", "{target} can post one link in the next minute.", ("target", "user")),
+    "permit_how": ("No name with it", "Type {permit} and a name.", ("user", "permit")),
     "clip_done": ("The clip is there", "{user} made a clip: {link}", ("user", "link", "title")),
     "clip_start": ("Right away", "Making a clip…", ("user",)),
     "clip_offline": ("The stream isn't live", "There's nothing to clip: the stream isn't live.", ("user",)),
@@ -120,7 +123,7 @@ ABOUT = {"command": "the command that they typed", "user": "who typed it", "why"
          "losses": "how many were lost", "server": "your server, such as “Europe West”", "champion": "the champion",
          "position": "such as “, mid”, or nothing", "level": "their mastery with them", "points": "their mastery points",
          "champions": "such as “Ahri (12) and Zed (7)”", "kda": "kills, deaths and assists"}
-CALLED = {"addcom": "add", "editcom": "edit", "delcom": "delete", "break": "break", "8ball": "ball"}       # {words} that are the name of a command
+CALLED = {"addcom": "add", "editcom": "edit", "delcom": "delete", "break": "break", "8ball": "ball", "permit": "permit"}       # {words} that are the name of a command
 EXAMPLE = {"command": "!socials", "why": "!sr is a command already: requests a song.", "minutes": "5 minutes", "link": "https://clips.twitch.tv/…",
            "title": "Chill evening with music", "game": "Minecraft", "text": "will we win?", "uptime": "2 hours and 5 minutes",
            "time": "2 years and 3 months", "date": "5 March 2024", "number": "4", "dice": "1d6", "target": "Ann", "player": "PixelFox#EUW", "rank": "Gold II", "lp": "64", "wins": "41",

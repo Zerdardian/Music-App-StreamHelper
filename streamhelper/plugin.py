@@ -14,8 +14,10 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     examples.py   commands and timers to start from, and reading those of another bot
     alerts.py     follows, subs, raids and so on: shown in the OBS overlay's own source
     events.py     what happened: on the page Events and in a block (eventpage.py), and in OBS
-    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards, Alerts (alertpage.py), Events, and Settings (generalpage.py) with League of Legends (leaguepage.py)
+    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards, Alerts (alertpage.py), Events, Moderation, and Settings (generalpage.py) with League of Legends (leaguepage.py)
     alerteditor.py  the window of one alert
+    moderation.py  the rules for chat, what AutoMod holds, and what's done to somebody: the page Moderation (modpage.py), the window of a
+                  rule (ruleeditor.py), the tool Moderator (modtool.py), and what a command or reward can do (modcard.py)
     rewardpage.py that last one, and the block with rewards that wait for the user
     editor.py     the window to change a command or timer
     rewardeditor.py  and that for a reward
@@ -34,6 +36,8 @@ from .commands import Commands
 from .obscard import needs_obs
 from .keywords import Keywords
 from .league import League
+from .moderation import SHIELD, Moderation
+from .modtool import ModTool
 from .ours import OurCommands
 from .eventpage import EventsBlock
 from .rewardpage import WaitingBlock
@@ -76,6 +80,9 @@ DEFAULTS = {
     "events": [],               # what happened, see events.py
     "event_rules": {},
     "league": {},               # see league.py
+    "moderation": {},           # see moderation.py
+    "mod_log": [],
+    "mod_back": {},
 }
 
 
@@ -88,6 +95,7 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -96,12 +104,14 @@ class StreamHelper:
         self.standard = Standard(self)
         self.stream_commands = StreamCommands(self)
         self.league = League(self)
+        self.moderation = Moderation(self)
         self.ours = OurCommands(self, {**self.stream_commands.does, **self.league.does})
         self.chat = Commands(self)
         self.keywords = Keywords(self)
         self.timers = Timers(self)
         self.rewards_list = Rewards(self)
         self._closing = False           # is the whole player closing?
+        self._needs = self.needs()
         api.on("app_closing", lambda: setattr(self, "_closing", True))
         self._look()
 
@@ -126,6 +136,10 @@ class StreamHelper:
 
     def changed(self):
         self.save()
+        needs = self.needs()
+        if needs != self._needs:        # (a command with a timeout, for example)
+            self._needs = needs
+            self.needs_changed()
         if self.page is not None:
             self.page.refresh()
 
@@ -182,6 +196,7 @@ class StreamHelper:
         self.rewards_list.look_again()
         self.alert_list.look_again()
         self.event_log.to_obs()
+        self.moderation.look()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
             self.save_soon()
@@ -216,9 +231,14 @@ class StreamHelper:
         effects = self.api.shared("obs", "effects")
         return effects if hasattr(effects, "do") else None
 
+    @property
+    def doers(self):
+        """Everything that has a list of actions."""
+        return (*self.items, *self.settings["after_rewards"].values(), *self.settings["standard"].values(), *self.settings["alerts"].values(),
+                *self.moderation.items)
+
     def uses_obs(self):
-        them = (*self.items, *self.settings["after_rewards"].values(), *self.settings["standard"].values(), *self.settings["alerts"].values())
-        return any(needs_obs(action) for item in them for action in every(item.get("do", ())))
+        return any(needs_obs(action) for item in self.doers for action in every(item.get("do", ())))
 
     def request_word(self):
         """How to request a song now, or "" while that's closed."""
@@ -246,13 +266,16 @@ class StreamHelper:
         self.standard.worked(word, rest, message, values)
 
     def needs(self):
-        return self.ours.needs() | self.alert_list.needs()
+        return self.ours.needs() | self.alert_list.needs() | self.moderation.needs()
 
     def alerts(self):
-        return self.alert_list.wanted()
+        return [*self.alert_list.wanted(), *self.moderation.wanted()]
 
     def alert(self, about):
-        self.alert_list.heard(about)
+        if about["kind"] == "held":
+            self.moderation.held_event(about)
+        else:
+            self.alert_list.heard(about)
 
     def needs_changed(self):
         if hasattr(self.twitch, "needs_changed"):
@@ -302,6 +325,7 @@ class StreamHelper:
         self.chat.typed(word, rest, message)
 
     def heard(self, message):
+        self.moderation.heard(message)
         self.timers.heard(message)
 
     def status_changed(self):
@@ -313,6 +337,7 @@ class StreamHelper:
                 self.counters.new_stream()
                 self.variables.new_stream()
                 self.rewards_list.rising.new_stream()
+                self.moderation.new_stream()
             self.settings["live_at"] = time.time()
             self.save()
         if self.page is not None:
@@ -322,6 +347,21 @@ class StreamHelper:
     def make_pages(self, host):
         self.page = SettingsPages(self, host)
         return self.page
+
+    def make_tool(self, host):
+        return ModTool(self, host)
+
+    # ------------------------------------------------------------ the Stream Deck
+    def remote_state(self):
+        return {"shield": bool(self.moderation.shield), "held": len(self.moderation.held)}
+
+    def remote_act(self, params):
+        if params.get("do") != "shield":
+            return {"ok": False, "error": "do: shield"}
+        if not self.connected or not self.moderation.can(SHIELD):
+            return {"ok": False, "error": "Twitch has to allow it first"}
+        self.moderation.toggle_shield("the Stream Deck")
+        return {"ok": True}
 
     def close(self):
         if not self._closing:           # (without us nothing would make them cheaper again)
@@ -340,6 +380,8 @@ def activate(api):
     global _plugin
     _plugin = StreamHelper(api)
     api.add_settings(PAGES, _plugin.make_pages)
+    api.add_tool("Moderator", _plugin.make_tool)
+    api.add_remote(act=_plugin.remote_act, state=_plugin.remote_state)
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)
     api.add_block("events", "Events", lambda block: EventsBlock(_plugin, block), place="side", height=160)
 

@@ -9,19 +9,21 @@ from . import webhook
 from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, PICKS, TESTS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, word, words
 from .keywords import NOT, sentences
+from .modcard import ModCard, mod_problem
 from .obscard import ObsCard, needs_obs, obs_problem
 from .textbox import TextBox, entry
 from .textcard import TextCard
 from .alerts import LAST
 from .league import ABOUT as LEAGUE_WORDS
 from .ours import LEAGUE
-from .words import ALWAYS, OBS, VIEWER, var_name, var_words
+from .words import ALWAYS, MODERATION, OBS, VIEWER, var_name, var_words
 
 SIZE = (960, 700)
 LEFT = 360                      # the width of that side
 RED = "#ff6b6b"
 STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a",
-           **dict.fromkeys(("effect", "source", "filter", "scene", "media", "text", "mute", "replay", "marker"), "#a98bff")}
+           **dict.fromkeys(("effect", "source", "filter", "scene", "media", "text", "mute", "replay", "marker"), "#a98bff"),
+           **dict.fromkeys((kind for kind in KINDS if kind.startswith("mod_")), "#ff6b6b")}
 WAITS = {0: "None", 5: "5 seconds", 10: "10 seconds", 15: "15 seconds", 20: "20 seconds", 30: "30 seconds", 60: "1 minute",
          120: "2 minutes", 300: "5 minutes", 900: "15 minutes", 3600: "1 hour"}
 EVERY = (5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120)
@@ -30,6 +32,7 @@ PAUSES = (1, 2, 3, 5, 10, 20, 30, 60)
 OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
 MENU = (("say",), ("sound",), ("alert",), ("next",), ("count", "set", "wait"))
 OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
+MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "mod_followers", "mod_subs", "mod_emotes"), ("mod_shield",))
 MORE_MENU = ("if", "var")
 MOST_VAR_WORDS = 12             # in the list of {words}
 DEEPEST = 2                     # an If can be in an If, not deeper
@@ -43,14 +46,15 @@ def kind_menu(win, button, groups, add, with_if=True):
             menu.add_separator()
         for kind in kinds:
             menu.add_command(label=KINDS[kind], command=lambda kind=kind: add(kind))
-    obs = tk.Menu(menu, tearoff=False)
-    for n, kinds in enumerate(OBS_MENU):
-        if n:
-            obs.add_separator()
-        for kind in kinds:
-            obs.add_command(label=KINDS[kind], command=lambda kind=kind: add(kind))
     menu.add_separator()
-    menu.add_cascade(label="In OBS", menu=obs)
+    for name, groups in (("In OBS", OBS_MENU), ("Moderation", MOD_MENU)):
+        more = tk.Menu(menu, tearoff=False)
+        for n, kinds in enumerate(groups):
+            if n:
+                more.add_separator()
+            for kind in kinds:
+                more.add_command(label=KINDS[kind], command=lambda kind=kind: add(kind))
+        menu.add_cascade(label=name, menu=more)
     menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
 MOST_ACTIONS = 20
 
@@ -83,7 +87,7 @@ class Choice(ttk.Combobox):
         self.current(self.choices.index(now) if now in self.choices else 0)
 
 
-class Card(ObsCard):
+class Card(ObsCard, ModCard):
     """One action on the right. get() gives it as it is now; problem: why it can't stay like this, or ""."""
 
     def __init__(self, editor, action, holder=None):
@@ -259,6 +263,8 @@ class Card(ObsCard):
         now = self.get()
         if needs_obs(now):
             return obs_problem(now)
+        if now["do"].startswith("mod_"):
+            return mod_problem(now)
         if now["do"] == "if":
             if any(not test["left"] for test in now["tests"]):
                 return "Type what the If is about, such as {obs.scene} or {text}."
@@ -336,6 +342,7 @@ class Editor:
     HIGH = SIZE[1]
     START = "WHAT STARTS IT"
     REPLY = True                            # is there a message to reply to?
+    HAPPENS = "THEN THIS HAPPENS"
 
     def __init__(self, plugin, over, item):
         self.plugin, self.item = plugin, item
@@ -361,7 +368,7 @@ class Editor:
         self._starts(left)
         self._more(left)
 
-        self._head(right, "THEN THIS HAPPENS", 0)
+        self._head(right, self.HAPPENS, 0)
         low = ttk.Frame(right)
         low.pack(side="bottom", fill="x", pady=(8, 0))
         self.add_button = ttk.Button(low, text="Add…  ▾", takefocus=0, command=self._choose)
@@ -427,7 +434,7 @@ class Editor:
     @property
     def more_words(self):
         league = self.plugin.league
-        return [*OBS, *LAST, *([(f"lol.{name}", about) for name, about in LEAGUE_WORDS.items()] if league.used or league.on and league.rule(
+        return [*OBS, MODERATION[0], *LAST, *([(f"lol.{name}", about) for name, about in LEAGUE_WORDS.items()] if league.used or league.on and league.rule(
             "when") == "league" else ()), *var_words(self.plugin.variables.all)[:MOST_VAR_WORDS]]
 
     def knows_words(self, box):

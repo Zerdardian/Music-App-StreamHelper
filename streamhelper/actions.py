@@ -18,6 +18,15 @@ In OBS, done by OBS overlay (see its effects.py; scene "" is the scene that's on
     mute        source, seconds
     replay      (save the replay buffer)
     marker      text (a chapter in the recording)
+On Twitch (see moderation.py; seconds: how long, before it goes back):
+    mod_timeout who (a text with {words}), seconds, reason, all (also VIPs and subs), tell (say why it can't)
+    mod_end     who, tell (a timeout or a ban is over)
+    mod_delete  who (their last message), tell
+    mod_warn    who, reason, all, tell
+    mod_slow    wait (seconds between messages), seconds
+    mod_followers  minutes (that they follow), seconds
+    mod_subs, mod_emotes, mod_shield    seconds
+If one of the first four can't be done, nothing after it happens, unless {did} is used somewhere: then an If can look at that.
 And:
     if          tests: [{"left", "test" (of TESTS), "right"}], all have to be true; then and else: lists of actions
     var         name, how (set, up or down), to: a text with {words}, or a number for up and down (see variables.py)
@@ -37,7 +46,9 @@ KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show
          "count": "Count up", "set": "Set the counter", "wait": "Wait",
          "effect": "OBS: an effect", "source": "OBS: show or hide a source", "filter": "OBS: turn a filter on or off",
          "scene": "OBS: go to a scene", "media": "OBS: play a video", "text": "OBS: change a text", "mute": "OBS: mute a microphone",
-         "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "if": "If", "var": "Set a variable"}
+         "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "if": "If", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
+         "mod_warn": "Warn", "mod_slow": "Slow mode", "mod_followers": "Only followers", "mod_subs": "Only subs", "mod_emotes": "Only emotes",
+         "mod_shield": "Shield"}
 TESTS = {"is": "is", "not": "isn't", "has": "has in it", "more": "is more than", "less": "is less than", "empty": "is empty",
          "full": "isn't empty", "mod": "is a mod", "sub": "is a sub", "follows": "follows"}
 ALONE = ("empty", "full", "mod", "sub", "follows")        # tests without a right side
@@ -60,7 +71,12 @@ def new_action(kind):
                            "media": {"scene": "", "source": ""}, "text": {"source": "", "text": "{user}", "seconds": 0},
                            "mute": {"source": "", "seconds": 5}, "marker": {"text": "{user}"},
                            "if": {"tests": [{"left": "{text}", "test": "is", "right": ""}], "then": [], "else": []},
-                           "var": {"name": "", "how": "set", "to": "{text}"}}.get(kind, {})}
+                           "var": {"name": "", "how": "set", "to": "{text}"},
+                           "mod_timeout": {"who": "{target}", "seconds": 60, "reason": "", "all": True, "tell": True},
+                           "mod_end": {"who": "{target}", "tell": True}, "mod_delete": {"who": "{user}", "tell": False},
+                           "mod_warn": {"who": "{target}", "reason": "", "all": True, "tell": True}, "mod_slow": {"wait": 10, "seconds": 300},
+                           "mod_followers": {"minutes": 10, "seconds": 300}, "mod_subs": {"seconds": 60}, "mod_emotes": {"seconds": 60},
+                           "mod_shield": {"seconds": 300}}.get(kind, {})}
 
 
 def every(actions):
@@ -110,10 +126,11 @@ class Run:
     """One time that an item does what it does. who: a viewer, or "" (a timer); rest: what they typed after the command;
     answer(text, way): say it to them; values: other {words} than usual, such as the {song} that was requested; test: from its
     window, so counters stay as they are; told(text): what happened; paid: with Bits, so it goes on while everything is paused;
-    roles: of who typed it ("moderator", "subscriber", …), if that's known; said: the message, if a keyword started it."""
+    roles: of who typed it ("moderator", "subscriber", …), if that's known; said: the message, if a keyword started it; settle(ok, why): called once, for a reward for points:
+    are they used, or do they go back because the moderation in it can't be done?"""
 
     def __init__(self, plugin, item, who="", rest="", answer=None, test=False, told=lambda text: None, values=None, paid=False,
-                 roles=None, said=None):
+                 roles=None, said=None, settle=None):
         self.plugin, self.api, self.item = plugin, plugin.api, item
         self.who, self.answer, self.test, self.told, self.paid, self.roles = who, answer, test, told, paid, roles
         if said is not None:                    # (then {target} is the first @name in it)
@@ -125,6 +142,7 @@ class Run:
             self.target = words[0].lstrip("@") if words and words[0].lstrip("@") else who
         words = rest.split()
         self.about = None               # what Twitch says about {target}
+        self.settle, self.did, self._looks = settle, False, False
         self.trial = plugin.counters.read(item)     # the counter while testing
         twitch = plugin.twitch
         self.values = {
@@ -136,6 +154,7 @@ class Run:
             **{str(n): words[n - 1] if n <= len(words) else "" for n in range(1, 10)},
             "obs.scene": self._scene, "obs.live": lambda: "yes" if plugin.live else "no", "var.*": plugin.variables.get,
             "last.*": plugin.alert_list.last, "lol.*": plugin.league.word,
+            "did": lambda: "yes" if self.did else "no",
             **(values or {})}
 
     def _scene(self):
@@ -163,8 +182,9 @@ class Run:
         if counts_itself(self.item):
             self._set_count(self.count + 1)
         whole = "\n".join(str(value) for action in every(self.item["do"]) for value in
-                          (*action.get("texts", ()), action.get("title", ""), action.get("text", ""), action.get("to", ""),
+                          (*action.get("texts", ()), action.get("title", ""), action.get("text", ""), action.get("to", ""), action.get("who", ""), action.get("reason", ""),
                            *(test.get(side, "") for test in action.get("tests", ()) for side in ("left", "right"))))
+        self._looks = "{did}" in whole.casefold()
         league = self.plugin.league.wanted(whole)
         if league:
             self.plugin.league.look_up(league, lambda: self._start(whole))
@@ -182,12 +202,18 @@ class Run:
             self.step(0)
 
     def step(self, at):
-        self._go(self.item["do"], at, lambda: None)
+        self._go(self.item["do"], at, self._settled)
+
+    def _settled(self, ok=True, why=""):
+        if self.settle is not None:
+            settle, self.settle = self.settle, None
+            settle(ok, why)
 
     def _go(self, actions, at, then):
         """Do actions from at on, and then then(). (Waiting, and an If that has to ask Twitch, go on later.)"""
         for place, action in enumerate(actions[at:], at):
             if self.plugin.settings["paused"] and not self.test and not self.paid:
+                self._settled()
                 return                          # (paused while it waited)
             if action["do"] == "wait":
                 self.api.after(int(action["seconds"] * 1000), lambda: self._go(actions, place + 1, then))
@@ -195,8 +221,32 @@ class Run:
             if action["do"] == "if":
                 self._if(action, lambda: self._go(actions, place + 1, then))
                 return
+            if action["do"].startswith("mod_"):
+                self._moderate(action, lambda: self._go(actions, place + 1, then))
+                return
             getattr(self, "_" + action["do"], self._obs)(action)
         then()
+
+    def _moderate(self, action, then):
+        def over(why):
+            self.did = not why
+            if not why:
+                self._settled()
+                then()
+                return
+            tell = why if action.get("tell") else ""
+            if self.settle is not None:         # (the points go back)
+                self._settled(False, tell)
+                return
+            if self.test:
+                pass                            # (it's told in the window)
+            elif tell and self.answer is not None:
+                self.answer(tell, "")
+            elif tell and self.plugin.connected:
+                self.plugin.twitch.say(tell, self.who)
+            if self._looks:
+                then()
+        self.plugin.moderation.act(action, self, over)
 
     # ------------------------------------------------------------ If
     def _if(self, action, then):

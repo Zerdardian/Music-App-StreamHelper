@@ -23,6 +23,8 @@ program next to it.
   commands.
 - **Words** that are filled in: {user}, {target}, {song}, {game}, {uptime}, {random:1-6} and more. Type { to see them all.
 - **About your stream**: !clip (also to a Discord channel), !title, !game, !uptime, !followage, !accountage, !dice, !8ball and !break.
+- **Moderation**: rules for links, words, spam and more, with a practice mode that touches nobody. A tool Moderator has what
+  AutoMod holds, what happened with Undo, and Shield for when a raid goes wrong. Commands and rewards can moderate too.
 - **League of Legends**: !rank, !champion, !mastery, !kda and !today, about you or another player, and {lol.rank} and the like in your own
   texts. This needs your own (free) key from Riot; your champion and score during a match work without one.
 - **From chat**: your mods can use `!addcom`, `!editcom` and `!delcom`.
