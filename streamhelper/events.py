@@ -12,7 +12,7 @@ LABELS = {"follow": "Follow", "sub": "Sub", "gift": "Gift", "raid": "Raid", "bit
           "sound": "Sound", "command": "Command"}
 COLORS = {"follow": "#57c98a", "sub": "#f2b84b", "gift": "#b07cff", "raid": "#ff8a5b", "bits": "#5bc8ff", "goal": "#f2b84b",
           "reward": "#5b9bff", "sound": "#ff6ba9", "command": "#9aa3b2"}
-RULES = {"keep": True, "rewards": True, "commands": False, "obs_most": 5}
+RULES = {"keep": True, "rewards": True, "commands": False, "obs_most": 5, "obs_look": "list", "obs_title": "Events"}
 OBS_MOST = (3, 5, 10)
 
 
@@ -130,7 +130,11 @@ class Events:
         most = self.rule("obs_most")
         rows = [{"id": one["id"], "kind": one["kind"], "label": LABELS[one["kind"]], "user": one["user"], "text": one["short"]}
                 for one in self.all if one["kind"] != "command"][:most]
-        now = (id(obs), most, [row["id"] for row in rows])
+        look, title = self.rule("obs_look"), self.rule("obs_title")
+        now = (id(obs), most, look, title, [row["id"] for row in rows])
         if now != self._shown:
             self._shown = now
-            obs.set(rows, "Events", most)
+            if hasattr(obs, "looks"):
+                obs.set(rows, title, most, look)
+            else:                       # (an older OBS overlay)
+                obs.set(rows, title, most)

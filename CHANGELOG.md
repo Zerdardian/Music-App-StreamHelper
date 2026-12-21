@@ -60,7 +60,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - “Say something in chat” with more lines: one of them at random, or all of them, one after the other.
 - Events: what happened on stream, on a new page with tabs and a search. Every alert (also those that are off), rewards and sounds,
   and commands in chat if you like, with “Show again” and a shoutout for a raid. The last 500 are kept when the player closes. Also
-  a block Events for the player's window, and a list in OBS (OBS overlay 1.6.0) of the last 3, 5 or 10.
+  a block Events for the player's window, and a list in OBS (OBS overlay 1.6.0) of the last 3, 5 or 10,
+  in eight looks (the button “Look…”) and with a title of your own.
 - {last.follower}, {last.sub}, {last.gift}, {last.raid}, {last.bits} and {last.bits_amount}: who it was the last time, for every
   text, also a text in OBS.
 - Counters that can start again with every stream, have a number for each game, and be shared by more commands.

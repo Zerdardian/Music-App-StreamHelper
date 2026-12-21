@@ -4,6 +4,7 @@ import time
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from .eventlooks import EventLooks
 from .events import COLORS, LABELS, OBS_MOST
 from .editor import Choice
 from .rewards import ago
@@ -67,10 +68,10 @@ class EventsPage:
         row.pack(fill="x", pady=(8, 0))
         ttk.Label(row, text="Shows the last").pack(side="left")
         self.most = Choice(row, {n: str(n) for n in OBS_MOST}, self.events.rule("obs_most"), 4,
-                           lambda: self.events.change_rule("obs_most", self.most.value))
+                           self._most)
         self.most.pack(side="left", padx=8)
-        self.style = ttk.Button(row, text="Style…", takefocus=0, command=self._style)
-        self.style.pack(side="left")
+        self.look = ttk.Button(row, text="Look…", takefocus=0, command=self._choose_look)
+        self.look.pack(side="left")
         self.obs_note = ttk.Label(obs, style="Muted.TLabel", wraplength=280, justify="left")
         self.obs_note.pack(anchor="w", pady=(6, 0))
         self.told = ttk.Label(low, style="Muted.TLabel", wraplength=WIDTH, justify="left")
@@ -148,16 +149,19 @@ class EventsPage:
             self.events.empty()
 
     # ------------------------------------------------------------ OBS
+    def _most(self):
+        self.events.change_rule("obs_most", self.most.value)
+        self.refresh()
+
     def _copy(self):
         self.win.clipboard_clear()
         self.win.clipboard_append(self.link.get())
         self.copy.configure(text="Copied")
         self.win.after(1500, lambda: self.copy.winfo_exists() and self.copy.configure(text="Copy link"))
 
-    def _style(self):
-        obs = self.events.obs
-        if obs is not None:
-            obs.edit_css()
+    def _choose_look(self):
+        if self.events.obs is not None:
+            EventLooks(self.plugin, self.win, self.refresh)
 
     def refresh(self):
         obs = self.events.obs
@@ -167,10 +171,10 @@ class EventsPage:
             self.link.delete(0, "end")
             self.link.insert(0, link)
         self.link.configure(state="readonly" if obs is not None else "disabled")
-        for button in (self.copy, self.style):
+        for button in (self.copy, self.look):
             button.state(["!disabled" if obs is not None else "disabled"])
-        self.obs_note.configure(text="Add it in OBS as a Browser source, such as 400 × 300. Its own source and style; it looks like the "
-                                     "queue." + (" Seen in OBS now." if obs is not None and obs.watched else ""))
+        self.obs_note.configure(text="Add it in OBS as a Browser source, %d × %d for this look." % (
+            obs.size(self.events.rule("obs_look"), self.events.rule("obs_most")) if hasattr(obs, "size") else (400, 300)) + (" Seen in OBS now." if obs is not None and obs.watched else ""))
 
 
 class EventsBlock:
