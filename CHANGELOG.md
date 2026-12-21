@@ -44,10 +44,10 @@ What's new in the Stream helper plugin for Music Player, newest first.
   Choose a standard champion for !mastery, or let it be who you play now. For most of it you need a key of your own from Riot, which is free; the page Settings says how to get one.
 - {lol.rank}, {lol.champion}, {lol.kda}, {lol.match} and more in every text, and in If … then.
 - The list of words left in the windows is gone: type { in a text for all of them.
-- Alerts on your stream for a new follower, a sub, gifted subs, a raid, Bits and a reached goal, on the new page Alerts. They have
+- Alerts on your stream for a new follower, a new sub, a resub, gifted subs, a raid, Bits and a reached goal, on the new page Alerts. They have
   their own source in OBS (OBS overlay 1.6.0), apart from the alerts of Sound effects. Choose for each how it looks, its text and its
   sound, and what happens after it: the same list as a command, such as a message or an effect in OBS. Also: only from so many
-  months, Bits or viewers, resubs or not, and a shoutout for a raid.
+  months, Bits or viewers, and a shoutout for a raid.
 - Alerts come one after another, the biggest first, and the music is softer meanwhile. A raid or many gifted subs count as one
   alert, they wait during “Break…”, and a name that Twitch's AutoMod stops is shown as “Someone”. Tick “Also show the sounds of
   Sound effects here” for one source for everything.
@@ -62,6 +62,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
   and commands in chat if you like, with “Show again” and a shoutout for a raid. The last 500 are kept when the player closes. Also
   a block Events for the player's window, and a list in OBS (OBS overlay 1.6.0) of the last 3, 5 or 10,
   in eight looks (the button “Look…”) and with a title of your own.
+- A new sub and a resub are two alerts, each with its own look, text, sound and what happens after it. A sub with Prime says so: “New sub with Prime”,
+  a crown as its sign, and {plan} in your texts is Prime, Tier 1, Tier 2 or Tier 3. Prime is seen when Twitch tells about the sub in your chat.
 - {last.follower}, {last.sub}, {last.gift}, {last.raid}, {last.bits} and {last.bits_amount}: who it was the last time, for every
   text, also a text in OBS.
 - Counters that can start again with every stream, have a number for each game, and be shared by more commands.

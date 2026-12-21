@@ -5,8 +5,8 @@ like that of a command.
 An alert is an item (see actions.py) in the settings ("alerts": {kind: item}) with "on", "look" (a variation of the OBS overlay),
 "text" (under the title, with {words}), "tint" (the colour of the Spire card), "picture" (the viewer's profile picture from Twitch
 instead of the sign; not for a goal, which has no viewer), "try" (what Try uses: see TRY), "sound" (of Sound effects: sound:id, group:name or all; "find:Name" until the sound
-with that name is found; "" none), "least" (months, subs, Bits or viewers; 0: always), "again" (subs: also resubs) and
-"shoutout" (raids). Its "do" is what happens after the alert. {last.follower} and the like are in "last_alerts".
+with that name is found; "" none), "least" (months, subs, Bits or viewers; 0: always) and "shoutout" (raids). A sub of
+Twitch is two kinds here: a new one ("sub") and a resub ("resub", see key_of). Its "do" is what happens after the alert. {last.follower} and the like are in "last_alerts".
 """
 
 import copy
@@ -16,26 +16,28 @@ import urllib.request
 from .actions import Run, new_item
 from .words import fill
 
-KINDS = {"follow": "A new follower", "sub": "A sub", "gift": "Gifted subs", "raid": "A raid", "bits": "Bits in chat",
+KINDS = {"follow": "A new follower", "sub": "A new sub", "resub": "A resub", "gift": "Gifted subs", "raid": "A raid", "bits": "Bits in chat",
          "goal": "The goal is reached"}
-TITLES = {"follow": "New follower", "sub": "New sub", "gift": "Gifted subs", "raid": "Raid", "bits": "Bits", "goal": "Goal reached"}
-ICONS = {"follow": "♥", "sub": "★", "gift": "🎁", "raid": "⚑", "bits": "◆", "goal": "✓"}
+TITLES = {"follow": "New follower", "sub": "New sub", "resub": "Resub", "gift": "Gifted subs", "raid": "Raid", "bits": "Bits", "goal": "Goal reached"}
+ICONS = {"follow": "♥", "sub": "★", "resub": "★", "gift": "🎁", "raid": "⚑", "bits": "◆", "goal": "✓"}
 STANDARD = {
     "follow": {"look": "card", "text": "{user} is here!", "sound": "find:Coin", "tint": "green"},
-    "sub": {"look": "unlocked", "text": "{user}: {months} months", "sound": "find:Level up", "again": True, "tint": "red"},
+    "sub": {"look": "unlocked", "text": "{user} is a sub now!", "sound": "find:Level up", "tint": "red"},
+    "resub": {"look": "unlocked", "text": "{user}: {months} months", "sound": "find:Level up", "tint": "red"},
     "gift": {"look": "banner", "text": "{user} gives {number}!", "sound": "find:Applause", "tint": "purple"},
     "raid": {"look": "letters", "text": "{user} + {number}", "sound": "find:Golden fanfare", "shoutout": False, "tint": "orange"},
     "bits": {"look": "card", "text": "{user}: {bits} Bits", "sound": "find:Coin", "least": 50, "tint": "blue"},
     "goal": {"look": "banner", "text": "{goal}!", "sound": "find:Cheering", "on": False, "tint": "red"},
 }
 # The Spire card: the name is on its banner, so the standard texts are made for a card (an own text stays as it is).
-CARD_TEXT = {"follow": "Followed you.", "sub": "Subscribed for {months} months.", "gift": "Gifted {number} subs.",
+CARD_TEXT = {"follow": "Followed you.", "sub": "Subscribed.", "resub": "Subscribed for {months} months.", "gift": "Gifted {number} subs.",
              "raid": "Raided with {number} viewers.", "bits": "Cheered {bits} Bits.", "goal": "{goal}!"}
-PLATES = {"follow": "Follow", "sub": "Sub", "gift": "Gift", "raid": "Raid", "bits": "Bits", "goal": "Goal"}
+PLATES = {"follow": "Follow", "sub": "Sub", "resub": "Sub", "gift": "Gift", "raid": "Raid", "bits": "Bits", "goal": "Goal"}
 TINTS = {"red": "Red", "green": "Green", "blue": "Blue", "purple": "Purple", "orange": "Orange"}
 # What Try uses: (key, its name, quick numbers); "user" "" is you.
 TRY = {"follow": [("user", "Name", ())],
-       "sub": [("user", "Name", ()), ("months", "Months", (1, 6, 12, 24)), ("tier", "Tier", ()), ("message", "Message", ())],
+       "sub": [("user", "Name", ()), ("tier", "Tier", ()), ("message", "Message", ())],
+       "resub": [("user", "Name", ()), ("months", "Months", (2, 6, 12, 24)), ("tier", "Tier", ()), ("message", "Message", ())],
        "gift": [("user", "Name", ()), ("number", "Subs", (1, 5, 10, 50)), ("tier", "Tier", ())],
        "raid": [("user", "Name", ()), ("number", "Viewers", (3, 42, 150, 1000))],
        "bits": [("user", "Name", ()), ("bits", "Bits", (50, 100, 1000, 10000)), ("message", "Message", ())],
@@ -43,18 +45,20 @@ TRY = {"follow": [("user", "Name", ())],
 PICTURE_WAIT = 3000             # ms that an alert waits for the viewer's picture
 BIGGEST_PICTURE = 400_000
 MOST_PICTURES = 60
-LEAST = {"sub": "months", "gift": "subs", "bits": "Bits", "raid": "viewers"}   # what "least" counts
-AMOUNT = {"sub": "months", "gift": "number", "bits": "bits", "raid": "number"}
-BIGGEST_FIRST = {"raid": 5, "goal": 4, "gift": 3, "bits": 2, "sub": 1, "follow": 0}
+LEAST = {"resub": "months", "gift": "subs", "bits": "Bits", "raid": "viewers"}   # what "least" counts
+AMOUNT = {"resub": "months", "gift": "number", "bits": "bits", "raid": "number"}
+BIGGEST_FIRST = {"raid": 5, "goal": 4, "gift": 3, "bits": 2, "resub": 1, "sub": 1, "follow": 0}
 RULES = {"one_by_one": True, "together": True, "softer": True, "hold_break": True, "automod": True, "sounds_here": False}
 # What Twitch has to allow (see the plugin Twitch's account.py): raids need nothing.
-SCOPES = {"follow": ("moderator:read:followers",), "sub": ("channel:read:subscriptions",), "gift": ("channel:read:subscriptions",),
+SCOPES = {"follow": ("moderator:read:followers",), "sub": ("channel:read:subscriptions",), "resub": ("channel:read:subscriptions",), "gift": ("channel:read:subscriptions",),
           "bits": ("bits:read",), "goal": ("channel:read:goals",)}
 SHOUTOUTS, AUTOMOD = "moderator:manage:shoutouts", "moderation:read"
 LAST = [("last.follower", "who followed last"), ("last.sub", "who subbed last"), ("last.gift", "who gave subs last"),
         ("last.raid", "who raided last"), ("last.bits", "who gave Bits last"), ("last.bits_amount", "how many Bits that was")]
+PLAN = ("plan", "Prime, Tier 1, Tier 2 or Tier 3")
 WORDS = {"follow": [("user", "who followed")],
-         "sub": [("user", "who subbed"), ("months", "how many months, all together"), ("tier", "1, 2 or 3"), ("message", "what they wrote with it")],
+         "sub": [("user", "who subbed"), PLAN, ("tier", "1, 2 or 3"), ("message", "what they wrote with it")],
+         "resub": [("user", "who subbed"), ("months", "how many months, all together"), PLAN, ("tier", "1, 2 or 3"), ("message", "what they wrote with it")],
          "gift": [("user", "who gave them (“Someone” if nobody may know)"), ("number", "how many subs"), ("tier", "1, 2 or 3")],
          "raid": [("user", "who raided"), ("number", "how many viewers came along")],
          "bits": [("user", "who gave them"), ("bits", "how many Bits"), ("message", "what they wrote with it")],
@@ -70,7 +74,28 @@ MOST_WAITING = 100
 
 def new_alert(kind):
     return new_item(**{"id": "alert:" + kind, "name": KINDS[kind], "kind": kind, "on": True, "look": "card", "text": "", "sound": "",
-                       "least": 0, "again": True, "shoutout": False, "tint": "red", "picture": kind != "goal", "try": dict(EXAMPLE), **STANDARD[kind]})
+                       "least": 0, "shoutout": False, "tint": "red", "picture": kind != "goal", "try": dict(EXAMPLE), **STANDARD[kind]})
+
+
+def key_of(about):
+    """Which alert it is, of KINDS: for Twitch a resub is a sub as well."""
+    return "resub" if about["kind"] == "sub" and about.get("months", 1) > 1 else about["kind"]
+
+
+def apart(saved):
+    """(A new sub and a resub were one alert, with a tick "again".)"""
+    was = saved.get("sub")
+    if not was or "resub" in saved or "again" not in was:
+        return saved
+    again, new = {**was, "on": was.get("on", True) and was["again"]}, {**was, "least": 0}
+    for one in (again, new):
+        one.pop("again")
+        one.pop("name", None)
+    if new.get("text") == STANDARD["resub"]["text"]:
+        new.pop("text")
+    if was.get("least", 0) > 1:
+        new["on"] = False               # (it was only for many months)
+    return {**saved, "sub": new, "resub": again}
 
 
 class Alerts:
@@ -83,6 +108,7 @@ class Alerts:
         settings = plugin.settings
         # (The picture was one tick for all alerts on the page Alerts: each has its own now, as that one was.)
         was = settings["alert_rules"].pop("pictures", True)
+        settings["alerts"] = apart(settings["alerts"])
         settings["alerts"] = {kind: {**new_alert(kind), **({} if was else {"picture": False}), **settings["alerts"].get(kind, {}),
                                      "id": "alert:" + kind, "kind": kind} for kind in KINDS}
         settings["alert_rules"] = {**RULES, **settings["alert_rules"]}
@@ -116,7 +142,7 @@ class Alerts:
 
     def wanted(self):
         """The kinds that are on, for the plugin Twitch."""
-        return [kind for kind, one in self.all.items() if one["on"]]
+        return list(dict.fromkeys("sub" if kind == "resub" else kind for kind, one in self.all.items() if one["on"]))
 
     def wanted_changed(self):
         twitch = self.plugin.twitch
@@ -197,16 +223,17 @@ class Alerts:
             return
         self._remember(about)
         self.plugin.event_log.alert(about)
-        one, now = self.get(kind), time.time()
+        key = key_of(about)
+        one, now = self.get(key), time.time()
         if kind == "raid":
             self._raid_at = now
         if not one["on"]:
             return
-        if kind == "sub" and (about.get("gift") and self.rule("together") and self.get("gift")["on"] or about["months"] > 1 and not one["again"]):
+        if kind == "sub" and about.get("gift") and self.rule("together") and self.get("gift")["on"]:
             return
         if kind == "follow" and self.rule("together") and now - self._raid_at < TOGETHER:
             return
-        if kind in LEAST and one["least"] and about.get(AMOUNT[kind], 0) < one["least"]:
+        if key in LEAST and one["least"] and about.get(AMOUNT[key], 0) < one["least"]:
             return
         if len(self.waiting) < MOST_WAITING:
             self.waiting.append(about)
@@ -221,11 +248,14 @@ class Alerts:
     def try_it(self, kind, item=None, told=lambda text: None):
         """From the page or the window, with what's in its "try" (a name, or the streamer's); {last.…} stays."""
         one = item or self.get(kind)
-        about = {**EXAMPLE, **one.get("try", {}), "kind": kind, "user_id": ""}
+        about = {**EXAMPLE, **one.get("try", {}), "kind": "sub" if kind == "resub" else kind, "user_id": ""}
+        about["prime"] = kind in ("sub", "resub") and about["tier"] == "prime"
         about["user"] = " ".join(str(about["user"]).split())[:25] or self.plugin.streamer
         for key in ("months", "tier", "number", "bits"):
             about[key] = max(0, min(int(about[key]) if str(about[key]).isdigit() else EXAMPLE[key], 10_000_000))
         about["tier"] = max(1, min(3, about["tier"]))
+        if about["kind"] == "sub":
+            about["months"] = max(2, about["months"]) if kind == "resub" else 1
         self.show(about, one, told, test=True)
 
     def _next(self):
@@ -239,10 +269,10 @@ class Alerts:
         if self.rule("hold_break") and (self.api.on_break is not None or self.api.starting_soon is not None):
             return                      # (look_again tries again)
         if self.rule("one_by_one"):
-            self.waiting.sort(key=lambda a: (BIGGEST_FIRST[a["kind"]], a.get(AMOUNT.get(a["kind"], ""), 0)), reverse=True)
+            self.waiting.sort(key=lambda a: (BIGGEST_FIRST[a["kind"]], a.get(AMOUNT.get(key_of(a), ""), 0)), reverse=True)
         about = self.waiting.pop(0)
         self._busy = self.rule("one_by_one")
-        self.show(about, self.get(about["kind"]), queued=self._busy)
+        self.show(about, self.get(key_of(about)), queued=self._busy)
         if not self.rule("one_by_one"):
             self._next()
 
@@ -296,8 +326,9 @@ class Alerts:
         channel.viewer(name, found)
 
     def _show(self, about, one, told, test, queued=False):
-        kind, user = about["kind"], about["user"] or ANONYMOUS
-        values = {"user": user, **{key: str(about.get(key, "")) for key in ("months", "tier", "number", "bits", "message", "goal")}}
+        kind, key, user, prime = about["kind"], key_of(about), about["user"] or ANONYMOUS, bool(about.get("prime"))
+        values = {"user": user, **{key: str(about.get(key, "")) for key in ("months", "tier", "number", "bits", "message", "goal")},
+                  "plan": "Prime" if prime else f"Tier {about.get('tier', 1)}"}
         if self.rule("softer") and not test and not self._softer and self.rule("one_by_one"):
             self._softer = True
             self.api.set_level(SOFTER)
@@ -310,11 +341,13 @@ class Alerts:
             look = one["look"] if one["look"] in obs.variations else "card"
             card = obs.base(look) == "spire" if hasattr(obs, "base") else look == "spire"
             seconds += 1.5 * card
-            text = CARD_TEXT[kind] if card and one["text"] == STANDARD[kind]["text"] else one["text"]
-            obs.show(user if card else TITLES[kind], fill(text, {**values, "user": "{user}"})[:150], user, ICONS[kind],
+            text = one["text"]
+            if card and text == STANDARD[key]["text"]:
+                text = CARD_TEXT[key].replace("Subscribed", "Subscribed with Prime") if prime else CARD_TEXT[key]
+            obs.show(user if card else TITLES[key] + " with Prime" * prime, fill(text, {**values, "user": "{user}"})[:150], user, "♛" if prime else ICONS[key],
                      about.get("picture"), seconds=seconds, variation=look, kind=kind,
                      bits=about.get("bits", 0) if kind == "bits" else 0, show_bits=False,
-                     card={"orb": str(about.get("tier", 1)) if kind in ("sub", "gift") else "", "plate": PLATES[kind],
+                     card={"orb": "P" if prime else str(about.get("tier", 1)) if kind in ("sub", "gift") else "", "plate": PLATES[key],
                            "plus": kind == "sub" and about.get("months", 1) > 1, "tint": one.get("tint", "red"),
                            "count": str(about.get("bits" if kind == "bits" else "number", "")) if kind in ("bits", "gift") else ""})
         if queued:

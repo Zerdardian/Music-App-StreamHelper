@@ -15,7 +15,7 @@ VIEWER = [("user", "who typed it"), ("target", "the name after it, or who typed 
 OBS = [("obs.scene", "the scene that's on now in OBS"), ("obs.live", "yes or no: are you streaming")]
 REWARD = [("reward", "the name of the reward"), ("price", "what it cost, such as “100 Bits”")]
 SOUND = [("sound", "the sound that played")]
-ALERT = [("months", "how many months"), ("tier", "1, 2 or 3"), ("number", "how many"), ("bits", "how many Bits"), ("message", "what they wrote"),
+ALERT = [("months", "how many months"), ("plan", "Prime, Tier 1, Tier 2 or Tier 3"), ("tier", "1, 2 or 3"), ("number", "how many"), ("bits", "how many Bits"), ("message", "what they wrote"),
          ("goal", "what the goal was")]
 MODERATION = [("did", "yes or no: did the last moderation work"), ("rule", "the rule it was about"), ("minutes", "how long"),
               ("times", "how often"), ("permit", "how a mod allows one link")]       # (all but the first: only of the rules, see moderation.py)

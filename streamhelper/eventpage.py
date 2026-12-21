@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from .eventlooks import EventLooks
-from .events import COLORS, LABELS, OBS_MOST
+from .events import COLORS, LABELS, OBS_MOST, label_of
 from .editor import Choice
 from .rewards import ago
 from .table import Filter
@@ -91,7 +91,7 @@ class EventsPage:
 
     def fill(self):
         c = self.colors
-        rows = [(TAB_OF.get(one["kind"], ""), LABELS[one["kind"]], {"cells": [one["user"], one["text"]], "one": one}) for one in self.events.all]
+        rows = [(TAB_OF.get(one["kind"], ""), label_of(one), {"cells": [one["user"], one["text"]], "one": one}) for one in self.events.all]
         shown = self.filter.rows(rows)
         for child in self.inside.winfo_children():
             child.destroy()
@@ -112,7 +112,7 @@ class EventsPage:
         inside = tk.Frame(row, bg=c["PANEL"], padx=10, pady=5)
         inside.pack(side="left", fill="both", expand=True)
         tk.Label(inside, text=clock(one["at"]), bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), width=6, anchor="w").pack(side="left")
-        tk.Label(inside, text=LABELS[kind], bg=c["PANEL"], fg=COLORS[kind], font=("Segoe UI", 9), width=9, anchor="w").pack(side="left")
+        tk.Label(inside, text=label_of(one), bg=c["PANEL"], fg=COLORS[kind], font=("Segoe UI", 9), width=9, anchor="w").pack(side="left")
         tk.Label(inside, text=one["user"], bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold"), width=16, anchor="w").pack(side="left")
         ttk.Button(inside, text="Show again", takefocus=0, command=lambda: self._again(one)).pack(side="right")
         if kind == "raid" and one.get("user_id"):
@@ -138,7 +138,7 @@ class EventsPage:
 
     def _again(self, one):
         self.events.show_again(one)
-        self.told.configure(text=f"Shown again: {LABELS[one['kind']]} of {one['user']}.")
+        self.told.configure(text=f"Shown again: {label_of(one)} of {one['user']}.")
 
     def _shoutout(self, one):
         self.events.shoutout(one, lambda problem: self.told.winfo_exists() and self.told.configure(

@@ -10,7 +10,7 @@ from .textbox import entry
 from .words import ALWAYS
 
 YELLOW = "#f2b84b"
-TICKS = {"sub": ("again", "Also again (a resub)"), "raid": ("shoutout", "With a shoutout for them")}
+TICKS = {"raid": ("shoutout", "With a shoutout for them")}
 
 
 class AlertEditor(Editor):
@@ -69,7 +69,8 @@ class AlertEditor(Editor):
         for key, name, quick in TRY[self.kind]:
             row = self._row(left, name)
             if key == "tier":
-                box = Choice(row, {1: "Tier 1", 2: "Tier 2", 3: "Tier 3"}, int(kept["tier"]) if str(kept["tier"]) in "123" else 1, 23)
+                tiers = {1: "Tier 1", 2: "Tier 2", 3: "Tier 3", **({"prime": "Prime"} if self.kind != "gift" else {})}
+                box = Choice(row, tiers, kept["tier"] if kept["tier"] in tiers else 1, 23)
                 box.pack(side="right")
             elif quick:
                 for number in reversed(quick):

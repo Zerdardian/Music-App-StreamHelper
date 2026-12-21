@@ -16,6 +16,11 @@ RULES = {"keep": True, "rewards": True, "commands": False, "obs_most": 5, "obs_l
 OBS_MOST = (3, 5, 10)
 
 
+def label_of(one):
+    """What an event is, for the lists."""
+    return "Resub" if one["kind"] == "sub" and (one.get("alert") or {}).get("months", 1) > 1 else LABELS[one["kind"]]
+
+
 def about_alert(alert):
     """(what happened, the short text for OBS)"""
     kind = alert["kind"]
@@ -24,7 +29,8 @@ def about_alert(alert):
         return "follows you", "follows"
     if kind == "sub":
         months = alert.get("months", 1)
-        return (f"subs again: {months} months{tier}" if months > 1 else f"subs{tier}"), (f"{months} months" if months > 1 else "new sub")
+        how, short = (" with Prime", " (Prime)") if alert.get("prime") else ("", "")
+        return (f"subs again{how}: {months} months{tier}" if months > 1 else f"subs{how}{tier}"), (f"{months} months" if months > 1 else "new sub") + short
     if kind == "gift":
         return f"gives {alert.get('number', 1)} sub{'s' * (alert.get('number', 1) != 1)}{tier}", f"× {alert.get('number', 1)}"
     if kind == "raid":
@@ -105,7 +111,7 @@ class Events:
             return
         obs = alerts.obs
         if obs is not None:
-            obs.show(LABELS[one["kind"]], "{user}: " + one["text"], one["user"], "★", seconds=5, variation="card", kind=one["kind"])
+            obs.show(label_of(one), "{user}: " + one["text"], one["user"], "★", seconds=5, variation="card", kind=one["kind"])
 
     def shoutout(self, one, done):
         """done(problem) ("" when it worked)."""
@@ -128,7 +134,7 @@ class Events:
         if obs is None:
             return
         most = self.rule("obs_most")
-        rows = [{"id": one["id"], "kind": one["kind"], "label": LABELS[one["kind"]], "user": one["user"], "text": one["short"]}
+        rows = [{"id": one["id"], "kind": one["kind"], "label": label_of(one), "user": one["user"], "text": one["short"]}
                 for one in self.all if one["kind"] != "command"][:most]
         look, title = self.rule("obs_look"), self.rule("obs_title")
         now = (id(obs), most, look, title, [row["id"] for row in rows])

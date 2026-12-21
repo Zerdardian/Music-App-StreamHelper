@@ -17,7 +17,7 @@ ALSO = {"say": "Say", "sound": "Sound", "alert": "Alert", "if": "If", "var": "Va
 def what_more(one):
     """The line under its name."""
     kind = one["kind"]
-    parts = [{"sub": "also again" if one["again"] else "only new ones", "raid": "with a shoutout" if one["shoutout"] else "",
+    parts = [{"sub": "the first time", "resub": "every month after that", "raid": "with a shoutout" if one["shoutout"] else "",
               "goal": "followers or subs"}.get(kind, "")]
     if kind in LEAST and one["least"]:
         parts.append(f"from {one['least']} {LEAST[kind]}")
