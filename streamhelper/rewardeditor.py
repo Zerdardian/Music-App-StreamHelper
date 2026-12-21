@@ -112,8 +112,8 @@ class RewardEditor(Editor):
         row = self._row(self.rise_rows, "Goes up by")
         self.percent = Choice(row, {False: "points", True: "%"}, rise.get("percent", False), 7, self._show_rise)
         self.percent.pack(side="right")
-        self.add = entry(self.colors, row, str(rise.get("add", 50)), 9)
-        self.add.pack(side="right", padx=8, ipady=3)
+        self.rise_by = entry(self.colors, row, str(rise.get("add", 50)), 9)
+        self.rise_by.pack(side="right", padx=8, ipady=3)
         row = self._row(self.rise_rows, "Never more than")
         self.top = entry(self.colors, row, str(rise.get("top") or ""), 9)
         self.top.pack(side="right", ipady=3)
@@ -121,7 +121,7 @@ class RewardEditor(Editor):
         self.back.pack(side="right")
         self.rise_note = ttk.Label(self.rise_rows, style="Muted.TLabel", wraplength=LEFT - 34, justify="left")
         self.rise_note.pack(anchor="w", pady=(0, 7))
-        for box in (self.price, self.add, self.top):
+        for box in (self.price, self.rise_by, self.top):
             box.bind("<KeyRelease>", self._show_rise, add="+")
         self._show_rise()
 
@@ -133,7 +133,7 @@ class RewardEditor(Editor):
         """As it's chosen now, or None."""
         if self.rises is None or not self.rises.get() or self.kind is not None and self.kind.value:
             return None
-        return {"add": self._number(self.add), "percent": self.percent.value, "top": self._number(self.top), "back": self.back.value}
+        return {"add": self._number(self.rise_by), "percent": self.percent.value, "top": self._number(self.top), "back": self.back.value}
 
     def _show_rise(self, event=None):
         if self.kind is not None and self.kind.value:
@@ -244,6 +244,13 @@ class RewardEditor(Editor):
         return {**now, **({"prompt": about or self.item["prompt"]} if self.about is not None else {}),
                 **({"who": self.who.value} if self.who is not None else {}), **({"plays": self.plays.box.value} if self.plays else {})}
 
+    def add(self, kind):
+        """(A question needs a text, so then viewers type one.)"""
+        super().add(kind)
+        if kind == "chat_ask" and not self.owner and not self.asks.get():
+            self.asks.set(True)
+            self._other_kind()
+
     def _problem(self, now):
         wrong = next(filter(None, (card.problem() for card in self.cards)), "")
         if self.owner == "linked":
@@ -262,6 +269,8 @@ class RewardEditor(Editor):
             return "Add something that happens, or choose “When I say so”."
         if not self.owner and not now["asks"] and any(action.get("message") == "text" for action in every(now["do"])):
             return "Tick “Viewers type something with it”, or choose “Their next message in chat”."
+        if not self.owner and not now["asks"] and any(action["do"] == "chat_ask" for action in every(now["do"])):
+            return "Tick “Viewers type something with it”, so they can type their question."
         return self.rewards.problem(self.item, now["name"], bits) or wrong
 
     def try_it(self):

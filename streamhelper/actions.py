@@ -55,7 +55,7 @@ KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show
          "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "if": "If", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
          "mod_warn": "Warn", "mod_slow": "Slow mode", "mod_followers": "Only followers", "mod_subs": "Only subs", "mod_emotes": "Only emotes",
          "mod_shield": "Shield", "chat_mark": "Highlight a message", "chat_one": "One message, large", "chat_show": "Show or hide the chat",
-         "chat_ask": "Put it in the question list"}
+         "chat_ask": "Put it in the question list (!ask)"}
 TESTS = {"is": "is", "not": "isn't", "has": "has in it", "more": "is more than", "less": "is less than", "empty": "is empty",
          "full": "isn't empty", "mod": "is a mod", "sub": "is a sub", "follows": "follows"}
 ALONE = ("empty", "full", "mod", "sub", "follows")        # tests without a right side

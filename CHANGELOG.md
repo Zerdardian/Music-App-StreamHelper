@@ -83,7 +83,7 @@ What's new in the Stream helper plugin for Music Player, newest first.
   {quote} says one in any text.
 - Questions: viewers ask one with !ask, and they wait in the new tool Questions. Show one large on your stream, with “Question” above it, take the next
   one at random, and keep what's answered. Choose how many each viewer can have, and if they close with your stream. AutoMod and your own rules look at a question first.
-  Would you rather have it for points? “Put it in the question list” is under Add… › Chat.
+  Would you rather have it for points? “Put it in the question list (!ask)” is under Add… of every command and reward.
 - Moderation, on a page of its own. Your own rules for links, words and sentences, the same message again and again, spam bots,
   capitals and emotes: choose for each what happens the first time and after that (delete, warn, a timeout, and a ban for
   spam bots), what it says in chat, and what else happens. It starts in Practice: then nobody is touched, and a list shows what

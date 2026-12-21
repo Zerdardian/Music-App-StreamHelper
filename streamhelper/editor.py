@@ -35,14 +35,16 @@ OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
 MENU = (("say",), ("sound",), ("alert",), ("next",), ("count", "set", "wait"))
 OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
 MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "mod_followers", "mod_subs", "mod_emotes"), ("mod_shield",))
-CHAT_MENU = (("chat_mark", "chat_one", "chat_show"), ("chat_ask",))
+CHAT_MENU = (("chat_mark", "chat_one", "chat_show"),)
+ASK_MENU = ("chat_ask",)         # (only for what a viewer starts)
 MORE_MENU = ("if", "var")
 MOST_VAR_WORDS = 12             # in the list of {words}
 DEEPEST = 2                     # an If can be in an If, not deeper
 
 
-def kind_menu(win, button, groups, add, with_if=True):
-    """The menu of Add…"""
+def kind_menu(win, button, groups, add, with_if=True, viewer=False):
+    """The menu of Add… (viewer: does a viewer start it?)"""
+    groups = (*groups[:-1], ASK_MENU, groups[-1]) if viewer else groups
     menu = tk.Menu(win, tearoff=False)
     for n, kinds in enumerate((*groups, tuple(kind for kind in MORE_MENU if with_if or kind != "if"))):
         if n:
@@ -309,7 +311,7 @@ class Branch:
         self.add_button.state(["disabled" if len(self.cards) >= MOST_ACTIONS else "!disabled"])
 
     def _choose(self):
-        kind_menu(self.editor.win, self.add_button, self.editor.MENU, self.add, self.depth < DEEPEST)
+        kind_menu(self.editor.win, self.add_button, self.editor.MENU, self.add, self.depth < DEEPEST, self.editor.VIEWER)
 
     def add(self, kind):
         card = Card(self.editor, new_action(kind), self)
@@ -547,7 +549,7 @@ class Editor:
             self._order()
 
     def _choose(self):
-        kind_menu(self.win, self.add_button, self.MENU, self.add)
+        kind_menu(self.win, self.add_button, self.MENU, self.add, viewer=self.VIEWER)
 
     def refit(self):
         """(Something in a card got higher or lower.)"""
