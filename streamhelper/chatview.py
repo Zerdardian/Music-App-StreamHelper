@@ -257,6 +257,9 @@ class ChatView:
                     text.window_create("put", window=button, padx=3)
         else:
             self._insert(": ")
+            if row.get("reply"):                # (the message it answers, short)
+                said = row["reply"]["text"]
+                self._insert(f"↪ {row['reply']['user']}: {said[:60] + '…' if len(said) > 60 else said}  ", "muted")
             self._said(row)
         if row["first"] and not row["gone"] and not asked:
             self._insert("\tfirst message" + (", not on stream" if rule("no_first") and not row["allowed"] else ""), "muted")

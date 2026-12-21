@@ -2,6 +2,13 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.0.1** (2026-12-21)
+- “The message they reply to”, for One message, large and Highlight a message: a mod replies to a message in chat with your
+  command, such as !show, and that message is shown on stream. Needs Music Player 1.21.2.
+- A reply comes with the message it answers, in the tool Chat and on stream. Settings › Chat: “With the message a reply answers”.
+- !mastery without a champion is about the champion you play right now, before the one you chose for it. For another player
+  (Name#TAG) it's the one they play now, if they're in a match.
+
 **1.0.0** (2026-12-21)
 - Your own commands in chat: what they say (one of several texts if you like), other names, who can use them, and how long they wait.
 - Every command in one list: !sr, !song and the others of Twitch, and !sound and the commands of Sound effects, are between your own.

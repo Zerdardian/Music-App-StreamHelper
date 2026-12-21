@@ -27,7 +27,7 @@ On Twitch (see moderation.py; seconds: how long, before it goes back):
     mod_followers  minutes (that they follow), seconds
     mod_subs, mod_emotes, mod_shield    seconds
 In the chat on stream (see chatlog.py):
-    chat_mark   message (text: what they typed, or next: their next message), color, seconds (0: as long as it's there), say (also in Twitch's
+    chat_mark   message (text: what they typed, next: their next message, or reply: the message theirs answers), color, seconds (0: as long as it's there), say (also in Twitch's
                 chat), allow (the user has to say yes)
     chat_one    the same, without a color: that message, large
     chat_ask    (what they typed is a question for the user: see questions.py)
@@ -155,6 +155,7 @@ class Run:
         words = rest.split()
         self.about = None               # what Twitch says about {target}
         self.settle, self.did, self._looks = settle, False, False
+        self.reply = None               # the message theirs answers: {"id", "user", "text"} (set by commands.py)
         self.trial = plugin.counters.read(item)     # the counter while testing
         twitch = plugin.twitch
         self.values = {

@@ -126,6 +126,7 @@ class ChatPage:
                                     ("fade", "Old ones", FADES), ("most", "Most at once", {n: str(n) for n in MOST_AT_ONCE})):
             self._choice(left, name, text, choices)
         self._tick(left, "badges", "Badges")
+        self._tick(left, "replies", "With the message a reply answers")
         row = ttk.Frame(left)
         row.pack(anchor="w", pady=(4, 0))
         self.test = ttk.Button(row, text="Send a test", takefocus=0, command=log.test)

@@ -2,7 +2,7 @@
 
 from .chatlog import MARKS
 
-MESSAGES = {"text": "What they typed", "next": "Their next message in chat"}
+MESSAGES = {"text": "What they typed", "next": "Their next message in chat", "reply": "The message they reply to"}
 STAYS = {10: "10 seconds", 20: "20 seconds", 30: "30 seconds", 60: "60 seconds", 120: "2 minutes", 300: "5 minutes", 600: "10 minutes"}
 SHOWS = {"toggle": "The other way round", True: "Show it", False: "Hide it"}
 
@@ -24,7 +24,8 @@ class ChatCard:
         say = self._mod_tick("Also in Twitch's chat, said by my bot", action["say"])
         allow = self._mod_tick("Wait until I allow it", action["allow"])
         self._chat_note("What they typed is what comes after a command, or what they type with a reward. AutoMod and your own rules look at it first: if it isn't "
-                        "allowed, it isn't shown and points go back.")
+                        "allowed, it isn't shown and points go back. With “The message they reply to”, a mod can reply to a message in chat with the "
+                        "command to show that message.")
         self.get = lambda: {"do": kind, "message": message.value, **({"color": color.value} if color is not None else {}), "seconds": stays.value,
                             "say": bool(say.get()), "allow": bool(allow.get())}
 

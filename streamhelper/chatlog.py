@@ -35,7 +35,7 @@ RULES = {"look": "clean", "size": "normal", "new": "bottom", "fade": 30, "most":
          "mark_subs": True, "mark_vips": True, "mark_mods": False, "mark_first": True, "mark_twitch": True,
          "quiet": 120, "scenes_on": False, "scenes": [], "away": True, "hidden": False,
          "no_commands": True, "no_bot": True, "no_links": True, "no_first": False, "no_others": True, "names": ["nightbot", "streamelements"],
-         **dict.fromkeys(SITES, False), "pictures": True, "move": True, "large": True, "emote_size": "normal", "never": [],
+         **dict.fromkeys(SITES, False), "pictures": True, "replies": True, "move": True, "large": True, "emote_size": "normal", "never": [],
          "me_at": True, "me_name": True, "my_words": True, "my_list": [], "ping": False, "ping_sound": "ding", "ping_file": "", "ping_loud": 30, "ping_apart": 10,
          "ping_first": True, "ping_questions": True, "ping_quiet": False,
          "events": True, "time": True, "tool_badges": True, "bot": True, "gone": True, "tool_size": "normal"}
@@ -160,7 +160,8 @@ class ChatLog:
         return {"n": self._number, "id": message.get("id") or "", "at": now, "user": message["user"], "login": login, "user_id": message.get("user_id") or "",
                 "color": color, "badges": list(message.get("badges") or ()), "pieces": list(message.get("pieces") or [{"type": "text", "text": message["text"]}]),
                 "text": message["text"], "roles": set(message.get("roles") or ()), "kind": message.get("kind") or "text", "from": message.get("from") or "", "months": message.get("months", 0),
-                "ours": False, "first": False, "allowed": False, "gone": "", "mark": "", "until": 0.0, "place": now, "event": "", "held": False, "ask": None, **more}
+                "ours": False, "first": False, "allowed": False, "gone": "", "mark": "", "until": 0.0, "place": now, "event": "", "held": False, "ask": None,
+                "reply": message.get("reply") if (message.get("reply") or {}).get("text") else None, **more}
 
     def _add(self, row):
         self.rows.append(row)
@@ -360,7 +361,8 @@ class ChatLog:
         badges = [self.badge(row, one) for one in row["badges"]] if self.rule("badges") else []
         return {"id": row["n"], "place": row["place"], "user": row["user"], "color": readable(row["color"]), "badges": [link for link in badges if link],
                 "parts": [{key: value for key, value in part.items() if key != "m"} for part in parts], "mark": mark, "big": only and self.rule("large"),
-                **({"label": row["label"]} if row.get("label") else {})}
+                **({"label": row["label"]} if row.get("label") else {}),
+                **({"reply": {"user": row["reply"]["user"], "text": row["reply"]["text"][:200]}} if row.get("reply") and self.rule("replies") else {})}
 
     def badge(self, row, name):
         """The link to the picture of a badge, or "". (Those of another channel aren't known, but Twitch's own are.)"""
@@ -503,6 +505,17 @@ class ChatLog:
             self._put(action, self._made(run.who, SAMPLE))
             run.told("It's on your stream now, with an example." if self.obs.watched or self.obs.one_watched else "The chat isn't seen: its source isn't in the scene that's open in OBS.")
             done("")
+        elif action["message"] == "reply":
+            reply = getattr(run, "reply", None)
+            if not reply:
+                done("Reply to a message with this.")
+                return
+            row = next((one for one in reversed(self.rows) if reply["id"] and one["id"] == reply["id"]), None)
+            if row is not None and row["gone"]:
+                done("That message was deleted.")
+                return
+            # (It was in chat already, so Twitch let it through.)
+            self._ask(action, run, row or self._made(reply["user"], reply["text"]), done)
         elif action["message"] == "next":
             name = run.who.casefold()
             if name in self.waiting:            # (they used it twice: one message for each)

@@ -2,7 +2,7 @@
 the game itself answer (riot.py). Its tab on the page Settings is leaguepage.py.
 
 In the settings: "league": {"id": "Name#TAG", "server", "when": "league" (only when that's the game on Twitch) or "always", "champion": the one that
-!mastery is about when nothing is typed after it ("": who the streamer plays now, or their best three)}. The key is in a
+!mastery is about when nothing is typed after it and the streamer isn't in a match ("": their best three)}. The key is in a
 file of its own that only this Windows user can read (secret.py).
 """
 
@@ -224,6 +224,9 @@ class League:
                     words = words[n:]
                     break
             who = self.riot.find(" ".join(words), tag)
+            if who is not None and champion is None:            # (the champion they play right now, if they're in a match)
+                name = self.riot.playing(who[0])
+                champion = self.riot.champion(name) if name else None
         else:
             if typed:
                 champion = self.riot.champion(typed)
@@ -232,12 +235,12 @@ class League:
             who = self._who("")
             if who is None:
                 return ("how" if self.key else "key"), {}
-            if champion is None and self.rule("champion"):
-                champion = self.riot.champion(self.rule("champion"))
-            if champion is None:
+            if champion is None:                                # first who the streamer plays right now, then the standard one
                 live = self.riot.live()
                 name = live["champion"] if live else self.riot.playing(who[0])
                 champion = self.riot.champion(name) if name else None
+            if champion is None and self.rule("champion"):
+                champion = self.riot.champion(self.rule("champion"))
         if champion is None:
             best = [f"{name} ({level})" for name, level in self.riot.best(who[0])]
             if not best:
