@@ -2,7 +2,7 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
-**0.9.0** (2026-12-21)
+**1.0.0** (2026-12-21)
 - Your own commands in chat: what they say (one of several texts if you like), other names, who can use them, and how long they wait.
 - Every command in one list: !sr, !song and the others of Twitch, and !sound and the commands of Sound effects, are between your own.
   Change their name, give them other names, choose who can use them and how long they wait, and add things that happen after it worked.
