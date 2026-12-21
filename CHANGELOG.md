@@ -3,6 +3,8 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.0.2** (2026-12-21)
+- A command only for a game: “Only while you play” in its window. Type a game as Twitch calls it, or more with commas between them,
+  or choose the one you stream now. In other games the command and its keywords say nothing. The list shows the game with it.
 - Its pages in Settings open faster: the one you open first, and the others right after it. Long lists draw faster too.
 
 **1.0.1** (2026-12-21)

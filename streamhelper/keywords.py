@@ -63,7 +63,7 @@ class Keywords:
         if "owner" in one:
             may = plugin.standard.rule(one["name"].casefold(), message)["may"]
         else:
-            may = plugin.chat.may(one["who"], message) and (plugin.live or not plugin.settings["live_commands"])
+            may = plugin.chat.may(one["who"], message) and (plugin.live or not plugin.settings["live_commands"]) and plugin.chat.in_game(one)
         now = time.monotonic()
         if not may or now - self._used.get(one["id"], -1e9) < max(LEAST, one["wait"]):
             return ""

@@ -6,7 +6,7 @@ import time
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from .actions import texts
-from .commands import WHO, new_command
+from .commands import WHO, games, new_command
 from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM, MODS
@@ -36,6 +36,7 @@ LEAGUE = ("League", "#c8a24b")
 VARIABLES, QUOTES = "Variables", "Quotes"
 TABS = ("All", "My own", *FROM.values(), MODS, LEAGUE[0], VARIABLES, QUOTES)
 VAR_COLOR = "#a98bff"
+GAME_COLOR = "#4fb3c9"          # a command only for a game
 BIGGEST = 2_000_000             # bytes of a file with commands
 
 
@@ -77,7 +78,7 @@ SAYS = ("Keyword", "#9aa3b2")
 
 
 def chips(item):
-    return [SAYS] * bool(item.get("says")) + [CHIPS[kind] for kind in dict.fromkeys(action["do"] for action in item["do"]) if kind in CHIPS] + \
+    return [(game[:16], GAME_COLOR) for game in games(item)] + [SAYS] * bool(item.get("says")) + [CHIPS[kind] for kind in dict.fromkeys(action["do"] for action in item["do"]) if kind in CHIPS] + \
         [MODERATES] * any(action["do"].startswith("mod_") for action in item["do"])
 
 

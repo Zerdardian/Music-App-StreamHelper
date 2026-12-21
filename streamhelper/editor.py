@@ -7,7 +7,7 @@ from tkinter import messagebox, ttk
 
 from . import webhook
 from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, PICKS, TESTS, WAYS, Run, new_action, new_item, number
-from .commands import MOST, WHO, word, words
+from .commands import MOST, WHO, games, word, words
 from .keywords import NOT, sentences
 from .chatcard import ChatCard
 from .modcard import ModCard, mod_problem
@@ -642,6 +642,9 @@ class Editor:
         self.win.destroy()
 
 
+ANY_GAME = "Any game"
+
+
 class CommandEditor(Editor):
     WHAT, LIST, HIGH = "command", "commands", 800
 
@@ -653,11 +656,25 @@ class CommandEditor(Editor):
         self.wait = Choice(self._row(page, "Wait"), WAITS, item["wait"], 23, unknown=lambda n: f"{n} seconds")
         for box in (self.who, self.wait):
             box.pack(side="right")
+        self.game = self._game_box(page, item)
         self._keywords(page)
+
+    def _game_box(self, page, item):
+        """Only while one of these games is on Twitch: type them, or choose the one that's on now or one of another command."""
+        twitch = self.plugin.twitch
+        known = [twitch.stream["game"]] if twitch is not None and twitch.stream["game"] else []
+        known += [game for one in self.plugin.settings["commands"] for game in games(one)]
+        box = ttk.Combobox(self._row(page, "Only while you play"), width=24, values=[ANY_GAME, *dict.fromkeys(known)])
+        box.set(", ".join(games(item)) or ANY_GAME)
+        box.pack(side="right")
+        box.bind("<<ComboboxSelected>>", lambda e: box.selection_clear())
+        return box
 
     def _started(self):
         name = word(self.name.get())
-        return {"name": name, "also": [one for one in words(self.also.get()) if one != name], **self._said(), "who": self.who.value, "wait": self.wait.value}
+        game = ", ".join(one for one in (part.strip() for part in self.game.get().split(",")) if one and one.casefold() != ANY_GAME.casefold())
+        return {"name": name, "also": [one for one in words(self.also.get()) if one != name], **self._said(), "who": self.who.value, "wait": self.wait.value,
+                "game": game[:200]}
 
     def _problem(self, now):
         chat = self.plugin.chat

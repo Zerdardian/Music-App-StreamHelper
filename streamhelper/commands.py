@@ -29,6 +29,11 @@ def new_command(name, *actions, **values):
     return new_item(**{"name": name, "also": [], "says": [], "whole": False, "who": "all", "wait": 10, "do": list(actions), **values})
 
 
+def games(item):
+    """The games a command is only for: [] for any."""
+    return [game.strip() for game in item.get("game", "").split(",") if game.strip()]
+
+
 class Commands:
     def __init__(self, plugin):
         self.plugin = plugin
@@ -40,6 +45,15 @@ class Commands:
 
     def find(self, name):
         return next((c for c in self.list if name == c["name"] or name in c["also"]), None)
+
+    def in_game(self, item):
+        """Is the game on Twitch one that this command is for? ("game": "" for any, or names with commas between them.)"""
+        wanted = games(item)
+        if not wanted:
+            return True
+        twitch = self.plugin.twitch
+        now = (twitch.stream["game"] if twitch is not None else "").casefold()
+        return now in {game.casefold() for game in wanted}
 
     # ------------------------------------------------------------ for the Twitch plugin
     def words(self):
@@ -55,7 +69,7 @@ class Commands:
             self.plugin.keywords.take_said(name, message)
             return
         command = self.find(name)
-        if command is None or not command["on"] or not self.may(command["who"], message) or \
+        if command is None or not command["on"] or not self.in_game(command) or not self.may(command["who"], message) or \
                 settings["live_commands"] and not self.plugin.live:
             return
         if not (mod and settings["mods_free"]):
