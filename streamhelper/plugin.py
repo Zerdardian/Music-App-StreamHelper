@@ -14,7 +14,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     examples.py   commands and timers to start from, and reading those of another bot
     alerts.py     follows, subs, raids and so on: shown in the OBS overlay's own source
     events.py     what happened: on the page Events and in a block (eventpage.py), and in OBS
-    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards, Alerts (alertpage.py), Events and League of Legends (leaguepage.py)
+    settings.py   the pages in Settings: Overview, Commands, Timers, Rewards, Alerts (alertpage.py), Events, and Settings (generalpage.py) with League of Legends (leaguepage.py)
     alerteditor.py  the window of one alert
     rewardpage.py that last one, and the block with rewards that wait for the user
     editor.py     the window to change a command or timer

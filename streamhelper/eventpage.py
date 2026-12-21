@@ -48,14 +48,11 @@ class EventsPage:
         keep, obs = ttk.Frame(columns), ttk.Frame(columns)
         keep.grid(row=0, column=0, sticky="nw")
         obs.grid(row=0, column=1, sticky="nw")
-        ttk.Label(keep, text="KEEP", style="Section.TLabel").pack(anchor="w", pady=(0, 6))
-        self.ticks = {}
-        for name, text in (("keep", "The last 500, also when the player closes"), ("rewards", "Also rewards and sounds"),
-                           ("commands", "Also commands in chat")):
-            var = self.ticks[name] = tk.BooleanVar(self.win, self.events.rule(name))
-            ttk.Checkbutton(keep, text=text, variable=var, takefocus=0, command=lambda n=name, v=var: self.events.change_rule(n, v.get())
-                            ).pack(anchor="w", pady=(0, 3))
-        ttk.Button(keep, text="Empty the list…", takefocus=0, command=self._empty).pack(anchor="w", pady=(6, 0))
+        ttk.Label(keep, text="THIS LIST", style="Section.TLabel").pack(anchor="w", pady=(0, 6))
+        row = ttk.Frame(keep)
+        row.pack(anchor="w")
+        ttk.Button(row, text="What's in it…", takefocus=0, command=pages.open_settings).pack(side="left")
+        ttk.Button(row, text="Empty the list…", takefocus=0, command=self._empty).pack(side="left", padx=8)
         ttk.Label(keep, style="Muted.TLabel", wraplength=280, justify="left",
                   text="In the player's window: the block Events, at the side or below (Settings › Layout).").pack(anchor="w", pady=(10, 0))
         ttk.Label(obs, text="IN OBS TOO (IF YOU LIKE)", style="Section.TLabel").pack(anchor="w", pady=(0, 6))
@@ -163,9 +160,6 @@ class EventsPage:
             obs.edit_css()
 
     def refresh(self):
-        for name, var in self.ticks.items():
-            if var.get() != self.events.rule(name):
-                var.set(self.events.rule(name))
         obs = self.events.obs
         link = obs.link if obs is not None else "Turn on the plugin OBS overlay (1.6.0 or newer)"
         if self.link.get() != link:

@@ -1,4 +1,4 @@
-"""The page League of Legends in Settings (see league.py)."""
+"""League of Legends on the page Settings (see league.py and generalpage.py)."""
 
 import tkinter as tk
 import webbrowser

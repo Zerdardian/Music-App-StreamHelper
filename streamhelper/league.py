@@ -1,5 +1,5 @@
 """League of Legends: what !rank, !champion, !mastery, !kda and !today do (their names and texts are in ours.py), and the {lol.…} words. Riot and
-the game itself answer (riot.py). The page in Settings is leaguepage.py.
+the game itself answer (riot.py). Its tab on the page Settings is leaguepage.py.
 
 In the settings: "league": {"id": "Name#TAG", "server", "when": "league" (only when that's the game on Twitch) or "always"}. The key is in a
 file of its own that only this Windows user can read (secret.py).

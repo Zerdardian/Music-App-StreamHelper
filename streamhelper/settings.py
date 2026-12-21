@@ -1,5 +1,5 @@
 """The pages in Settings, under Plugins › Stream helper: Overview, Commands, Timers, Rewards (see rewardpage.py), Alerts (alertpage.py),
-Events (eventpage.py) and League of Legends (leaguepage.py)."""
+Events (eventpage.py) and Settings (generalpage.py, leaguepage.py)."""
 
 import tkinter as tk
 import time
@@ -12,7 +12,7 @@ from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM, MODS
 from .alertpage import AlertsPage
 from .eventpage import EventsPage
-from .leaguepage import LeaguePage
+from .generalpage import AllSettings
 from .ours import LEAGUE as OF_LEAGUE
 from .rewardpage import RewardsPage
 from .rewards import ago
@@ -20,8 +20,8 @@ from .words import var_name
 from .table import Filter, Table
 from .timers import new_timer
 
-PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "League of Legends")
-OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, LEAGUE_PAGE = range(7)
+PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Settings")
+OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, SETTINGS_PAGE = range(7)
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 CHIPS = {"sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
@@ -32,7 +32,6 @@ LEAGUE = ("League", "#c8a24b")
 VARIABLES = "Variables"
 TABS = ("All", "My own", *FROM.values(), MODS, VARIABLES)
 VAR_COLOR = "#a98bff"
-APART = (2, 3, 5, 10, 15, 20, 30)
 BIGGEST = 2_000_000             # bytes of a file with commands
 
 
@@ -67,13 +66,19 @@ class SettingsPages:
         self.rewards = RewardsPage(self, host.frames[REWARDS_PAGE])
         self.alerts = AlertsPage(self, host.frames[ALERTS_PAGE])
         self.events = EventsPage(self, host.frames[EVENTS_PAGE])
-        self.league = LeaguePage(self, host.frames[LEAGUE_PAGE])
+        self.all = AllSettings(self, host.frames[SETTINGS_PAGE])
+        self.league = self.all.league
         self.refresh()
 
     def shown(self, index):
         self.refresh()
-        if index == LEAGUE_PAGE:
-            self.league.shown()
+        if index == SETTINGS_PAGE:
+            self.all.shown()
+
+    def open_settings(self, tab="General"):
+        """The page Settings, with this tab."""
+        self.all.show(tab)
+        self.host.show(SETTINGS_PAGE)
 
     def events_changed(self):
         self.events.events_changed()
@@ -102,6 +107,11 @@ class SettingsPages:
         tick = ttk.Checkbutton(page, text=text, variable=var, takefocus=0, command=lambda: self.plugin.change(**{setting: var.get()}))
         tick.pack(anchor="w", pady=(0, 4))
         return tick
+
+    def _elsewhere(self, page, about):
+        """What's on the page Settings."""
+        self._note(page, about, width=290)
+        ttk.Button(page, text="Settings…", takefocus=0, command=self.open_settings).pack(anchor="w", pady=(8, 0))
 
     def _add_buttons(self, page, what, add, examples, use):
         row = ttk.Frame(page)
@@ -187,10 +197,8 @@ class SettingsPages:
         left, right = self._halves(page)
         self._head(left, "FROM CHAT")
         self.from_chat = self._note(left, "", width=290)
-        self._head(right, "AGAINST SPAM, FOR MY OWN")
-        self._tick(right, "wait_together", "One wait for everybody, not per viewer")
-        self._tick(right, "mods_free", "Mods and you never wait")
-        self._tick(right, "live_commands", "Only while I'm streaming")
+        self._head(right, "FOR ALL MY OWN")
+        self._elsewhere(right, "Who has to wait, and only while you're streaming.")
         low = ttk.Frame(page)
         low.pack(side="bottom", fill="x")
         row = self.command_buttons = self._add_buttons(low, "command", lambda: self.edit_command(new_command("")), COMMANDS, self._example)
@@ -329,19 +337,8 @@ class SettingsPages:
     def _timers(self, page):
         self._connection(page)
         left, right = self._halves(page)
-        self._head(left, "ALL TIMERS")
-        self._tick(left, "live_timers", "Only while I'm streaming")
-        self._tick(left, "not_away", "Not during “Starting soon…” and “Break…”")
-        row = ttk.Frame(left)
-        row.pack(anchor="w")
-        self._tick(row, "keep_apart", "Never two within").pack_configure(side="left")
-        self.apart = ttk.Combobox(row, state="readonly", width=11, values=[f"{n} minutes" for n in APART])
-        self.apart.pack(side="left", padx=8)
-
-        def chosen(event):
-            self.apart.selection_clear()
-            self.plugin.change(apart=APART[self.apart.current()])
-        self.apart.bind("<<ComboboxSelected>>", chosen)
+        self._head(left, "FOR ALL TIMERS")
+        self._elsewhere(left, "When they're silent, and how far apart they stay.")
         self._head(right, "HOW IT WORKS")
         self._note(right, "A timer waits until viewers have chatted, so it never talks to an empty room. Your own messages and those of other "
                           "bots don't count. The time starts when your stream does.", width=290)
@@ -423,7 +420,7 @@ class SettingsPages:
         self.rewards.refresh(text, color)
         self.alerts.refresh()
         self.events.refresh()
-        self.league.refresh()
+        self.all.refresh()
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):
             self.cards[index].configure(text=f"{len([i for i in settings[name] + (plugin.standard.list if name == 'commands' else []) if i['on']])} on")
@@ -432,6 +429,5 @@ class SettingsPages:
             f"Sound effects: the sounds ({'on' if plugin.player is not None else 'off, or older than 1.1.0'})",
             f"OBS overlay: the alerts ({'on' if plugin.obs_alerts is not None else 'off'}), and what happens in OBS "
             f"({'connected' if plugin.effects is not None and plugin.effects.connected else 'not connected' if plugin.effects else 'off, or older than 1.6.0'})")))
-        self.apart.set(f"{settings['apart']} minutes")
         self._fill_commands()
         self.time_passed()

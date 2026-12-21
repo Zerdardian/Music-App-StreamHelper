@@ -782,7 +782,7 @@ class StandardEditor(Editor):
             for n, (typed, about) in enumerate(them[key]):
                 ttk.Label(table, text=name + typed).grid(row=n, column=0, sticky="nw", padx=(0, 14), pady=(0, 3))
                 ttk.Label(table, text=about, style="Muted.TLabel", wraplength=LEFT - 185, justify="left").grid(row=n, column=1, sticky="nw", pady=(0, 3))
-        text = ("Your Riot ID and your key are on the page League of Legends. " + (
+        text = ("Your Riot ID and your key are on the page Settings, under League of Legends. " + (
             "Without a Riot ID there, it needs a name. Answers are kept for a minute." if key in them else "It's always about you."))
         ttk.Label(left, style="Muted.TLabel", text=text, wraplength=LEFT - 10, justify="left").pack(anchor="w", pady=(8 if key in them else 14, 0))
 

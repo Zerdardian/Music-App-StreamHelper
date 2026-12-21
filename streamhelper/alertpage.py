@@ -10,9 +10,6 @@ from .textbox import entry
 
 ORANGE, GREEN, YELLOW = "#e0a030", "#1db954", "#f2b84b"
 WIDTH = 600
-RULES = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…” and show them after"),
-         ("together", "A raid or many gifts count as one alert"), ("automod", "Don't show names that Twitch's AutoMod stops"),
-         ("softer", "Make the music softer meanwhile"), ("sounds_here", "Also show the sounds of Sound effects here"))
 ALSO = {"say": "Say", "sound": "Sound", "alert": "Alert", "if": "If", "var": "Variable", "next": "Music", "wait": "Wait",
         "count": "Count", "set": "Count"}
 
@@ -71,14 +68,10 @@ class AlertsPage:
         for n, kind in enumerate(KINDS, 1):
             self.rows[kind] = self._row(table, n, kind)
 
-        ticks = ttk.Frame(page)
-        ticks.pack(fill="x", pady=(14, 0))
-        ticks.columnconfigure((0, 1), weight=1, uniform="half")
-        self.rule_vars = {}
-        for n, (name, text) in enumerate(RULES):
-            var = self.rule_vars[name] = tk.BooleanVar(self.win, self.alerts.rule(name))
-            ttk.Checkbutton(ticks, text=text, variable=var, takefocus=0, command=lambda name=name, var=var: self.alerts.change_rule(name, var.get())
-                            ).grid(row=n // 2, column=n % 2, sticky="w", pady=(0, 4))
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(14, 0))
+        ttk.Button(row, text="Settings…", takefocus=0, command=pages.open_settings).pack(side="left")
+        ttk.Label(row, style="Muted.TLabel", text="For all alerts: one after another, softer music, during a break…").pack(side="left", padx=10)
         note = tk.Frame(page, bg=c["PANEL"])
         note.pack(fill="x", pady=(10, 0))
         tk.Frame(note, bg=c["ACCENT"], width=3).pack(side="left", fill="y")
@@ -178,9 +171,6 @@ class AlertsPage:
             self.needs.pack(fill="x", pady=(0, 10), before=self.needs.master.winfo_children()[1])
         else:
             self.needs.pack_forget()
-        for name, var in self.rule_vars.items():
-            if var.get() != alerts.rule(name):
-                var.set(alerts.rule(name))
         focused = self.win.focus_get()
         for kind, row in self.rows.items():
             one = alerts.get(kind)
