@@ -15,6 +15,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - Rewards: all rewards on your channel are in one list, for channel points and for Bits. Song requests, skipping, sounds, and the
   Power-ups you made on Twitch yourself. Change their name, price, cooldown, how often they can be used in a stream, their
   description and what they say, and add things that happen after they worked.
+- A reward for channel points can get more expensive each time it's used, also one that plays a sound or requests a song: by a number of
+  points or a percentage, up to the most you choose. It goes back to its normal price with a new stream, or some minutes after the last use.
 - Make your own rewards, for points or Bits: they do the same things as a command, and viewers can type something with them.
 - A reward can wait until you say that it's done, such as “Pick my shirt”. Those are on the page Rewards and in a new block for the
   player's window, with Done and Points back. They wait on Twitch too, so closing the player is fine.

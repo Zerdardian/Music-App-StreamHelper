@@ -8,6 +8,7 @@ from .actions import Run, new_item
 from .editor import LEFT, WAITS, Choice, Editor, StandardEditor
 from .editor import MENU as ACTIONS
 from .rewards import LEAST_BITS, LONGEST_ABOUT, LONGEST_NAME, MOST_BITS, MOST_POINTS
+from .rising import BACK, about as prices
 from .textbox import TextBox, entry
 from .textcard import COLOR, TextCard
 from .words import ALWAYS, REWARD, SOUND, VIEWER
@@ -68,15 +69,17 @@ class RewardEditor(Editor):
             self.kind.pack(side="right")
         else:
             ttk.Label(row, text=KIND[one["bits"]], width=13).pack(side="right")
-        self.price = entry(self.colors, row, str(one["price"]), 9)
+        self.price = entry(self.colors, row, str(self.rewards.rising.normal(one)), 9)
         self.price.pack(side="right", padx=8, ipady=3)
-        self.cooldown = self.most = self.who = self.about = None
+        self.cooldown = self.most = self.who = self.about = self.rises = None
         if self.owner == "linked":
             for box in (self.name, self.price):
                 box.configure(state="disabled")
             ttk.Label(page, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="You made this one on Twitch, so you change its name, price "
                       "and cooldown there, and the player can't pause it.").pack(anchor="w", pady=(4, 0))
             return
+        if self.kind is not None or not one["bits"]:
+            self._rising(page)
         self.cooldown = Choice(self._row(page, "Cooldown"), COOLDOWNS, one["cooldown"], 23, unknown=lambda n: f"{n} seconds")
         self.most = Choice(self._row(page, "Per stream"), TIMES, one["most"], 23, unknown=lambda n: f"{n} times")
         for box in (self.cooldown, self.most):
@@ -95,9 +98,61 @@ class RewardEditor(Editor):
             ttk.Checkbutton(page, text="Viewers type something with it", variable=self.asks, takefocus=0, command=self._other_kind).pack(anchor="w")
             self._other_kind()
 
+    def _rising(self, page):
+        """Does it get more expensive each time? (Not for Bits.)"""
+        one, rising = self.item, self.rewards.rising
+        rise = rising.of(one["id"]) or {}
+        self.rise_box = ttk.Frame(page)
+        self.rise_box.pack(fill="x")
+        self.rises = tk.BooleanVar(self.win, bool(rise))
+        self.rise_tick = ttk.Checkbutton(self.rise_box, text="More expensive each time it's used", variable=self.rises, takefocus=0,
+                                         command=self._show_rise)
+        self.rise_tick.pack(anchor="w", pady=(0, 7))
+        self.rise_rows = ttk.Frame(self.rise_box, padding=(22, 0, 0, 0))
+        row = self._row(self.rise_rows, "Goes up by")
+        self.percent = Choice(row, {False: "points", True: "%"}, rise.get("percent", False), 7, self._show_rise)
+        self.percent.pack(side="right")
+        self.add = entry(self.colors, row, str(rise.get("add", 50)), 9)
+        self.add.pack(side="right", padx=8, ipady=3)
+        row = self._row(self.rise_rows, "Never more than")
+        self.top = entry(self.colors, row, str(rise.get("top") or ""), 9)
+        self.top.pack(side="right", ipady=3)
+        self.back = Choice(self._row(self.rise_rows, "Goes back"), BACK, rise.get("back", 0), 23, unknown=lambda n: f"{n} minutes after the last")
+        self.back.pack(side="right")
+        self.rise_note = ttk.Label(self.rise_rows, style="Muted.TLabel", wraplength=LEFT - 34, justify="left")
+        self.rise_note.pack(anchor="w", pady=(0, 7))
+        for box in (self.price, self.add, self.top):
+            box.bind("<KeyRelease>", self._show_rise, add="+")
+        self._show_rise()
+
+    @staticmethod
+    def _number(box):
+        return min(int("".join(c for c in box.get() if c in "0123456789")[:9] or 0), MOST_POINTS)
+
+    def _rise(self):
+        """As it's chosen now, or None."""
+        if self.rises is None or not self.rises.get() or self.kind is not None and self.kind.value:
+            return None
+        return {"add": self._number(self.add), "percent": self.percent.value, "top": self._number(self.top), "back": self.back.value}
+
+    def _show_rise(self, event=None):
+        if self.kind is not None and self.kind.value:
+            self.rise_box.pack_forget()
+            return
+        if not self.rise_box.winfo_manager():
+            self.rise_box.pack(fill="x", after=self.price.master)
+        rise, price, rising, one = self._rise(), self._number(self.price), self.rewards.rising, self.item
+        if rise is None:
+            self.rise_rows.pack_forget()
+            return
+        self.rise_rows.pack(fill="x")
+        self.rise_note.configure(text=(f"{prices(rise, price)}" if price and rise["add"] else "") + (
+            f"   (now {one['price']})" if rising.is_up(one) else ""))
+
     def _other_kind(self):
         """Power-ups have no description: only what's asked."""
         bits, asks, box = self.kind.value, self.asks.get(), self.about.box
+        self._show_rise()
         self.about_label.configure(text="Description" if not bits else "What they have to type" if asks else "Power-ups have no description on Twitch")
         off = bits and not asks
         box.configure(state="disabled" if off else "normal", fg=self.colors["MUTED" if off else "FG"])
@@ -182,7 +237,7 @@ class RewardEditor(Editor):
         digits = "".join(c for c in self.price.get() if c in "0123456789")[:9]
         price = int(digits or 0) and max(LEAST_BITS if bits else 1, min(int(digits), MOST_BITS if bits else MOST_POINTS))
         now = {"do": do, "name": " ".join(self.name.get().split())[:LONGEST_NAME], "price": price, "cooldown": self.cooldown.value,
-               "most": self.most.value}
+               "most": self.most.value, "rise": self._rise()}
         about = " ".join(self.about.box.get("1.0", "end").split())[:LONGEST_ABOUT] if self.about is not None else ""
         if not self.owner:
             return {**now, "bits": bits, "about": about, "asks": self.asks.get(), "waits": self.waits.get()}
@@ -196,6 +251,11 @@ class RewardEditor(Editor):
         bits = now.get("bits", self.item["bits"])
         if not now["price"]:
             return f"How many {'Bits' if bits else 'points'} does it cost?"
+        rise = now["rise"]
+        if rise is not None and not rise["add"]:
+            return "How much more expensive does it get each time?"
+        if rise is not None and rise["top"] and rise["top"] <= now["price"]:
+            return "“Never more than” has to be higher than the price."
         if not self.owner and bits != self.item["bits"] and any(w["reward"] == self.item["id"] for w in self.rewards.waiting):
             return "Somebody who used it is still waiting for you: press Done or Points back first."
         if not self.owner and not self.cards and not now["waits"]:

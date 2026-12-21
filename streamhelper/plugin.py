@@ -59,6 +59,7 @@ DEFAULTS = {
     "live_timers": True,
     "rewards": [],              # see rewards.py
     "after_rewards": {},        # what else happens after those of other plugins
+    "rising": {},               # the ones that get more expensive, see rising.py
     "variables": {},            # see variables.py
     "vars_reset": False,        # back to their start with a new stream
     "reward_rules": {},         # when they're paused, if it's different from RULES there
@@ -83,7 +84,7 @@ class StreamHelper:
         self._last = {}                 # texts -> the one that was picked the last time
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
-                         "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {},
+                         "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -96,6 +97,8 @@ class StreamHelper:
         self.keywords = Keywords(self)
         self.timers = Timers(self)
         self.rewards_list = Rewards(self)
+        self._closing = False           # is the whole player closing?
+        api.on("app_closing", lambda: setattr(self, "_closing", True))
         self._look()
 
     def save(self):
@@ -305,6 +308,7 @@ class StreamHelper:
             if live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED:
                 self.counters.new_stream()
                 self.variables.new_stream()
+                self.rewards_list.rising.new_stream()
             self.settings["live_at"] = time.time()
             self.save()
         if self.page is not None:
@@ -316,6 +320,8 @@ class StreamHelper:
         return self.page
 
     def close(self):
+        if not self._closing:           # (without us nothing would make them cheaper again)
+            self.rewards_list.rising.look_again(everything=True)
         if self._save:
             self.save()
         self.alert_list.close()

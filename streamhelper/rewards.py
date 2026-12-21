@@ -14,6 +14,7 @@ import time
 
 from .actions import Run, every, new_item
 from .obscard import needs_obs
+from .rising import Rising
 
 FROM = {"twitch": "Songs", "soundeffects": "Sounds", "linked": "From Twitch"}
 LONGEST_NAME, LONGEST_ABOUT = 45, 200           # what Twitch allows
@@ -37,6 +38,7 @@ def ago(seconds):
 class Rewards:
     def __init__(self, plugin):
         self.plugin, self.api = plugin, plugin.api
+        self.rising = Rising(self)
         self._closed = None             # which are paused, the last time we looked
 
     # ------------------------------------------------------------ the list
@@ -101,6 +103,9 @@ class Rewards:
     def change(self, one, now):
         """One of another plugin, or made on Twitch. now: what was chosen in its window."""
         do, plays = now.pop("do"), now.get("plays")
+        if one["owner"] != "linked":
+            one = self.get(one["id"]) or one        # (it can have become more expensive while the window was open)
+            now["price"] = self.rising.choose(one, now["price"], now.pop("rise", None))
         if one["owner"] == "linked":
             if self.player is not None and plays is not None and plays != one["plays"]:
                 self.player.link(one["key"], plays)
@@ -115,14 +120,19 @@ class Rewards:
         self.plugin.changed()
 
     def keep(self, item):
-        """A new one of the user's own, or a changed one."""
-        self.plugin.keep("rewards", {**item, "changed": True})
+        """A new one of the user's own, or a changed one. rise: see Rising.choose()."""
+        item = {**item, "changed": True}
+        if "rise" in item:
+            rise = item.pop("rise")
+            item["price"] = self.rising.choose(self.plugin.item(item["id"]) or item, item["price"], rise)
+        self.plugin.keep("rewards", item)
         self.sync(item["id"])
 
     def reset(self, one):
         """One of the Twitch plugin, as it was when it was new."""
         owner = self.owner("twitch")
         self.after.pop(one["id"], None)
+        self.rising.forget(one["id"])
         owner.change_reward(one["key"], **owner.standard_reward(one["key"]))
         for _, them in owner.text_groups(one["key"]):
             for tid, _ in them:
@@ -130,6 +140,7 @@ class Rewards:
         self.plugin.changed()
 
     def remove(self, one):
+        self.rising.forget(one["id"])
         if "owner" in one:
             self.after.pop(one["id"], None)
             self.owner(one["owner"]).remove_reward(one["key"])
@@ -206,6 +217,7 @@ class Rewards:
 
     def look_again(self):
         """Do some have to be paused, or opened again? (Every second.)"""
+        self.rising.look_again()
         closed = self.closed()
         if closed != self._closed:
             before, self._closed = self._closed, closed
@@ -290,6 +302,8 @@ class Rewards:
             self._run(item, use["user"], typed, item["name"], bits or item["price"], bits)
         if not bits and not item["waits"]:
             answer("", True)
+        if not use.get("late"):
+            self.rising.used(iid)
 
     def linked_used(self, twitch_id, use):
         item = self.after.get("linked:" + twitch_id)
@@ -302,6 +316,7 @@ class Rewards:
         one = self.get(f"{owner}:{key}") if item and item["do"] else None
         if one is not None:
             self._run(item, use["user"], use.get("typed", use.get("text", "")), one["name"], one["price"], one["bits"], values)
+        self.rising.used(f"{owner}:{key}")
 
     def _run(self, item, user, typed, name, price, bits, values=None):
         points = self.plugin.twitch.points_name() if self.plugin.twitch is not None else ""

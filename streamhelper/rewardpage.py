@@ -68,7 +68,7 @@ class RewardsPage:
             about = one["about"] if owner else ""       # (of an own one, that's the description)
             rows.append((FROM[owner] if owner else "My own", "bits" if one["bits"] else "points", {
                 "id": one["id"], "on": one["on"], "color": label[1], "cross": owner not in ("twitch", "linked"), "tick": owner != "linked", "cells": [
-                    one["name"], about or does(one), f"{'◆' if one['bits'] else '★'} {one['price']}", short_time(one["cooldown"]), [label, *chips]]}))
+                    one["name"], about or does(one), f"{'◆' if one['bits'] else '★'} {one['price']}" + " ↑" * (one["id"] in self.rewards.rising.all), short_time(one["cooldown"]), [label, *chips]]}))
         self.table.fill(self.filter.rows(rows))
 
     def refresh(self, text, color):
