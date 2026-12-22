@@ -8,6 +8,7 @@ from tkinter import messagebox, ttk
 from . import webhook
 from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, PICKS, TESTS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, WHO, games, word, words
+from .timers import BEFORE, WHEN, when as timer_when
 from .keywords import NOT, sentences
 from .chatcard import ChatCard
 from .modcard import ModCard, mod_problem
@@ -692,17 +693,43 @@ class TimerEditor(Editor):
     def _starts(self, page):
         item = self.item
         self.name = self._field(page, "Name", item["name"])
-        self.every = Choice(self._row(page, "Every"), {n: f"{n} minutes" for n in EVERY}, item["every"], 23, unknown=lambda n: f"{n} minutes")
-        self.after = Choice(self._row(page, "After at least"), {n: f"{n} messages in chat" if n else "No minimum" for n in AFTER},
+        self.when = Choice(self._row(page, "When"), WHEN, timer_when(item), 23, self._when_chosen)
+        self.when.pack(side="right")
+        self._every_rows = [self._row(page, "Every"), self._row(page, "After at least")]
+        self.every = Choice(self._every_rows[0], {n: f"{n} minutes" for n in EVERY}, item["every"], 23, unknown=lambda n: f"{n} minutes")
+        self.after = Choice(self._every_rows[1], {n: f"{n} messages in chat" if n else "No minimum" for n in AFTER},
                             item["after"], 23, unknown=lambda n: f"{n} messages in chat")
         for box in (self.every, self.after):
             box.pack(side="right")
         self.requests = tk.BooleanVar(self.win, item["requests"])
-        ttk.Checkbutton(page, text="Only while song requests are open", variable=self.requests, takefocus=0).pack(anchor="w", pady=(2, 0))
+        self._every_rows.append(ttk.Checkbutton(page, text="Only while song requests are open", variable=self.requests, takefocus=0))
+        self._ads_row = self._row(page, "How long before")
+        self.before = Choice(self._ads_row, {n: f"{n} minute{'s' * (n != 1)}" for n in BEFORE}, item.get("before", 1), 23)
+        self.before.pack(side="right")
+        self._when_note = ttk.Label(page, style="Muted.TLabel", wraplength=330, justify="left")
+        self._place = ttk.Frame(page)           # (where the rows go back)
+        self._place.pack(fill="x")
+        self._when_chosen()
+
+    def _when_chosen(self):
+        kind = self.when.value
+        for row in (*self._every_rows, self._ads_row, self._when_note):
+            row.pack_forget()
+        if kind == "every":
+            for row in self._every_rows:
+                row.pack(fill="x", pady=(0, 7), before=self._place) if not isinstance(row, ttk.Checkbutton) else row.pack(anchor="w", pady=(2, 0), before=self._place)
+        elif kind == "ads":
+            self._ads_row.pack(fill="x", pady=(0, 7), before=self._place)
+        self._when_note.configure(text={"start": "Once, when Twitch says your stream started (not when the player starts during a stream).",
+                                   "end": "Once, when Twitch says your stream ended.",
+                                   "ads": "Twitch says when its next ad comes. Use {minutes} (how long until it) and {length} (how long it takes). "
+                                          "The tool Chat shows it coming, with Snooze."}.get(kind, ""))
+        if kind != "every":
+            self._when_note.pack(anchor="w", pady=(6, 0), before=self._place)
 
     def _started(self):
-        return {"name": " ".join(self.name.get().split())[:40], "every": self.every.value, "after": self.after.value,
-                "requests": bool(self.requests.get())}
+        return {"name": " ".join(self.name.get().split())[:40], "when": self.when.value, "every": self.every.value, "after": self.after.value,
+                "requests": bool(self.requests.get()), "before": self.before.value}
 
     def _problem(self, now):
         return super()._problem(now) if now["name"] else "Type a name for this timer."

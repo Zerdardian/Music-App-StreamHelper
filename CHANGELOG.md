@@ -2,6 +2,17 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.2.0** (2026-12-23)
+- Timers can go when your stream starts, when it ends, or before an ad: “When” in the window of a timer. Before an ad, use
+  {minutes} (until it) and {length} (how long it takes). The tool Chat shows an ad coming, with Snooze. Twitch asks you to allow
+  seeing and snoozing ads the next time you log in.
+- Stream Together (a shared chat), in Settings: “My bot's answers are seen in all chats” and “Viewers in the other chats can use
+  my commands”. Both off at first. Viewers of other chats are ordinary viewers here, and moderation never acts on them.
+- !nowplaying for mods: turns “Tell chat when a new song starts” off and on again (or !nowplaying on, !nowplaying off).
+- For the Stream Deck plugin 1.8: Plugin Action (your commands, such as !clip, Skip what is read, Stop all reading, Pause
+  everything, Snooze the next ad, Shield), Skip What Is Read and Pause Everything.
+- Needs Music Player 1.21.5 for the shared chat, ads and !nowplaying.
+
 **1.1.0** (2026-12-22)
 - Read aloud, with the voices of Windows: Add… › Read aloud, in a command, reward, timer or alert, such as
   “{user} says: {text}”. Nothing is read by itself. One message at a time; the music gets softer while it reads.

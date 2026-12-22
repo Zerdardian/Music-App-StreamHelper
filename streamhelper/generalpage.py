@@ -12,6 +12,7 @@ HALF = 290                      # pixels of text in a column
 ALERTS = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…”, for after it"),
           ("together", "A raid or many gifts count as one alert"), ("automod", "Don't show names that AutoMod stops"),
           ("softer", "Make the music softer meanwhile"), ("sounds_here", "Also show the sounds of Sound effects"))
+SHARED = (("everywhere", "My bot's answers are seen in all chats"), ("commands", "Viewers in the other chats can use my commands"))
 EVENTS = (("keep", "Keep the last 500, also when closed"), ("rewards", "Also rewards and sounds"), ("commands", "Also commands in chat"))
 
 
@@ -78,6 +79,10 @@ class AllSettings:
         self._ticks(right, self.plugin.alert_list, ALERTS)
         pages._head(right, "THE LIST OF EVENTS", 20)
         self._ticks(right, self.plugin.event_log, EVENTS)
+        pages._head(right, "STREAM TOGETHER (A SHARED CHAT)", 20)
+        self._ticks(right, Shared(self.plugin), SHARED)
+        pages._note(right, "Off: answers stay in your own chat (Twitch needs a Client secret for that, see the plugin Twitch), and other "
+                           "chats' messages are only shown. Viewers of other chats are ordinary viewers here, and moderation never acts on them.", width=HALF)
 
     def _ticks(self, page, owner, rules):
         for name, text in rules:
@@ -92,3 +97,19 @@ class AllSettings:
                 var.set(owner.rule(name))
         self.apart.set(f"{self.plugin.settings['apart']} minutes")
         self.league.refresh()
+
+
+class Shared:
+    """The rules of the plugin Twitch about a shared chat (it sends the messages), as rule() and change_rule()."""
+
+    def __init__(self, plugin):
+        self.plugin = plugin
+
+    def rule(self, name):
+        twitch = self.plugin.twitch
+        return bool(twitch.shared_rule(name)) if hasattr(twitch, "shared_rule") else False
+
+    def change_rule(self, name, on):
+        twitch = self.plugin.twitch
+        if hasattr(twitch, "change_shared_rule"):
+            twitch.change_shared_rule(name, bool(on))

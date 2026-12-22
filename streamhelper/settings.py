@@ -21,7 +21,7 @@ from .rewardpage import RewardsPage
 from .rewards import ago
 from .words import var_name
 from .table import Filter, Table
-from .timers import new_timer
+from .timers import how_often, new_timer, when as timer_when
 
 PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Chat", "Moderation", "Settings")
 OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, CHAT_PAGE, MOD_PAGE, SETTINGS_PAGE = range(9)
@@ -434,7 +434,7 @@ class SettingsPages:
         self.timer_table = Table(self.colors, page, [("NAME", 110), ("EVERY", 62), ("AFTER", 68), ("WHAT IT SAYS", 0), ("ALSO", 70),
                                                      ("NEXT", 112)], 120, self._toggle,
                                  lambda iid: self.edit_timer(self.plugin.item(iid)), self._remove,
-                                 "No timers yet. A timer says something in chat by itself, such as the link of your Discord.")
+                                 "No timers yet. A timer says something in chat by itself, such as the link of your Discord, or when your stream starts or ends, or before an ad.")
         self.timer_table.frame.pack(fill="both", expand=True)
 
     def edit_timer(self, timer):
@@ -468,7 +468,7 @@ class SettingsPages:
         self.alerts.time_passed()
         self.chat.time_passed()
         self.timer_table.fill([{"id": t["id"], "on": t["on"], "cells": [
-            t["name"], f"{t['every']} min", f"{t['after']} msg" if t["after"] else "–", says(t), chips(t), self.plugin.timers.next(t)]}
+            t["name"], how_often(t), f"{t['after']} msg" if t["after"] and timer_when(t) == "every" else "–", says(t), chips(t), self.plugin.timers.next(t)]}
             for t in self.plugin.settings["timers"]])
 
     def _show_needs(self):

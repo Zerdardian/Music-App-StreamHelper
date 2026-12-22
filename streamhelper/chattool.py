@@ -8,6 +8,7 @@ from .chatview import SIZES, ChatView
 from .editor import Choice
 from .textbox import entry
 
+SHOW_AD = 5 * 60                # seconds before an ad that it's shown
 SIDE, BOTH = 250, 720           # pixels: the width of the right side, and from what width there's room for it
 SHOW = (("events", "Subs, follows, raids and Bits"), ("time", "Time"), ("tool_badges", "Badges"), ("bot", "Commands and what the bot says"),
         ("gone", "Deleted messages, crossed out"))
@@ -65,6 +66,13 @@ class ChatTool:
         self.read_now.pack(side="left", fill="x", expand=True)
         self.read_next = tk.Label(self.reading, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), anchor="w", justify="left")
         self.reader.shows.append(self)
+        # an ad that's coming (see ads.py)
+        self.ad_row = tk.Frame(self.main, bg=c["PANEL"], padx=12, pady=6)
+        self.snooze = ttk.Button(self.ad_row, text="Snooze", takefocus=0, command=lambda: plugin.ads.snooze(self.tell))
+        self.snooze.pack(side="right")
+        self.ad_text = tk.Label(self.ad_row, bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10), anchor="w")
+        self.ad_text.pack(side="left", fill="x", expand=True)
+        plugin.ads.shows.append(self)
 
         self.view = ChatView(plugin, self.main, lambda: self.api.colors()["BG"], self)
         self.view.frame.pack(fill="both", expand=True)
@@ -88,7 +96,24 @@ class ChatTool:
         self.seen = False
         if self in self.reader.shows:
             self.reader.shows.remove(self)
+        if self in self.plugin.ads.shows:
+            self.plugin.ads.shows.remove(self)
         self.view.close()
+
+    def ads_changed(self):
+        ads = self.plugin.ads
+        left = ads.left()
+        if left is None or left > SHOW_AD:
+            if self.ad_row.winfo_ismapped():
+                self.ad_row.pack_forget()
+            return
+        minutes, seconds = divmod(int(left), 60)
+        length = f" · {ads.seconds} seconds" if ads.seconds else ""
+        self.ad_text.configure(text=f"📺  An ad in {minutes}:{seconds:02d}{length}")
+        self.snooze.configure(text=f"Snooze ({ads.snoozes} left)")
+        self.snooze.state(["!disabled" if ads.snoozes else "disabled"])
+        if not self.ad_row.winfo_ismapped():
+            self.ad_row.pack(fill="x", pady=(0, 8), before=self.view.frame)
 
     def reading_changed(self):
         """What's read aloud is different."""

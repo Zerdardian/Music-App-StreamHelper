@@ -48,7 +48,7 @@ class StreamCommands:
         self.last_clip = None           # {"link", "title", "at": time.monotonic()}, for during the wait
         self.does = {"add": self._change("add"), "edit": self._change("edit"), "delete": self._change("delete"), "break": self._break,
                      "clip": self._clip, "title": self._title, "game": self._game, "uptime": self._uptime, "followage": self._followage,
-                     "accountage": self._accountage, "permit": self._permit, "skiptts": self._skiptts, "dice": self._dice, "ball": self._ball,
+                     "accountage": self._accountage, "permit": self._permit, "skiptts": self._skiptts, "nowplaying": self._nowplaying, "dice": self._dice, "ball": self._ball,
                      "so": self._so, "pause": self._pause, "play": self._play, "volume": self._volume,
                      "quote": lambda *asked: plugin.quotes.typed(*asked), "ask": lambda *asked: plugin.questions.typed(*asked),
                      "poll": lambda *asked: plugin.polls.typed_poll(*asked), "endpoll": lambda *asked: plugin.polls.typed_end(*asked),
@@ -107,6 +107,22 @@ class StreamCommands:
             return
         reader.skip()
         reply("", True)                         # (no answer: the chat stays quiet)
+
+    def _nowplaying(self, rest, message, reply):
+        """!nowplaying, !nowplaying on or !nowplaying off: does chat hear about each new song (the plugin Twitch's setting)?"""
+        twitch = self.plugin.twitch
+        if not hasattr(twitch, "change_announce"):
+            return                              # (the plugin Twitch is older than 1.9.0)
+        now = twitch.announce
+        word = rest.split()[0].casefold() if rest else ""
+        on = True if word == "on" else False if word == "off" else now == "off"
+        if on and now == "off":
+            twitch.change_announce(self.plugin.settings.get("announce_was") or "live")
+        elif not on and now != "off":
+            self.plugin.settings["announce_was"] = now
+            self.plugin.save_soon()
+            twitch.change_announce("off")
+        reply("on" if on else "off", True)
 
     # ------------------------------------------------------------ about the stream
     def _clip(self, rest, message, reply):

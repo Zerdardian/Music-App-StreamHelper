@@ -1,16 +1,29 @@
 """What happens by itself while streaming. A timer is an item (see actions.py) with "name", "every" (minutes), "after" (how
-many messages chat needs to have first) and "requests" (only while song requests are open)."""
+many messages chat needs to have first) and "requests" (only while song requests are open). "when" says when it goes: "every" those
+minutes, "start" when the stream starts, "end" when it ends, or "ads" "before" minutes before an ad (see ads.py)."""
 
 import time
 
 from .actions import Run, new_item
 
 STEP = 2000                     # ms
+WHEN = {"every": "Every … minutes", "start": "When the stream starts", "end": "When the stream ends", "ads": "Before an ad"}
+BEFORE = (1, 2, 3, 5)           # minutes before an ad
 BOTS = {"nightbot", "streamelements", "streamlabs", "moobot", "fossabot", "wizebot", "streamerbot", "soundalerts"}
 
 
 def new_timer(name, *actions, **values):
-    return new_item(**{"name": name, "every": 30, "after": 10, "requests": False, "do": list(actions), **values})
+    return new_item(**{"name": name, "when": "every", "every": 30, "after": 10, "requests": False, "before": 1, "do": list(actions), **values})
+
+
+def when(timer):
+    return timer.get("when", "every")
+
+
+def how_often(timer):
+    """For the list."""
+    kind = when(timer)
+    return {"start": "At the start", "end": "At the end", "ads": f"{timer.get('before', 1)} min before ads"}.get(kind) or f"{timer['every']} min"
 
 
 class Timers:
@@ -37,6 +50,21 @@ class Timers:
             self._heard[timer["id"]] = 0
 
     # ------------------------------------------------------------ when
+    def stream_started(self):
+        self._go("start")
+
+    def stream_ended(self):
+        self._go("end")
+
+    def ad_soon(self, minutes, values):
+        """An ad starts in minutes (see ads.py): those that go that many minutes before it."""
+        self._go("ads", lambda timer: timer.get("before", 1) == minutes, values)
+
+    def _go(self, kind, also=lambda timer: True, values=None):
+        for timer in self.list:
+            if timer["on"] and when(timer) == kind and also(timer):
+                Run(self.plugin, timer, values=values).start()
+
     def why_off(self):
         """Why no time runs now, or ""."""
         settings = self.plugin.settings
@@ -68,6 +96,10 @@ class Timers:
 
     def next(self, timer):
         """In words, when it goes."""
+        kind = when(timer)
+        if kind != "every":
+            return "off" if not timer["on"] else self.plugin.ads.next_words() if kind == "ads" else (
+                "when you go live" if kind == "start" else "when it ends")
         why = "off" if not timer["on"] else self.why_off()
         if why:
             return why
@@ -83,7 +115,7 @@ class Timers:
         if self.why_off() in ("paused", "when you're live"):
             self.restart()                      # (their time starts when the stream does)
         elif not self.why_off() and self._apart() <= 0:
-            ready = [(self._left(timer), n, timer) for n, timer in enumerate(self.list) if timer["on"]]
+            ready = [(self._left(timer), n, timer) for n, timer in enumerate(self.list) if timer["on"] and when(timer) == "every"]
             ready = [one for one in sorted(ready, key=lambda one: one[:2]) if one[0] <= 0 and not self._why_not(one[2])]
             for _, _, timer in ready[:1 if self.plugin.settings["keep_apart"] else None]:
                 self.restart(timer)
