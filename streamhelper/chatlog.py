@@ -281,6 +281,7 @@ class ChatLog:
     def take_away(self, why, mid="", user_id="", everything=False):
         """Messages aren't in the chat any more: this one, all of a viewer, or all."""
         self.plugin.questions.gone(mid, user_id)
+        self.plugin.read_aloud.take_away(mid, user_id, everything)
         for row in self.rows:
             if not row["event"] and not row["gone"] and (everything or mid and row["id"] == mid or user_id and row["user_id"] == user_id):
                 row["gone"] = why
@@ -476,7 +477,7 @@ class ChatLog:
     # ------------------------------------------------------------ in a command or reward (see actions.py)
     def needs(self):
         """(AutoMod is asked about what they typed.)"""
-        return {AUTOMOD} if any(action["do"] == "chat_ask" or action["do"] in ("chat_mark", "chat_one") and action["message"] == "text" for item in self.plugin.doers
+        return {AUTOMOD} if any(action["do"] in ("chat_ask", "read") or action["do"] in ("chat_mark", "chat_one") and action["message"] == "text" for item in self.plugin.doers
                                 for action in every(item.get("do", ()))) else set()
 
     def missing(self, action):

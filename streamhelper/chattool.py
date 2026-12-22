@@ -54,12 +54,25 @@ class ChatTool:
         self.box.bind("<Return>", lambda e: self.send())
         self.told = ttk.Label(low, style="Muted.TLabel", wraplength=420, justify="left")
 
+        # on top of the chat, only while something is read aloud
+        self.reader = plugin.read_aloud
+        self.reading = tk.Frame(self.main, bg=c["PANEL"], padx=12, pady=8)
+        top = tk.Frame(self.reading, bg=c["PANEL"])
+        top.pack(fill="x")
+        ttk.Button(top, text="Stop all", takefocus=0, command=self.reader.stop_all).pack(side="right")
+        ttk.Button(top, text="Skip", takefocus=0, command=self.reader.skip).pack(side="right", padx=(0, 6))
+        self.read_now = tk.Label(top, bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10), anchor="w", justify="left")
+        self.read_now.pack(side="left", fill="x", expand=True)
+        self.read_next = tk.Label(self.reading, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), anchor="w", justify="left")
+        self.reader.shows.append(self)
+
         self.view = ChatView(plugin, self.main, lambda: self.api.colors()["BG"], self)
         self.view.frame.pack(fill="both", expand=True)
         self._sides()
         win.bind("<Configure>", lambda e: e.widget is win and self._fit())
         self._hint()
         self.one_changed()
+        self.reading_changed()
         self._tick()
 
     # ------------------------------------------------------------ for the player (see add_tool)
@@ -73,7 +86,31 @@ class ChatTool:
 
     def closed(self):
         self.seen = False
+        if self in self.reader.shows:
+            self.reader.shows.remove(self)
         self.view.close()
+
+    def reading_changed(self):
+        """What's read aloud is different."""
+        reader, now = self.reader, self.reader.now
+        if now is None and not reader.waiting:
+            self.reading.pack_forget()
+            return
+        if now is None:
+            self.read_now.configure(text="🔊  Soon: the next one")
+        else:
+            text = now["message"] if len(now["message"]) < 90 else now["message"][:88] + "…"
+            self.read_now.configure(text=f"🔊  {now['user'] + ': ' if now['user'] else ''}{text}")
+        if reader.waiting:
+            lines = [f"{one['user'] or 'A test'}: {one['message'][:60]}" for one in reader.waiting[:3]]
+            more = len(reader.waiting) - len(lines)
+            self.read_next.configure(text=f"WAITING: {len(reader.waiting)}\n" + "\n".join(lines) + (f"\n… and {more} more" if more > 0 else ""))
+            self.read_next.pack(fill="x", pady=(6, 0))
+        else:
+            self.read_next.pack_forget()
+        self.read_now.configure(wraplength=max(200, self.main.winfo_width() - 200))
+        if not self.reading.winfo_ismapped():
+            self.reading.pack(fill="x", pady=(0, 8), before=self.view.frame)
 
     # ------------------------------------------------------------ the right side
     def _sides(self):

@@ -48,7 +48,7 @@ class StreamCommands:
         self.last_clip = None           # {"link", "title", "at": time.monotonic()}, for during the wait
         self.does = {"add": self._change("add"), "edit": self._change("edit"), "delete": self._change("delete"), "break": self._break,
                      "clip": self._clip, "title": self._title, "game": self._game, "uptime": self._uptime, "followage": self._followage,
-                     "accountage": self._accountage, "permit": self._permit, "dice": self._dice, "ball": self._ball,
+                     "accountage": self._accountage, "permit": self._permit, "skiptts": self._skiptts, "dice": self._dice, "ball": self._ball,
                      "so": self._so, "pause": self._pause, "play": self._play, "volume": self._volume,
                      "quote": lambda *asked: plugin.quotes.typed(*asked), "ask": lambda *asked: plugin.questions.typed(*asked),
                      "poll": lambda *asked: plugin.polls.typed_poll(*asked), "endpoll": lambda *asked: plugin.polls.typed_end(*asked),
@@ -99,6 +99,14 @@ class StreamCommands:
             return
         self.plugin.moderation.permit(name)
         reply("done", True, target=name)
+
+    def _skiptts(self, rest, message, reply):
+        reader = self.plugin.read_aloud
+        if reader.now is None:
+            reply("none")
+            return
+        reader.skip()
+        reply("", True)                         # (no answer: the chat stays quiet)
 
     # ------------------------------------------------------------ about the stream
     def _clip(self, rest, message, reply):

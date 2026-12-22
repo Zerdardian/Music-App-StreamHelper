@@ -2,6 +2,17 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.1.0** (2026-12-22)
+- Read aloud, with the voices of Windows: Add… › Read aloud, in a command, reward, timer or alert, such as
+  “{user} says: {text}”. Nothing is read by itself. One message at a time; the music gets softer while it reads.
+- Settings › Chat › Read aloud: the voices (Listen to each), a voice by the language of the message, always one, a random
+  one or one for each viewer, how fast and how loud. AutoMod and your rules look at it first (refused: channel points go
+  back), links and emotes are left out, “aaaaaaaa” gets short, the longest message, a wait between two, words it never says
+  and words it says another way (gg = good game).
+- The tool Chat shows what's read, with Skip and Stop all, and what waits. A timeout or a deleted message stops it at once,
+  and mods can type !skiptts.
+- “Show the message large in OBS while it's read”: it uses the source One message, large.
+
 **1.0.2** (2026-12-21)
 - A command only for a game: “Only while you play” in its window. Type a game as Twitch calls it, or more with commas between them,
   or choose the one you stream now. In other games the command and its keywords say nothing. The list shows the game with it.

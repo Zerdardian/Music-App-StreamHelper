@@ -45,3 +45,20 @@ class ChatCard:
         seconds = self._mod_choice("Goes back after", {0: "It stays so", **STAYS}, self.action["seconds"])
         self._chat_note()
         self.get = lambda: {"do": "chat_show", "show": show.value, "seconds": seconds.value}
+
+    def _read(self):
+        from .editor import Choice
+        reader, action = self.editor.plugin.read_aloud, self.action
+        voices = {"": "The usual voice", **{one["id"]: one["name"] for one in reader.voices.voices}}
+        voice = Choice(self.head, voices, action["voice"], 18, unknown=lambda v: "A voice that's gone")
+        voice.pack(side="right", padx=8)
+        row = self._row()
+        box = self._entry(row, action["text"])
+        box.pack(side="left", fill="x", expand=True, ipady=3)
+        self._note("What's read: {text} is what they typed after the command, or with the reward; {message} what they said with Bits or a resub. "
+                   "Refused by AutoMod or your rules? Then nothing is read, and channel points go back. The voices and rules are on the page Chat, "
+                   "under Read aloud.").pack(anchor="w", pady=(6, 0))
+        if not reader.voices.ready:
+            reader.when_ready(lambda: voice.winfo_exists() and voice.refill({"": "The usual voice", **{one["id"]: one["name"] for one in reader.voices.voices}}))
+        self.box, self.get = box, lambda: {"do": "read", "text": " ".join(box.get().split()) or "{text}", "voice": voice.value}
+

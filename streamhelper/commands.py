@@ -83,6 +83,7 @@ class Commands:
         self.plugin.event_log.command(command["name"], rest, message["user"])
         run = Run(self.plugin, command, message["user"], rest, message["answer"], roles=message["roles"], said=said)
         run.reply = message.get("reply")       # (the message it answers, for "The message they reply to")
+        run.mid, run.user_id, run.in_chat = message.get("id") or "", message.get("user_id") or "", True
         run.start()
 
     @staticmethod

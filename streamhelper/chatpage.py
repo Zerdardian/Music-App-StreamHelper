@@ -1,5 +1,5 @@
 """The page Chat in Settings, with tabs: Chat (how it looks in OBS, and what's in it), Emotes, and For you: what lights up in the tool, and rings (see chatlog.py
-and emotes.py)."""
+and emotes.py), and Read aloud (readpage.py)."""
 
 import os
 import tkinter as tk
@@ -11,7 +11,7 @@ from .emotes import SITES, SIZES
 from .sounds import SOUNDS
 from .textbox import TextBox, entry
 
-TABS = ("Chat", "Emotes", "For you")
+TABS = ("Chat", "Emotes", "For you", "Read aloud")
 FOR_ME = (("me_at", "@ and my name"), ("me_name", "My name without @"), ("my_words", "One of these words:"))
 RINGS_FOR = (("ping_first", "A viewer's very first message"), ("ping_questions", "A new question"), ("ping_quiet", "Every message, while chat is quiet for 5 minutes"))
 LOUD = {n: f"{n}%" for n in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)}
@@ -32,6 +32,7 @@ class ChatPage:
         self.pages, self.plugin, self.colors, self.win = pages, pages.plugin, pages.colors, pages.win
         self.log, self.tab, self.tabs, self.frames = self.plugin.chat_log, TABS[0], {}, {}
         self._ticks, self._choices, self._soon = {}, {}, {}
+        self.reading = None             # the tab Read aloud, once it's been shown (it starts the voices)
         row = ttk.Frame(page)
         row.pack(fill="x", pady=(0, 14))
         for name in TABS:
@@ -47,6 +48,9 @@ class ChatPage:
 
     def show(self, name):
         c, self.tab = self.colors, name
+        if name == "Read aloud" and self.reading is None:
+            from .readpage import ReadPage
+            self.reading = ReadPage(self, self.frames[name])
         for one, label in self.tabs.items():
             label.configure(bg=c["TRACK_BG" if one == name else "PANEL"], fg=c["ACCENT" if one == name else "FG"])
             if one != name:
@@ -284,6 +288,8 @@ class ChatPage:
     # ------------------------------------------------------------ now
     def refresh(self):
         log, obs = self.log, self.log.obs
+        if self.reading is not None:
+            self.reading.refresh()
         for name, var in self._ticks.items():
             if var.get() != log.rule(name):
                 var.set(log.rule(name))

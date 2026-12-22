@@ -365,6 +365,7 @@ class Alerts:
         if one["do"]:
             run = Run(self.plugin, copy.deepcopy(one) if test else one, user, about.get("message", ""), test=test, told=told,
                       values=values, paid=True)
+            run.in_chat, run.user_id = True, about.get("user_id") or ""     # (a message with Bits or a resub was in chat)
             run.start()
 
 

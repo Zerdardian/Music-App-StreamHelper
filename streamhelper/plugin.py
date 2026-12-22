@@ -46,6 +46,7 @@ from .league import League
 from .moderation import SHIELD, Moderation
 from .modtool import ModTool
 from .ours import OurCommands
+from .readaloud import ReadAloud
 from .chatlog import ChatLog
 from .chattool import ChatBlock, ChatTool
 from .chatview import Pictures
@@ -132,6 +133,7 @@ class StreamHelper:
         self.polls = Polls(self)
         self.questions, self.viewers = Questions(self), Viewers(self)
         self.chat_log, self.pictures = ChatLog(self), Pictures(api)
+        self.read_aloud = ReadAloud(self)
         self.ours = OurCommands(self, {**self.stream_commands.does, **self.league.does})
         self.chat = Commands(self)
         self.keywords = Keywords(self)
@@ -452,6 +454,7 @@ class StreamHelper:
         self.viewers.save()
         self.alert_list.close()
         self.chat_log.close()
+        self.read_aloud.close()
         if self.twitch is not None:
             self.twitch.leave(self.api.id)
 
