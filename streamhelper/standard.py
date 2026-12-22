@@ -6,6 +6,7 @@ the settings: {"twitch:sr": an item (see actions.py) with "also", "who", "wait" 
 """
 
 from .actions import Run, new_item
+from .commands import everywhere_of, shared_ok
 
 ROLES = {"subs": {"subscriber", "vip"}, "vips": {"vip"}, "mods": set(), "me": set()}        # next to the mods
 FROM = {"twitch": "Songs", "soundeffects": "Sounds", "streamhelper": "Stream"}
@@ -38,7 +39,8 @@ class Standard:
                 own = {key: saved[key] for key in ("who", "wait", "each") if saved.get(key) is not None}
                 found.append({**one, **own, "id": f"{name}:{one['key']}", "owner": name, "also": saved.get("also", []),
                               "says": saved.get("says", []), "whole": saved.get("whole", False),
-                              "do": saved.get("do", []), "on": not saved.get("off", False) if one["on"] is None else one["on"]})
+                              "do": saved.get("do", []), "on": not saved.get("off", False) if one["on"] is None else one["on"],
+                              "shared_say": saved.get("shared_say", ""), "shared_use": saved.get("shared_use", "")})
         return found
 
     def get(self, iid):
@@ -74,7 +76,8 @@ class Standard:
             who = None
         if theirs:
             owner.change_standard(one["key"], **theirs)
-        self.keep(one["id"], also=now["also"], says=now["says"], whole=now["whole"], do=now["do"], **{
+        self.keep(one["id"], also=now["also"], says=now["says"], whole=now["whole"], do=now["do"],
+                  shared_say=now.get("shared_say", ""), shared_use=now.get("shared_use", ""), **{
             key: None if value == before[key] else value for key, value in (("wait", now["wait"]), ("each", now["each"]))},
             who=None if who == before["who"] else who)
         self.plugin.changed()
@@ -106,7 +109,8 @@ class Standard:
         who = "all" if "whos" in one else one["who"]
         mine, mod = "broadcaster" in message["roles"], message["mod"]
         may = mine or who != "me" and (mod or who == "all" or bool(message["roles"] & ROLES[who]))
-        return {"may": may and one["on"], "wait": one["wait"], "each": one["each"]}
+        return {"may": may and one["on"] and shared_ok(self.plugin, one, message), "wait": one["wait"], "each": one["each"],
+                "everywhere": everywhere_of(one)}       # (None: as chosen in Settings)
 
     def worked(self, word, rest, message, values):
         one = self.named(word)

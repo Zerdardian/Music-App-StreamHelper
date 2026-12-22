@@ -372,6 +372,11 @@ class StreamHelper:
     def commands(self):
         return self.chat.words()
 
+    @staticmethod
+    def knows_shared():
+        """For the Twitch plugin: commands from the other chats of a shared chat are looked at here (see commands.shared_ok)."""
+        return True
+
     def command_typed(self, word, rest, message):
         self.chat.typed(word, rest, message)
 

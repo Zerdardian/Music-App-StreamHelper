@@ -11,6 +11,7 @@ import re
 import time
 
 from .alerts import AUTOMOD, SHOUTOUTS
+from .commands import answering, shared_ok
 
 FIELD = re.compile(r"\{(\w+)\}")
 MODS = {"mods": "Mods and me", "me": "Only me"}        # who can use those for mods: others could make you say anything
@@ -322,8 +323,9 @@ class OurCommands:
         one = next((o for o in plugin.standard.list if o["owner"] == "streamhelper" and o["on"] and o["name"].casefold() == word), None)
         if one is None:
             return False
-        if not plugin.chat.may(one["who"], message):
+        if not plugin.chat.may(one["who"], message) or not shared_ok(plugin, one, message):
             return True
+        message = answering(message, one)
         now, viewer = time.monotonic(), (one["key"], message["user_id"] if one["each"] else "")
         if not (message["mod"] and plugin.settings["mods_free"]) and now - self._used.get(viewer, -1e9) < one["wait"]:
             last = plugin.stream_commands.last_clip

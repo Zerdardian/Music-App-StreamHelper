@@ -7,7 +7,7 @@ from tkinter import messagebox, ttk
 
 from . import webhook
 from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, PICKS, TESTS, WAYS, Run, new_action, new_item, number
-from .commands import MOST, WHO, games, word, words
+from .commands import MOST, SHARED, WHO, games, word, words
 from .timers import BEFORE, WHEN, when as timer_when
 from .keywords import NOT, sentences
 from .chatcard import ChatCard
@@ -460,6 +460,20 @@ class Editor:
         self.whole.pack(side="right")
         ttk.Label(page, style="Muted.TLabel", text="Commas between them. At most once in 30 seconds.").pack(anchor="w", pady=(0, 2))
 
+    def _shared(self, page):
+        """Stream together: in the other chats of a shared chat."""
+        item = self.item
+        self._head(page, "IN OTHER CHATS (STREAM TOGETHER)")
+        self.shared_say = Choice(self._row(page, "Answers seen there"), SHARED, item.get("shared_say") or "", 23)
+        self.shared_use = Choice(self._row(page, "Can be used there"), SHARED, item.get("shared_use") or "", 23)
+        for box in (self.shared_say, self.shared_use):
+            box.pack(side="right")
+        ttk.Label(page, style="Muted.TLabel", wraplength=LEFT - 10, justify="left",
+                  text="“As in Settings”: as chosen in Settings, under General. Viewers of other chats are ordinary viewers here.").pack(anchor="w", pady=(0, 2))
+
+    def _shared_now(self):
+        return {"shared_say": self.shared_say.value, "shared_use": self.shared_use.value}
+
     def _said(self):
         return {"says": sentences(self.says.get()) if self.says is not None else [], "whole": self.says is not None and self.whole.value}
 
@@ -659,6 +673,7 @@ class CommandEditor(Editor):
             box.pack(side="right")
         self.game = self._game_box(page, item)
         self._keywords(page)
+        self._shared(page)
 
     def _game_box(self, page, item):
         """Only while one of these games is on Twitch: type them, or choose the one that's on now or one of another command."""
@@ -675,7 +690,7 @@ class CommandEditor(Editor):
         name = word(self.name.get())
         game = ", ".join(one for one in (part.strip() for part in self.game.get().split(",")) if one and one.casefold() != ANY_GAME.casefold())
         return {"name": name, "also": [one for one in words(self.also.get()) if one != name], **self._said(), "who": self.who.value, "wait": self.wait.value,
-                "game": game[:200]}
+                "game": game[:200], **self._shared_now()}
 
     def _problem(self, now):
         chat = self.plugin.chat
@@ -815,6 +830,7 @@ class StandardEditor(Editor):
         self.ticks = {key: tk.BooleanVar(self.win, value) for key, (_, value) in one.get("ticks", {}).items()}
         for text, var in (("The wait is for each viewer", self.each), *((one["ticks"][key][0], var) for key, var in self.ticks.items())):
             ttk.Checkbutton(page, text=text, variable=var, takefocus=0).pack(anchor="w", pady=(2, 1))
+        self._shared(page)
 
     def _more(self, left):
         one = self.item
@@ -881,7 +897,7 @@ class StandardEditor(Editor):
         name = word(self.name.get())
         return {"name": name, "also": [one for one in words(self.also.get()) if one != name], **self._said(), "who": self.who.value, "wait": self.wait.value,
                 "each": bool(self.each.get()), "do": [card.get() for card in self.cards],
-                "ticks": {key: bool(var.get()) for key, var in self.ticks.items()}}
+                "ticks": {key: bool(var.get()) for key, var in self.ticks.items()}, **self._shared_now()}
 
     def _problem(self, now):
         if not now["name"]:

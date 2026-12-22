@@ -3,6 +3,7 @@
 A command is an item (see actions.py) with "name" (such as "!hug"), "also" (its other names), "says" and "whole" (see keywords.py), "who" and "wait" (seconds).
 """
 
+import inspect
 import time
 
 from .actions import Run, new_item, say
@@ -12,6 +13,7 @@ MOST = 500                      # commands
 NAMES = {"twitch": "the Twitch plugin", "soundeffects": "Sound effects"}
 WHO = {"all": "Everyone", "subs": "Subs, VIPs and mods", "vips": "VIPs and mods", "mods": "Mods and me", "me": "Only me"}
 ROLES = {"subs": {"subscriber", "vip"}, "vips": {"vip"}}        # next to the mods
+SHARED = {"": "As in Settings", "yes": "Yes", "no": "No"}       # "shared_say" and "shared_use" of a command (Stream together)
 
 
 def word(text):
@@ -27,6 +29,34 @@ def words(text):
 
 def new_command(name, *actions, **values):
     return new_item(**{"name": name, "also": [], "says": [], "whole": False, "who": "all", "wait": 10, "do": list(actions), **values})
+
+
+def shared_ok(plugin, item, message):
+    """Typed in another chat of a shared chat (Stream together): may it be used there? Its own choice, else the one in Settings."""
+    if not message.get("from"):
+        return True
+    use = item.get("shared_use") or ""
+    if use:
+        return use == "yes"
+    twitch = plugin.twitch
+    return bool(twitch is not None and hasattr(twitch, "shared_rule") and twitch.shared_rule("commands"))
+
+
+def everywhere_of(item):
+    """Are its answers seen in all chats of a shared chat? None: as chosen in Settings."""
+    return {"yes": True, "no": False}.get(item.get("shared_say") or "")
+
+
+def answering(message, item):
+    """The message, with answers that are seen in the other chats or not, as that command says."""
+    everywhere, answer = everywhere_of(item), message["answer"]
+    try:
+        knows = "everywhere" in inspect.signature(answer).parameters
+    except (TypeError, ValueError):
+        knows = False
+    if everywhere is None or not knows:         # (an older Twitch plugin: as chosen for all)
+        return message
+    return {**message, "answer": lambda text, way="": answer(text, way, everywhere=everywhere)}
 
 
 def games(item):
@@ -70,8 +100,9 @@ class Commands:
             return
         command = self.find(name)
         if command is None or not command["on"] or not self.in_game(command) or not self.may(command["who"], message) or \
-                settings["live_commands"] and not self.plugin.live:
+                settings["live_commands"] and not self.plugin.live or not shared_ok(self.plugin, command, message):
             return
+        message = answering(message, command)
         if not (mod and settings["mods_free"]):
             now, viewer = time.monotonic(), (command["id"], "" if settings["wait_together"] else message["user_id"])
             if now - self._used.get(viewer, -1e9) < command["wait"]:

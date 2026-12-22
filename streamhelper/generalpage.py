@@ -82,7 +82,8 @@ class AllSettings:
         pages._head(right, "STREAM TOGETHER (A SHARED CHAT)", 20)
         self._ticks(right, Shared(self.plugin), SHARED)
         pages._note(right, "Off: answers stay in your own chat (Twitch needs a Client secret for that, see the plugin Twitch), and other "
-                           "chats' messages are only shown. Viewers of other chats are ordinary viewers here, and moderation never acts on them.", width=HALF)
+                           "chats' messages are only shown. Viewers of other chats are ordinary viewers here, and moderation never acts on them. "
+                           "Each command can also choose this for itself, in its own window.", width=HALF)
 
     def _ticks(self, page, owner, rules):
         for name, text in rules:

@@ -8,6 +8,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
   seeing and snoozing ads the next time you log in.
 - Stream Together (a shared chat), in Settings: “My bot's answers are seen in all chats” and “Viewers in the other chats can use
   my commands”. Both off at first. Viewers of other chats are ordinary viewers here, and moderation never acts on them.
+  Each command can also choose for itself, in its own window under “In other chats (Stream together)”: “Answers seen there”
+  and “Can be used there”, Yes, No or As in Settings. Also for standard commands, such as !sr.
 - !nowplaying for mods: turns “Tell chat when a new song starts” off and on again (or !nowplaying on, !nowplaying off).
 - For the Stream Deck plugin 1.8: Plugin Action (your commands, such as !clip, Skip what is read, Stop all reading, Pause
   everything, Snooze the next ad, Shield), Skip What Is Read and Pause Everything.
