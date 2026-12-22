@@ -1,4 +1,4 @@
-"""The page Chat in Settings, with tabs: Chat (how it looks in OBS, and what's in it), Emotes, and For you: what lights up in the tool, and rings (see chatlog.py
+"""The pages of Chat in Settings (under Chat in the sidebar): Chat (how it looks in OBS, and what's in it), Emotes, and For you: what lights up in the tool, and rings (see chatlog.py
 and emotes.py), and Read aloud (readpage.py)."""
 
 import os
@@ -28,34 +28,29 @@ TYPED = 700                     # ms after the last key before it's kept
 
 
 class ChatPage:
-    def __init__(self, pages, page):
+    def __init__(self, pages, frames):
+        """frames: {name in TABS: the frame of its page}."""
         self.pages, self.plugin, self.colors, self.win = pages, pages.plugin, pages.colors, pages.win
-        self.log, self.tab, self.tabs, self.frames = self.plugin.chat_log, TABS[0], {}, {}
+        self.log, self.frames = self.plugin.chat_log, frames
         self._ticks, self._choices, self._soon = {}, {}, {}
-        self.reading = None             # the tab Read aloud, once it's been shown (it starts the voices)
-        row = ttk.Frame(page)
-        row.pack(fill="x", pady=(0, 14))
-        for name in TABS:
-            label = self.tabs[name] = tk.Label(row, text=name, font=("Segoe UI", 10), padx=12, pady=4, cursor="hand2")
-            label.pack(side="left", padx=(0, 5))
-            label.bind("<Button-1>", lambda e, name=name: self.show(name))
-            self.frames[name] = ttk.Frame(page)
+        self.reading = None             # the page Read aloud, once it's been shown (it starts the voices)
+        row = ttk.Frame(frames["Chat"])
+        row.pack(fill="x", pady=(0, 10))
         ttk.Button(row, text="Open the tool…", takefocus=0, command=lambda: self.plugin.api.open_tool("chat")).pack(side="right")
         self._chat(self.frames["Chat"])
         self._emotes(self.frames["Emotes"])
         self._for_you(self.frames["For you"])
-        self.show(self.tab)
 
     def show(self, name):
-        c, self.tab = self.colors, name
-        if name == "Read aloud" and self.reading is None:
+        """Go to one of its pages."""
+        self.pages.host.show(self.pages.CHAT_PAGE + TABS.index(name))
+        if name == "Read aloud":
+            self.reading_shown()
+
+    def reading_shown(self):
+        if self.reading is None:
             from .readpage import ReadPage
-            self.reading = ReadPage(self, self.frames[name])
-        for one, label in self.tabs.items():
-            label.configure(bg=c["TRACK_BG" if one == name else "PANEL"], fg=c["ACCENT" if one == name else "FG"])
-            if one != name:
-                self.frames[one].pack_forget()
-        self.frames[name].pack(fill="both", expand=True)
+            self.reading = ReadPage(self, self.frames["Read aloud"])
 
     # ------------------------------------------------------------ parts
     def _tick(self, page, name, text, does=None):

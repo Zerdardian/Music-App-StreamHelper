@@ -1,4 +1,5 @@
-"""The page Settings, with tabs: General (what's about all commands, timers, alerts and events together) and League of Legends."""
+"""The pages of Settings (under Settings in the sidebar): General (what's about all commands, timers, alerts and events together),
+Stream together and League of Legends."""
 
 import tkinter as tk
 from tkinter import ttk
@@ -6,7 +7,7 @@ from tkinter import ttk
 from .leaguepage import LeaguePage
 from .rewardpage import ForAll
 
-TABS = ("General", "League of Legends")
+TABS = ("General", "Stream together", "League of Legends")
 APART = (2, 3, 5, 10, 15, 20, 30)
 HALF = 290                      # pixels of text in a column
 ALERTS = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…”, for after it"),
@@ -17,34 +18,22 @@ EVENTS = (("keep", "Keep the last 500, also when closed"), ("rewards", "Also rew
 
 
 class AllSettings:
-    def __init__(self, pages, page):
+    def __init__(self, pages, frames):
+        """frames: {name in TABS: the frame of its page}."""
         self.pages, self.plugin, self.colors, self.win = pages, pages.plugin, pages.colors, pages.win
-        self.tab, self.tabs, self.frames = TABS[0], {}, {}
-        row = ttk.Frame(page)
-        row.pack(fill="x", pady=(0, 16))
-        for name in TABS:
-            label = self.tabs[name] = tk.Label(row, text=name, font=("Segoe UI", 10), padx=12, pady=4, cursor="hand2")
-            label.pack(side="left", padx=(0, 5))
-            label.bind("<Button-1>", lambda e, name=name: self.show(name))
-            self.frames[name] = ttk.Frame(page)
+        self.frames = frames
         self._rules = []                # (its variable, the object that has the rule, its name)
         self._general(self.frames["General"])
+        self._shared(self.frames["Stream together"])
         self.league = LeaguePage(pages, self.frames["League of Legends"])
-        self.show(self.tab)
 
     def show(self, name):
-        c, self.tab = self.colors, name
-        for one, label in self.tabs.items():
-            label.configure(bg=c["TRACK_BG" if one == name else "PANEL"], fg=c["ACCENT" if one == name else "FG"])
-            if one != name:
-                self.frames[one].pack_forget()
-        self.frames[name].pack(fill="both", expand=True)
-        if self.frames[name].winfo_viewable():      # (otherwise shown() does it)
-            self.shown()
+        """Go to one of its pages."""
+        self.pages.open_settings(name)
 
     def shown(self):
-        if self.tab == "League of Legends":
-            self.league.shown()
+        """The page League of Legends is shown."""
+        self.league.shown()
 
     # ------------------------------------------------------------ General
     def _general(self, page):
@@ -79,11 +68,15 @@ class AllSettings:
         self._ticks(right, self.plugin.alert_list, ALERTS)
         pages._head(right, "THE LIST OF EVENTS", 20)
         self._ticks(right, self.plugin.event_log, EVENTS)
-        pages._head(right, "STREAM TOGETHER (A SHARED CHAT)", 20)
-        self._ticks(right, Shared(self.plugin), SHARED)
-        pages._note(right, "Off: answers stay in your own chat (Twitch needs a Client secret for that, see the plugin Twitch), and other "
-                           "chats' messages are only shown. Viewers of other chats are ordinary viewers here, and moderation never acts on them. "
-                           "Each command can also choose this for itself, in its own window.", width=HALF)
+
+    def _shared(self, page):
+        pages = self.pages
+        pages._head(page, "STREAM TOGETHER (A SHARED CHAT)", 0)
+        self._ticks(page, Shared(self.plugin), SHARED)
+        pages._note(page, "Off: answers stay in your own chat (Twitch needs a Client secret for that, see the plugin Twitch), and other "
+                          "chats' messages are only shown. Viewers of other chats are ordinary viewers here, and moderation never acts on them.",
+                    width=2 * HALF)
+        pages._note(page, "Each command can also choose this for itself: “In other chats” in its window.", width=2 * HALF).pack_configure(pady=(8, 0))
 
     def _ticks(self, page, owner, rules):
         for name, text in rules:

@@ -23,6 +23,7 @@ from .words import ALWAYS, MODERATION, OBS, VIEWER, var_name, var_words
 
 SIZE = (960, 700)
 LEFT = 360                      # the width of that side
+TABS = ("Command", "Settings")  # of a command's window
 RED = "#ff6b6b"
 STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a",
            **dict.fromkeys(("effect", "source", "filter", "scene", "media", "text", "mute", "replay", "marker"), "#a98bff"),
@@ -353,6 +354,7 @@ class Editor:
     START = "WHAT STARTS IT"
     REPLY = True                            # is there a message to reply to?
     HAPPENS = "THEN THIS HAPPENS"
+    TABBED = False                          # two tabs: Command (what starts it, and what happens) and Settings (see _settings)
 
     def __init__(self, plugin, over, item):
         self.plugin, self.item = plugin, item
@@ -368,15 +370,38 @@ class Editor:
         whole.pack(fill="both", expand=True)
         buttons = ttk.Frame(whole)
         buttons.pack(side="bottom", fill="x", pady=(14, 0))
-        left = ttk.Frame(whole, width=LEFT)
+        body, self.tab, self._tabs, self._tab_pages = whole, "", {}, {}
+        if self.TABBED:
+            strip = ttk.Frame(whole)
+            strip.pack(side="top", fill="x", pady=(0, 14))
+            for name in TABS:
+                label = self._tabs[name] = tk.Label(strip, text=name, font=("Segoe UI", 10), padx=14, pady=5, cursor="hand2")
+                label.pack(side="left", padx=(0, 5))
+                label.bind("<Button-1>", lambda e, name=name: self.show_tab(name))
+                self._tab_pages[name] = ttk.Frame(whole)
+            body = self._tab_pages[TABS[0]]
+        left = ttk.Frame(body, width=LEFT)
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
-        right = ttk.Frame(whole)
+        right = ttk.Frame(body)
         right.pack(side="left", fill="both", expand=True, padx=(30, 0))
 
         self._head(left, self.START, 0)
         self._starts(left)
-        self._more(left)
+        if self.TABBED:
+            self.summary = ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left")
+            self.summary.pack(anchor="w", pady=(14, 0))
+            second = self._tab_pages[TABS[1]]
+            halves = []
+            for n in (0, 1):
+                half = ttk.Frame(second, width=LEFT + 20)
+                half.pack(side="left", fill="y", padx=(0, 40) if not n else 0)
+                half.pack_propagate(False)
+                halves.append(half)
+            self._settings(*halves)
+            self.show_tab(TABS[0])
+        else:
+            self._more(left)
 
         self._head(right, self.HAPPENS, 0)
         low = ttk.Frame(right)
@@ -420,6 +445,32 @@ class Editor:
         win.grab_set()
         self.name.focus_set()
 
+    def show_tab(self, name):
+        c, self.tab = self.colors, name
+        for one, label in self._tabs.items():
+            label.configure(bg=c["TRACK_BG" if one == name else "PANEL"], fg=c["ACCENT" if one == name else "FG"])
+            if one != name:
+                self._tab_pages[one].pack_forget()
+        self._tab_pages[name].pack(fill="both", expand=True)
+        if name == TABS[0]:
+            self.summary.configure(text=self._summary())
+
+    def _settings(self, left, right):
+        """The tab Settings, in two halves."""
+
+    def _summary(self):
+        """A short line of what's on the tab Settings, on the tab Command."""
+        wait, now = self.wait.value, self._said()
+        parts = [f"Wait {WAITS.get(wait, f'{wait} seconds').lower()}" if wait else "No wait"]
+        game = getattr(self, "game", None)
+        if game is not None:
+            parts.append("only while you play " + game.get().strip() if game.get().strip() not in ("", ANY_GAME) else "any game")
+        if now["says"]:
+            parts.append("also when they say “" + "”, “".join(now["says"][:2]) + "”" + (" …" if len(now["says"]) > 2 else ""))
+        say, use = self.shared_say.value, self.shared_use.value
+        other = "as in Settings" if not (say or use) else f"answers seen there: {SHARED[say].replace('As', 'as')}, can be used there: {SHARED[use].replace('As', 'as')}".replace("Yes", "yes").replace("No", "no")
+        return "ON THE TAB SETTINGS\n" + " · ".join(parts) + "\nOther chats: " + other
+
     def _more(self, left):
         """What else is on the left."""
         self._head(left, "COUNTER")
@@ -455,21 +506,21 @@ class Editor:
     def _keywords(self, page):
         """What somebody can say instead of the command."""
         item = self.item
-        self.says = self._field(page, "Or when they say", ", ".join(item.get("says", [])))
+        self.says = self._field(page, "Words" if self.TABBED else "Or when they say", ", ".join(item.get("says", [])))
         self.whole = Choice(self._row(page, "Where"), {False: "Anywhere in a message", True: "The whole message"}, item.get("whole", False), 23)
         self.whole.pack(side="right")
         ttk.Label(page, style="Muted.TLabel", text="Commas between them. At most once in 30 seconds.").pack(anchor="w", pady=(0, 2))
 
-    def _shared(self, page):
+    def _shared(self, page, top=16):
         """Stream together: in the other chats of a shared chat."""
         item = self.item
-        self._head(page, "IN OTHER CHATS (STREAM TOGETHER)")
+        self._head(page, "IN OTHER CHATS (STREAM TOGETHER)", top)
         self.shared_say = Choice(self._row(page, "Answers seen there"), SHARED, item.get("shared_say") or "", 23)
         self.shared_use = Choice(self._row(page, "Can be used there"), SHARED, item.get("shared_use") or "", 23)
         for box in (self.shared_say, self.shared_use):
             box.pack(side="right")
         ttk.Label(page, style="Muted.TLabel", wraplength=LEFT - 10, justify="left",
-                  text="“As in Settings”: as chosen in Settings, under General. Viewers of other chats are ordinary viewers here.").pack(anchor="w", pady=(0, 2))
+                  text="“As in Settings”: as chosen in Settings › Stream together. Viewers of other chats are ordinary viewers here.").pack(anchor="w", pady=(0, 2))
 
     def _shared_now(self):
         return {"shared_say": self.shared_say.value, "shared_use": self.shared_use.value}
@@ -661,19 +712,26 @@ ANY_GAME = "Any game"
 
 
 class CommandEditor(Editor):
-    WHAT, LIST, HIGH = "command", "commands", 800
+    WHAT, LIST, HIGH, TABBED = "command", "commands", 760, True
 
     def _starts(self, page):
         item = self.item
         self.name = self._field(page, "Command", item["name"])
         self.also = self._field(page, "Also as", ", ".join(item["also"]))
         self.who = Choice(self._row(page, "Who can use it"), WHO, item["who"], 23)
-        self.wait = Choice(self._row(page, "Wait"), WAITS, item["wait"], 23, unknown=lambda n: f"{n} seconds")
-        for box in (self.who, self.wait):
-            box.pack(side="right")
-        self.game = self._game_box(page, item)
-        self._keywords(page)
-        self._shared(page)
+        self.who.pack(side="right")
+
+    def _settings(self, left, right):
+        item = self.item
+        self._head(left, "WAIT", 0)
+        self.wait = Choice(self._row(left, "Wait"), WAITS, item["wait"], 23, unknown=lambda n: f"{n} seconds")
+        self.wait.pack(side="right")
+        self._head(left, "ONLY WHILE")
+        self.game = self._game_box(left, item)
+        self._head(left, "OR WHEN THEY SAY")
+        self._keywords(left)
+        self._shared(right, top=0)
+        self._more(right)
 
     def _game_box(self, page, item):
         """Only while one of these games is on Twitch: type them, or choose the one that's on now or one of another command."""
@@ -813,6 +871,7 @@ class Webhook:
 class StandardEditor(Editor):
     """A standard command: what it does comes first, with its texts, and more can be added after that."""
     BEGIN, MENU, NUMBER = (), tuple(kinds for kinds in MENU if "count" not in kinds) + (("wait",),), 2
+    TABBED = True
 
     def _starts(self, page):
         one, plugin = self.item, self.plugin
@@ -820,17 +879,26 @@ class StandardEditor(Editor):
         self.name = self._field(page, "Command", one["name"])
         self.also = self._field(page, "Also as", ", ".join(one["also"]))
         self.who = Choice(self._row(page, "Who can use it"), one.get("whos") or WHO, one["who"], 23)
-        self.wait = Choice(self._row(page, "Wait"), WAITS, one["wait"], 23, unknown=lambda n: f"{n} seconds")
-        for box in (self.who, self.wait):
-            box.pack(side="right")
+        self.who.pack(side="right")
+
+    def _settings(self, left, right):
+        one = self.item
+        self._head(left, "WAIT", 0)
+        self.wait = Choice(self._row(left, "Wait"), WAITS, one["wait"], 23, unknown=lambda n: f"{n} seconds")
+        self.wait.pack(side="right")
+        self.each = tk.BooleanVar(self.win, one["each"])
+        ttk.Checkbutton(left, text="The wait is for each viewer", variable=self.each, takefocus=0).pack(anchor="w", pady=(2, 1))
         self.says = None
         if one["id"] not in NOT:
-            self._keywords(page)
-        self.each = tk.BooleanVar(self.win, one["each"])
+            self._head(left, "OR WHEN THEY SAY")
+            self._keywords(left)
         self.ticks = {key: tk.BooleanVar(self.win, value) for key, (_, value) in one.get("ticks", {}).items()}
-        for text, var in (("The wait is for each viewer", self.each), *((one["ticks"][key][0], var) for key, var in self.ticks.items())):
-            ttk.Checkbutton(page, text=text, variable=var, takefocus=0).pack(anchor="w", pady=(2, 1))
-        self._shared(page)
+        if self.ticks:
+            self._head(left, "MORE")
+        for key, var in self.ticks.items():
+            ttk.Checkbutton(left, text=one["ticks"][key][0], variable=var, takefocus=0).pack(anchor="w", pady=(2, 1))
+        self._shared(right, top=0)
+        self._more(right)
 
     def _more(self, left):
         one = self.item

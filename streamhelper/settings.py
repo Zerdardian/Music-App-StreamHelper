@@ -11,9 +11,9 @@ from .editor import CommandEditor, StandardEditor, TimerEditor
 from .examples import COMMANDS, TIMERS, read_list
 from .standard import FROM, MODS
 from .alertpage import AlertsPage
-from .chatpage import ChatPage
+from .chatpage import TABS as CHAT_TABS, ChatPage
 from .eventpage import EventsPage
-from .generalpage import AllSettings
+from .generalpage import TABS as SETTINGS_TABS, AllSettings
 from .modpage import ModerationPage
 from .ours import LEAGUE as OF_LEAGUE
 from .quotepage import QuotesPart
@@ -23,8 +23,14 @@ from .words import var_name
 from .table import Filter, Table
 from .timers import how_often, new_timer, when as timer_when
 
-PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Chat", "Moderation", "Settings")
-OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE, CHAT_PAGE, MOD_PAGE, SETTINGS_PAGE = range(9)
+# A page "Chat › Emotes" is under Chat in the sidebar of Settings (the player puts it there).
+PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", *(f"Chat › {name}" for name in CHAT_TABS), "Moderation",
+         *(f"Settings › {name}" for name in SETTINGS_TABS))
+OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE = range(6)
+CHAT_PAGE = 6                                   # the first page of Chat
+MOD_PAGE = CHAT_PAGE + len(CHAT_TABS)
+SETTINGS_PAGE = MOD_PAGE + 1                    # the first page of Settings
+READ_PAGE, LEAGUE_PAGE = CHAT_PAGE + CHAT_TABS.index("Read aloud"), SETTINGS_PAGE + SETTINGS_TABS.index("League of Legends")
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 MODERATES = ("Mod", "#ff6b6b")
@@ -83,6 +89,8 @@ def chips(item):
 
 
 class SettingsPages:
+    CHAT_PAGE = CHAT_PAGE
+
     def __init__(self, plugin, host):
         self.plugin, self.host, self.win = plugin, host, host.win
         self.colors = plugin.api.colors()
@@ -95,11 +103,12 @@ class SettingsPages:
         self.rewards = Later(lambda: RewardsPage(self, frames[REWARDS_PAGE]))
         self.alerts = Later(lambda: AlertsPage(self, frames[ALERTS_PAGE]))
         self.events = Later(lambda: EventsPage(self, frames[EVENTS_PAGE]))
-        self.chat = Later(lambda: ChatPage(self, frames[CHAT_PAGE]))
+        self.chat = Later(lambda: ChatPage(self, {name: frames[CHAT_PAGE + n] for n, name in enumerate(CHAT_TABS)}))
         self.moderation = Later(lambda: ModerationPage(self, frames[MOD_PAGE]))
-        self.all = Later(lambda: AllSettings(self, frames[SETTINGS_PAGE]))
-        self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events, CHAT_PAGE: self.chat,
-                       MOD_PAGE: self.moderation, SETTINGS_PAGE: self.all}
+        self.all = Later(lambda: AllSettings(self, {name: frames[SETTINGS_PAGE + n] for n, name in enumerate(SETTINGS_TABS)}))
+        self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events,
+                       **{CHAT_PAGE + n: self.chat for n in range(len(CHAT_TABS))}, MOD_PAGE: self.moderation,
+                       **{SETTINGS_PAGE + n: self.all for n in range(len(SETTINGS_TABS))}}
         self._making = None
         self.refresh()
         self._fresh = True              # (just made: no need to refresh it again when it's shown)
@@ -111,7 +120,7 @@ class SettingsPages:
     def _make_next(self):
         """The later pages, one at a time, after the one that's shown."""
         self._making = None
-        left = [page for page in self._later.values() if page.real is None]
+        left = [page for page in dict.fromkeys(self._later.values()) if page.real is None]
         if left and self.win.winfo_exists():
             left[0].made()
             self._refresh_made(left[0])
@@ -136,15 +145,16 @@ class SettingsPages:
         self._fresh = False
         if self._making is None and any(page.real is None for page in self._later.values()):
             self._making = self.win.after(LATER, self._make_next)       # (first the page is drawn)
-        if index == SETTINGS_PAGE:
+        if index == LEAGUE_PAGE:
             self.all.shown()
+        elif index == READ_PAGE:
+            self.chat.reading_shown()
         elif index == MOD_PAGE:
             self.moderation.shown()
 
     def open_settings(self, tab="General"):
-        """The page Settings, with this tab."""
-        self.all.show(tab)
-        self.host.show(SETTINGS_PAGE)
+        """One of the pages under Settings."""
+        self.host.show(SETTINGS_PAGE + SETTINGS_TABS.index(tab))
 
     def events_changed(self):
         self.events.events_changed()
