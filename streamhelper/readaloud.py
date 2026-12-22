@@ -13,12 +13,15 @@ import wave
 import numpy as np
 
 from .chatlog import NOT_ALLOWED, NOT_NOW, NO_TEXT, links as no_links
+from .piper import Piper, language_of_file
 from .voices import Voices
 from .words import fill
 
 RULES = {"which": "language", "voice": "", "languages": {}, "rate": 1.0, "volume": 70, "softer": True, "check": True,
          "links": True, "emotes": True, "short": True, "longest": 200, "wait": 2, "never": [], "like": {}, "obs": False,
-         "output": ""}         # output: the name of another output to play on, "" where the music plays
+         "output": "",          # output: the name of another output to play on, "" where the music plays
+         "piper": {},           # downloaded voices: key -> {"name", "language", "country", "quality"}
+         "own": []}             # voice files of your own: [{"path", "name", "language"}]
 WHICH = {"language": "By the language", "one": "Always one", "random": "A random one", "viewer": "One for each viewer"}
 RATES = {0.75: "Slow", 1.0: "Normal", 1.25: "Fast", 1.5: "Very fast"}
 WAITS = {0: "No wait", 1: "1 second", 2: "2 seconds", 5: "5 seconds", 10: "10 seconds"}
@@ -37,6 +40,56 @@ COMMON = {"en": "the and you is are to of it that this what i my your have was f
 COMMON = {key: set(words.split()) for key, words in COMMON.items()}
 REPEATS = re.compile(r"(.)\1{3,}")
 SAMPLE = "Hello! This is how I sound when I read a message from your chat."
+
+
+class AllVoices:
+    """The voices of Windows, downloaded ones and your own files, as one list: {"id", "name", "language", "gender", "kind", "path"}.
+    The id of a downloaded one is "piper:" and its key, of a file "file:" and its path."""
+
+    def __init__(self, reader, folder):
+        self.reader, self.folder = reader, folder
+        self.windows = Voices(folder)
+        self.piper = Piper(os.path.join(os.path.dirname(folder), "piper"))
+
+    @property
+    def ready(self):
+        return self.windows.ready or bool(self.windows.problem)
+
+    @property
+    def problem(self):
+        return "" if self.voices else self.windows.problem
+
+    @property
+    def voices(self):
+        rules, piper = self.reader.rules, self.piper
+        found = [{**one, "kind": "Windows", "path": ""} for one in self.windows.voices]
+        found += [{"id": "piper:" + key, "name": about["name"], "language": about["language"], "gender": "", "kind": "Downloaded",
+                   "path": piper.voice_path(key), "country": about.get("country", ""), "quality": about.get("quality", "")}
+                  for key, about in rules["piper"].items()]
+        found += [{"id": "file:" + one["path"], "name": one["name"], "language": one["language"], "gender": "", "kind": "My own", "path": one["path"]}
+                  for one in rules["own"]]
+        return found
+
+    def find(self, vid):
+        return next((one for one in self.voices if one["id"] == vid), None) if vid else None
+
+    def start(self):
+        self.windows.start()
+
+    def make(self, vid, text, rate, file, done):
+        one = self.find(vid)
+        if one is not None and one["path"]:
+            self.piper.make(one["path"], text, rate, file, done)
+        else:
+            self.windows.make(vid, text, rate, file, done)
+
+    def poll(self):
+        windows = self.windows.poll()
+        return self.piper.poll() or windows
+
+    def close(self):
+        self.windows.close()
+        self.piper.close()
 
 
 def _wav(file):
@@ -67,7 +120,7 @@ def language_of(text, choices):
 class ReadAloud:
     def __init__(self, plugin):
         self.plugin, self.api = plugin, plugin.api
-        self.voices = Voices(os.path.join(self.api.data_dir, "read"))
+        self.voices = AllVoices(self, os.path.join(self.api.data_dir, "read"))
         self.now = None                 # what's read: an item (see _item)
         self.waiting = []
         self.shows = []                 # Chat tools: changed()
@@ -147,6 +200,52 @@ class ReadAloud:
         if len(text) > rules["longest"]:
             text = text[:rules["longest"]].rsplit(" ", 1)[0]
         return text.strip()
+
+    # ------------------------------------------------------------ more voices (piper.py)
+    def catalogue(self, done):
+        """done(the voices that can be downloaded, or None, why)."""
+        self.voices.piper.catalogue(done)
+        self._tick_on()
+
+    def download(self, voice, done):
+        """A voice of the catalogue. done(why or "")."""
+        def finished(why):
+            if not why:
+                language = voice.get("language") or {}
+                self.change_rule("piper", {**self.rule("piper"), voice["key"]: {
+                    "name": voice["name"].replace("_", " ").title(), "language": (language.get("code") or "").replace("_", "-"),
+                    "country": language.get("country_english", ""), "quality": voice.get("quality", "")}})
+            done(why)
+            self._changed()
+        self.voices.piper.download(voice, finished)
+        self._tick_on()
+
+    def get_engine(self, done):
+        self.voices.piper.get_engine(done)
+        self._tick_on()
+
+    def add_file(self, path):
+        """A voice file of your own (.onnx, with its .onnx.json next to it). Returns why it can't, or ""."""
+        if not path.lower().endswith(".onnx"):
+            return "Choose the .onnx file of a Piper voice."
+        if not os.path.isfile(path + ".json"):
+            return f"{os.path.basename(path)}.json has to be next to it."
+        if any(os.path.normcase(one["path"]) == os.path.normcase(path) for one in self.rule("own")):
+            return "That one is there already."
+        language, name = language_of_file(path)
+        self.change_rule("own", [*self.rule("own"), {"path": path, "name": name, "language": language or "en"}])
+        return ""
+
+    def remove_voice(self, vid):
+        """A downloaded voice (its files go), or a file of your own (it stays where it is)."""
+        if vid.startswith("piper:"):
+            self.voices.piper.remove(vid[6:])
+            self.change_rule("piper", {key: about for key, about in self.rule("piper").items() if key != vid[6:]})
+        elif vid.startswith("file:"):
+            self.voices.piper.close()
+            self.change_rule("own", [one for one in self.rule("own") if one["path"] != vid[5:]])
+        if self.rule("voice") == vid:
+            self.change_rule("voice", "")
 
     # ------------------------------------------------------------ the action
     def act(self, action, run, done):
@@ -384,5 +483,6 @@ class ReadAloud:
             self._softer = False
             self.api.set_level(1, 0.2)
         self.voices.close()
+        self.voices.piper.stop_downloads()
         if self._output is not None:
             self._output.close()

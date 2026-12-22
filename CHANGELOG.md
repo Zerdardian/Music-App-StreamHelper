@@ -13,6 +13,9 @@ What's new in the Stream helper plugin for Music Player, newest first.
   and mods can type !skiptts.
 - “Show the message large in OBS while it's read”: it uses the source One message, large.
 - “Plays on”: where the music plays, or another output, such as speakers your stream doesn't hear.
+- More voices: “More voices…” downloads voices of Piper (by language, with search; 20 to 120 MB each), and Piper itself
+  (22 MB) with the first one. “Choose a voice file…” adds a Piper voice file of your own (.onnx with its .onnx.json).
+  They're in the list with the voices of Windows, with Listen and ✕.
 
 **1.0.2** (2026-12-21)
 - A command only for a game: “Only while you play” in its window. Type a game as Twitch calls it, or more with commas between them,

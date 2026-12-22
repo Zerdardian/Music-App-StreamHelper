@@ -1,7 +1,7 @@
 """The tab Read aloud on the page Chat: the voices, and the rules of readaloud.py."""
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from .editor import Choice
 from .output import devices
@@ -25,6 +25,13 @@ class ReadPage:
         pages._head(left, "THE VOICES", 0)
         self.list = ttk.Frame(left)
         self.list.pack(fill="x")
+        row = ttk.Frame(left)
+        row.pack(fill="x", pady=(2, 0))
+        ttk.Button(row, text="More voices…", takefocus=0, command=self._more).pack(side="left")
+        ttk.Button(row, text="Choose a voice file…", takefocus=0, command=self._file).pack(side="left", padx=8)
+        self.file_told = ttk.Label(left, style="Muted.TLabel", wraplength=HALF, justify="left")
+        self.file_told.pack(anchor="w")
+        self.more = None
         self.languages = ttk.Frame(left)
         self.languages.pack(fill="x", pady=(8, 0))
         self.which = self._choice(left, "which", "Which one", WHICH, 22)
@@ -99,10 +106,14 @@ class ReadPage:
         for one in voices:
             row = tk.Frame(self.list, bg=c["PANEL"], padx=10, pady=5)
             row.pack(fill="x", pady=(0, 4))
+            if one["kind"] != "Windows":
+                ttk.Button(row, text="✕", width=3, takefocus=0, command=lambda vid=one["id"]: self._remove(vid)).pack(side="right", padx=(6, 0))
             ttk.Button(row, text="Listen", takefocus=0, command=lambda vid=one["id"]: reader.listen(vid)).pack(side="right")
             tk.Label(row, text=one["name"], bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).pack(anchor="w")
             language = LANGUAGES.get(one["language"].split("-")[0].casefold(), one["language"])
-            tk.Label(row, text=f"{language} · Windows", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9)).pack(anchor="w")
+            about = {"Windows": "Windows", "Downloaded": "downloaded", "My own": "my own"}[one["kind"]]
+            tk.Label(row, text=f"{language} · {about}", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9)).pack(anchor="w")
+        self._known = tuple(one["id"] for one in voices)
         self.one.refill({"": "The first one", **{one["id"]: one["name"] for one in voices}})
         for child in self.languages.winfo_children():
             child.destroy()
@@ -116,6 +127,31 @@ class ReadPage:
             box = Choice(row, {one["id"]: one["name"] for one in found}, chosen, 22, unknown=lambda v: "A voice that's gone")
             box.bind("<<ComboboxSelected>>", lambda e, key=key, box=box: reader.change_rule("languages", {**reader.rule("languages"), key: box.value}), add="+")
             box.pack(side="right")
+
+    def voices_changed(self):
+        if tuple(one["id"] for one in self.reader.voices.voices) != getattr(self, "_known", None):
+            self._voices()
+
+    def _more(self):
+        from .morevoices import MoreVoices
+        if self.more is not None and self.more.win.winfo_exists():
+            self.more.win.lift()
+            return
+        self.more = MoreVoices(self, self.win)
+
+    def _file(self):
+        path = filedialog.askopenfilename(parent=self.win, title="A Piper voice file", filetypes=[("Piper voices", "*.onnx"), ("All files", "*.*")])
+        if path:
+            why = self.reader.add_file(path.replace("/", "\\"))
+            self.file_told.configure(text=why)
+            self._voices()
+            if not why and not self.reader.voices.piper.has_engine and not self.reader.voices.piper.jobs:
+                self.file_told.configure(text="Downloading Piper, which reads with it (22 MB)…")
+                self.reader.get_engine(lambda why: self.file_told.winfo_exists() and self.file_told.configure(text=why or "Piper is ready."))
+
+    def _remove(self, vid):
+        self.reader.remove_voice(vid)
+        self._voices()
 
     def refresh(self):
         for name, var in self._ticks.items():
