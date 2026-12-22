@@ -29,9 +29,10 @@ class ReadPage:
         row.pack(fill="x", pady=(2, 0))
         ttk.Button(row, text="More voices…", takefocus=0, command=self._more).pack(side="left")
         ttk.Button(row, text="Choose a voice file…", takefocus=0, command=self._file).pack(side="left", padx=8)
+        ttk.Button(left, text="Record your own voice…", takefocus=0, command=self._studio).pack(anchor="w", pady=(6, 0))
         self.file_told = ttk.Label(left, style="Muted.TLabel", wraplength=HALF, justify="left")
         self.file_told.pack(anchor="w")
-        self.more = None
+        self.more = self.studio = None
         self.languages = ttk.Frame(left)
         self.languages.pack(fill="x", pady=(8, 0))
         self.which = self._choice(left, "which", "Which one", WHICH, 22)
@@ -138,6 +139,13 @@ class ReadPage:
             self.more.win.lift()
             return
         self.more = MoreVoices(self, self.win)
+
+    def _studio(self):
+        from .studio import Studio
+        if self.studio is not None and self.studio.win.winfo_exists():
+            self.studio.win.lift()
+            return
+        self.studio = Studio(self, self.win)
 
     def _file(self):
         path = filedialog.askopenfilename(parent=self.win, title="A Piper voice file", filetypes=[("Piper voices", "*.onnx"), ("All files", "*.*")])

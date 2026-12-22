@@ -16,6 +16,9 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - More voices: “More voices…” downloads voices of Piper (by language, with search; 20 to 120 MB each), and Piper itself
   (22 MB) with the first one. “Choose a voice file…” adds a Piper voice file of your own (.onnx with its .onnx.json).
   They're in the list with the voices of Windows, with Listen and ✕.
+- “Record your own voice…”: 146 sentences in English or Dutch, one at a time (Record, Listen, Again, Back, Next; space
+  records and stops), each saved by itself with the silence around it cut off, as Piper's training reads them
+  (wavs and metadata.csv). Learning the voice from them is a separate program; its voice file goes in with “Choose a voice file…”.
 
 **1.0.2** (2026-12-21)
 - A command only for a game: “Only while you play” in its window. Type a game as Twitch calls it, or more with commas between them,
