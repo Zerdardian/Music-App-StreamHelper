@@ -24,13 +24,20 @@ from .table import Filter, Table
 from .timers import how_often, new_timer, when as timer_when
 
 # A page "Chat › Emotes" is under Chat in the sidebar of Settings (the player puts it there).
+# Those of the plugin Twitch are among them (see TWITCH): it makes them itself.
+SONGS = ("Requests", "History", "Rules", "Who can request", "Blocked", "Questions", "Messages")
 PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", *(f"Chat › {name}" for name in CHAT_TABS), "Moderation",
-         *(f"Settings › {name}" for name in SETTINGS_TABS))
+         *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
+         "Settings › League of Legends")
 OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE = range(6)
-CHAT_PAGE = 6                                   # the first page of Chat
-MOD_PAGE = CHAT_PAGE + len(CHAT_TABS)
-SETTINGS_PAGE = MOD_PAGE + 1                    # the first page of Settings
-READ_PAGE, LEAGUE_PAGE = CHAT_PAGE + CHAT_TABS.index("Read aloud"), SETTINGS_PAGE + SETTINGS_TABS.index("League of Legends")
+CHAT_PAGE = PAGES.index("Chat › Chat")          # the first page of Chat
+MOD_PAGE, READ_PAGE, LEAGUE_PAGE = PAGES.index("Moderation"), PAGES.index("Chat › Read aloud"), PAGES.index("Settings › League of Legends")
+# The pages of the plugin Twitch, in its order: where each one is here. Its Commands, Channel points and Power-ups are in our lists.
+TWITCH = tuple(PAGES.index(name) for name in ("Songs › Requests", "Songs › History", "Settings › Connection", "Commands", "Songs › Rules",
+                                              "Songs › Who can request", "Songs › Blocked", "Songs › Questions", "Songs › Messages", "Rewards",
+                                              "Rewards"))
+THEIRS = (0, 1, 2, 4, 5, 6, 7, 8)               # (those that are shown here)
+TWITCH_PAGES = sorted(TWITCH[n] for n in THEIRS)
 WIDTH = 600                     # of longer texts
 GREEN, ORANGE = "#1db954", "#e0a030"
 MODERATES = ("Mod", "#ff6b6b")
@@ -88,6 +95,23 @@ def chips(item):
         [MODERATES] * any(action["do"].startswith("mod_") for action in item["do"])
 
 
+class Nothing:
+    """(Instead of pages that can't be made.)"""
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: None
+
+
+class TwitchHost:
+    """What the plugin Twitch makes its pages with, among ours (as a host of Settings)."""
+
+    def __init__(self, host, frames):
+        self.host, self.frames, self.win = host, frames, host.win
+
+    def show(self, index):
+        self.host.show(TWITCH[index])
+
+
 class SettingsPages:
     CHAT_PAGE = CHAT_PAGE
 
@@ -105,10 +129,11 @@ class SettingsPages:
         self.events = Later(lambda: EventsPage(self, frames[EVENTS_PAGE]))
         self.chat = Later(lambda: ChatPage(self, {name: frames[CHAT_PAGE + n] for n, name in enumerate(CHAT_TABS)}))
         self.moderation = Later(lambda: ModerationPage(self, frames[MOD_PAGE]))
-        self.all = Later(lambda: AllSettings(self, {name: frames[SETTINGS_PAGE + n] for n, name in enumerate(SETTINGS_TABS)}))
+        self.all = Later(lambda: AllSettings(self, {name: frames[PAGES.index(f"Settings › {name}")] for name in SETTINGS_TABS}))
+        self.twitch = Later(self._twitch_pages)
         self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events,
                        **{CHAT_PAGE + n: self.chat for n in range(len(CHAT_TABS))}, MOD_PAGE: self.moderation,
-                       **{SETTINGS_PAGE + n: self.all for n in range(len(SETTINGS_TABS))}}
+                       **{PAGES.index(f"Settings › {name}"): self.all for name in SETTINGS_TABS}, **{n: self.twitch for n in TWITCH_PAGES}}
         self._making = None
         self.refresh()
         self._fresh = True              # (just made: no need to refresh it again when it's shown)
@@ -145,6 +170,8 @@ class SettingsPages:
         self._fresh = False
         if self._making is None and any(page.real is None for page in self._later.values()):
             self._making = self.win.after(LATER, self._make_next)       # (first the page is drawn)
+        if index in TWITCH_PAGES:
+            self.twitch.shown(TWITCH.index(index))
         if index == LEAGUE_PAGE:
             self.all.shown()
         elif index == READ_PAGE:
@@ -154,7 +181,16 @@ class SettingsPages:
 
     def open_settings(self, tab="General"):
         """One of the pages under Settings."""
-        self.host.show(SETTINGS_PAGE + SETTINGS_TABS.index(tab))
+        self.host.show(PAGES.index(f"Settings › {tab}"))
+
+    def _twitch_pages(self):
+        """Those of the plugin Twitch, made by it in our frames. Its pages that aren't shown here get frames that are never shown."""
+        twitch, host = self.plugin.twitch, self.host
+        if not hasattr(twitch, "make_pages"):
+            return Nothing()
+        hidden = ttk.Frame(self.win)
+        frames = [host.frames[TWITCH[n]] if n in THEIRS else ttk.Frame(hidden) for n in range(len(TWITCH))]
+        return twitch.make_pages(TwitchHost(host, frames))
 
     def events_changed(self):
         self.events.events_changed()
@@ -162,6 +198,8 @@ class SettingsPages:
     def closed(self):
         if self._making is not None:
             self.win.after_cancel(self._making)
+        if self.twitch.real is not None:
+            self.twitch.closed()
         self.plugin.page = self.plugin.moderation.page = None
 
     # ------------------------------------------------------------ parts

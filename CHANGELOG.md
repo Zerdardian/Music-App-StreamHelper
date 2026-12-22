@@ -2,6 +2,16 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.3.0** (2026-12-23)
+- No more tabs on a page: Chat and Settings have their parts as pages in the sidebar of Settings, one level deeper (Chat › Emotes,
+  Settings › League of Legends, …). Stream together has its own page under Settings.
+- Twitch's settings are here: Settings › Connection, and a new group Songs with Requests, History, Rules, Who can request,
+  Blocked, Questions and Messages. The plugin Twitch keeps one page that leads here.
+- The window of a command has two tabs: Command (the command, its other names, who can use it, and what happens) and Settings
+  (the wait, the game, what they can say instead, other chats and the counter). A short line on Command tells what's on Settings.
+  Also for standard commands, with their own extras on Settings.
+- Needs Music Player 1.21.6.
+
 **1.2.0** (2026-12-23)
 - Timers can go when your stream starts, when it ends, or before an ad: “When” in the window of a timer. Before an ad, use
   {minutes} (until it) and {length} (how long it takes). The tool Chat shows an ad coming, with Snooze. Twitch asks you to allow

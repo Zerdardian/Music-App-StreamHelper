@@ -59,7 +59,7 @@ from .questiontool import QuestionTool
 from .quotes import Quotes
 from .rewardpage import WaitingBlock
 from .rewards import Rewards
-from .settings import CHAT_PAGE, COMMANDS_PAGE, PAGES, QUOTES, TABS, SettingsPages
+from .settings import CHAT_PAGE, COMMANDS_PAGE, PAGES, QUOTES, TABS, TWITCH, TWITCH_PAGES, SettingsPages
 from .standard import Standard
 from .streamcommands import StreamCommands
 from .timers import Timers
@@ -222,6 +222,7 @@ class StreamHelper:
             if twitch is not None:
                 twitch.join(self.api.id, self)
             self.status_changed()
+        self.api.hide_pages([] if hasattr(twitch, "make_pages") else TWITCH_PAGES)     # (those of the plugin Twitch, see settings.py)
         effects = self.effects
         if effects is not None and (self.api.id in effects.wanted) != self.uses_obs():
             effects.use(self.api.id, self.api.id not in effects.wanted)
@@ -420,6 +421,15 @@ class StreamHelper:
         self.page = SettingsPages(self, host)
         return self.page
 
+    @staticmethod
+    def hosts_twitch():
+        """For the plugin Twitch: its pages are among ours (see settings.TWITCH)."""
+        return True
+
+    def open_twitch_page(self, index):
+        """For the plugin Twitch: open one of its pages (its number there)."""
+        self.api.open_settings(TWITCH[index] if 0 <= index < len(TWITCH) else TWITCH[0])
+
     def make_tool(self, host):
         return ModTool(self, host)
 
@@ -517,6 +527,7 @@ def activate(api):
     global _plugin
     _plugin = StreamHelper(api)
     api.add_settings(PAGES, _plugin.make_pages)
+    api.hide_pages(TWITCH_PAGES)            # (until the plugin Twitch is there, see _look)
     api.add_tool("Chat", _plugin.make_chat, key="chat")
     api.add_tool("Questions", _plugin.make_questions, key="questions")
     api.add_tool("Polls", _plugin.make_polls, key="polls")
