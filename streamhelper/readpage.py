@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .editor import Choice
+from .output import devices
 from .readaloud import LANGUAGES, LONGEST, RATES, WAITS, WHICH
 from .textbox import TextBox
 
@@ -31,8 +32,12 @@ class ReadPage:
         pages._note(left, "By the language: a message that looks Dutch gets a Dutch voice, if there is one. Otherwise the voice above.", 2, HALF)
         self._choice(left, "rate", "How fast", RATES, 22)
         self._choice(left, "volume", "How loud", LOUD, 22)
+        now = self.reader.rule("output")
+        self._choice(left, "output", "Plays on", {"": "Same as the music", **{name: name for name in devices()}}, 22).configure(width=22)
+        if now and now not in devices():
+            pages._note(left, f"{now} isn't there now: it plays where the music plays.", 0, HALF)
         self._tick(left, "softer", "Music softer while it reads")
-        pages._note(left, "It plays where the music plays. More voices: Windows Settings › Time & language › Speech.", 6, HALF)
+        pages._note(left, "More voices: Windows Settings › Time & language › Speech.", 6, HALF)
 
         pages._head(right, "KEEP IT NICE", 0)
         for name, text in NICE:

@@ -8,12 +8,17 @@ import re
 import time
 import zlib
 
+import wave
+
+import numpy as np
+
 from .chatlog import NOT_ALLOWED, NOT_NOW, NO_TEXT, links as no_links
 from .voices import Voices
 from .words import fill
 
 RULES = {"which": "language", "voice": "", "languages": {}, "rate": 1.0, "volume": 70, "softer": True, "check": True,
-         "links": True, "emotes": True, "short": True, "longest": 200, "wait": 2, "never": [], "like": {}, "obs": False}
+         "links": True, "emotes": True, "short": True, "longest": 200, "wait": 2, "never": [], "like": {}, "obs": False,
+         "output": ""}         # output: the name of another output to play on, "" where the music plays
 WHICH = {"language": "By the language", "one": "Always one", "random": "A random one", "viewer": "One for each viewer"}
 RATES = {0.75: "Slow", 1.0: "Normal", 1.25: "Fast", 1.5: "Very fast"}
 WAITS = {0: "No wait", 1: "1 second", 2: "2 seconds", 5: "5 seconds", 10: "10 seconds"}
@@ -34,6 +39,22 @@ REPEATS = re.compile(r"(.)\1{3,}")
 SAMPLE = "Hello! This is how I sound when I read a message from your chat."
 
 
+def _wav(file):
+    """A WAV as frames × 2 numbers from -1 to 1, at the rate of output.py."""
+    from .output import RATE
+    with wave.open(file, "rb") as f:
+        channels, width, rate, frames = f.getnchannels(), f.getsampwidth(), f.getframerate(), f.readframes(f.getnframes())
+    if width != 2:
+        raise ValueError("not 16-bit")
+    data = np.frombuffer(frames, np.int16).astype(np.float32).reshape(-1, channels) / 32768
+    if rate != RATE and len(data):
+        at = np.arange(int(len(data) * RATE / rate)) * rate / RATE
+        data = np.stack([np.interp(at, np.arange(len(data)), data[:, n]) for n in range(channels)], 1).astype(np.float32)
+    if channels == 1:
+        data = np.repeat(data, 2, 1)
+    return np.ascontiguousarray(data[:, :2], np.float32)
+
+
 def language_of(text, choices):
     """Which of choices ("en", "nl", …) text is most likely in, or "" if it can't be told."""
     words = re.findall(r"[^\W\d_]+", text.casefold())
@@ -52,6 +73,7 @@ class ReadAloud:
         self.shows = []                 # Chat tools: changed()
         self._number, self._ticking, self._next_at, self._ready_then = 0, False, 0.0, []
         self._channel = self._sound = None
+        self._output = self._voice = None       # (an Output of output.py, once "Plays on" is used)
         self._softer = False
         self.play = self._play          # (tests swap these)
 
@@ -221,6 +243,8 @@ class ReadAloud:
             self._on_stream(item)
 
     def _play(self, item):
+        if self.rule("output"):
+            return self._play_on(item, self.rule("output"))
         try:
             import pygame
             if not pygame.mixer.get_init():
@@ -234,13 +258,36 @@ class ReadAloud:
             self.api.log(f"read aloud can't play it: {error}")
             return False
 
+    def _play_on(self, item, device):
+        """On an output of its own (if that isn't there: where the music plays)."""
+        try:
+            data = _wav(item["file"])
+            if self._output is None:
+                from .output import Output
+                self._output = Output(self.api.log)
+            self._voice = self._output.play(data, max(0, min(100, self.rule("volume"))) / 100, 0, device, self.api.output)
+            return True
+        except Exception as error:      # (SDL and numpy can raise their own errors)
+            self.api.log(f"read aloud can't play it on {device}: {error}")
+            return False
+
+    def let_go(self):
+        """The player changes its output (see output.py)."""
+        if self._output is not None:
+            self._output.let_go()
+
     def playing(self):
+        if self._voice is not None:
+            return not self._voice.over
         try:
             return self._channel is not None and self._channel.get_busy() and self._channel.get_sound() is self._sound
         except Exception:
             return False
 
     def _silence(self):
+        voice, self._voice = self._voice, None
+        if voice is not None:
+            voice.stop()
         try:
             if self.playing():
                 self._channel.stop()
@@ -337,3 +384,5 @@ class ReadAloud:
             self._softer = False
             self.api.set_level(1, 0.2)
         self.voices.close()
+        if self._output is not None:
+            self._output.close()

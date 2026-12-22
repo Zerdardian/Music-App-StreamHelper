@@ -142,6 +142,7 @@ class StreamHelper:
         self._closing = False           # is the whole player closing?
         self._needs = self.needs()
         api.on("app_closing", lambda: setattr(self, "_closing", True))
+        api.on("output_changing", self.read_aloud.let_go)
         self._look()
 
     def save(self):

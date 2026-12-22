@@ -12,6 +12,7 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - The tool Chat shows what's read, with Skip and Stop all, and what waits. A timeout or a deleted message stops it at once,
   and mods can type !skiptts.
 - “Show the message large in OBS while it's read”: it uses the source One message, large.
+- “Plays on”: where the music plays, or another output, such as speakers your stream doesn't hear.
 
 **1.0.2** (2026-12-21)
 - A command only for a game: “Only while you play” in its window. Type a game as Twitch calls it, or more with commas between them,
