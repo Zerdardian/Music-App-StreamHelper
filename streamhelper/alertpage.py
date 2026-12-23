@@ -4,7 +4,7 @@ its window (alerteditor.py)."""
 import tkinter as tk
 from tkinter import ttk
 
-from .alerts import KINDS, LEAST, OWN_KINDS
+from .alerts import KINDS, LEAST, LOL, OWN_KINDS
 from .editor import Choice
 from .textbox import entry
 
@@ -19,7 +19,7 @@ def what_more(one):
     kind = one["kind"]
     parts = [{"sub": "the first time", "resub": "every month after that", "raid": "with a shoutout" if one["shoutout"] else "",
               "goal": "followers or subs", "first": "their very first message" + (f", and back after {one.get('back_days', 7)} days" if one.get("back") else "")
-              }.get(kind, "")]
+              }.get(kind, LOL[kind][1] if kind in LOL else "")]
     if kind in LEAST and one["least"]:
         parts.append(f"from {one['least']} {LEAST[kind]}")
     also = list(dict.fromkeys(ALSO.get(action["do"], "OBS") for action in one["do"]))
@@ -66,10 +66,23 @@ class AlertsPage:
         for column, text in enumerate(("", "WHEN", "LOOKS LIKE", "TEXT", "SOUND")):
             ttk.Label(table, text=text, style="Section.TLabel").grid(row=0, column=column, sticky="w", padx=(0, 8), pady=(0, 4))
         self.rows = {}
-        for n, kind in enumerate(KINDS, 1):
+        for n, kind in enumerate((kind for kind in KINDS if kind not in LOL), 1):
             self.rows[kind] = self._row(table, n, kind)
+        # League of Legends: once a game was seen here (or one of them is on)
+        self.lol = ttk.Frame(page)
+        pages._head(self.lol, "WHEN IN LEAGUE")
+        lol_table = ttk.Frame(self.lol)
+        lol_table.pack(fill="x")
+        lol_table.columnconfigure(3, weight=1)
+        for n, kind in enumerate(LOL):
+            self.rows[kind] = self._row(lol_table, n, kind)
+        ttk.Label(self.lol, style="Muted.TLabel", wraplength=WIDTH, justify="left",
+                  text="From the game on this PC, while you play: no key needed. At most one per 10 seconds, so a teamfight doesn't flood your "
+                       "stream (a pentakill, Victory and Defeat always come). Words: {lol.champion}, {lol.kills}, {lol.victim}, {lol.time}…"
+                  ).pack(anchor="w", pady=(4, 0))
+        self._lol_shown = None
 
-        row = ttk.Frame(page)
+        row = self._after_lol = ttk.Frame(page)
         row.pack(fill="x", pady=(14, 0))
         ttk.Button(row, text="Settings…", takefocus=0, command=pages.open_settings).pack(side="left")
         ttk.Label(row, style="Muted.TLabel", text="For all alerts: one after another, softer music, during a break…").pack(side="left", padx=10)
@@ -98,7 +111,8 @@ class AlertsPage:
         for widget in (name, title, under):
             widget.bind("<Button-1>", lambda e: self.open(kind))
         if kind in OWN_KINDS:               # (nothing on stream of its own: only its list)
-            label = tk.Label(table, text="Says hello in chat. Click its name for what happens.", bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 9), cursor="hand2")
+            label = tk.Label(table, text="Says hello in chat. Click its name for what happens." if kind == "first" else "Click its name for what happens.",
+                             bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 9), cursor="hand2")
             label.grid(row=n, column=2, columnspan=3, sticky="w")
             label.bind("<Button-1>", lambda e: self.open(kind))
             ttk.Button(table, text="Try", takefocus=0, width=5, command=lambda: self.try_it(kind)).grid(row=n, column=5)
@@ -134,8 +148,8 @@ class AlertsPage:
 
     def open(self, kind):
         from .alerteditor import AlertEditor
-        from .firsteditor import FirstEditor
-        (FirstEditor if kind == "first" else AlertEditor)(self.plugin, self.win, kind)
+        from .firsteditor import FirstEditor, LolEditor
+        (FirstEditor if kind == "first" else LolEditor if kind in LOL else AlertEditor)(self.plugin, self.win, kind)
 
     def try_it(self, kind):
         told = []
@@ -179,6 +193,13 @@ class AlertsPage:
             self.needs.pack(fill="x", pady=(0, 10), before=self.needs.master.winfo_children()[1])
         else:
             self.needs.pack_forget()
+        lol = bool(self.plugin.settings.get("lol_seen")) or any(alerts.get(kind)["on"] for kind in LOL)
+        if lol != self._lol_shown:
+            self._lol_shown = lol
+            if lol:
+                self.lol.pack(fill="x", pady=(14, 0), before=self._after_lol)
+            else:
+                self.lol.pack_forget()
         focused = self.win.focus_get()
         for kind, row in self.rows.items():
             one = alerts.get(kind)

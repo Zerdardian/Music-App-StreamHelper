@@ -5,6 +5,7 @@ import webbrowser
 from tkinter import ttk
 
 from .league import RULES, WHEN
+from .lolgame import AFTER, MUSIC, OPEN
 from .riot import SERVERS
 from .textbox import entry
 
@@ -14,6 +15,8 @@ SITE = "https://developer.riotgames.com"
 ABOUT_ME = ("A personal tool for my own Twitch stream. Chat commands (!rank, !champion, !mastery, !kda, !today) say my own rank, champion, "
             "mastery and results in my chat, and the rank, champion or mastery of a player whose Riot ID a viewer types. It runs on my own PC in a "
             "music player with a chat plugin, only for my channel. It keeps no data, shows no hidden ratings and reveals no hidden names.")
+LOOKS = {"rank": "Rank card", "kda": "KDA", "line": "One line"}
+SHOWS = {"league": "Only while I play League", "game": "Only during a game", "always": "Always"}
 SAYS = {"rank": ("you, or {} name", "PixelFox#EUW is Gold II with 64 LP"), "champion": ("you, or {} name", "PixelFox#EUW is playing Ahri, mid"),
         "mastery": ("you, a champion, a name", "PixelFox#EUW has mastery 12 with Ahri: 148,320 points"), "kda": ("you, in this match", "7 / 2 / 11 with Ahri, after 24 minutes"),
         "today": ("you, this stream", "3 wins and 1 loss today")}
@@ -40,6 +43,18 @@ class LeaguePage:
             self._row(key, who, said)
         pages._head(page, "WHAT WORKS WITHOUT A KEY")
         pages._note(page, "Your own !champion and !kda during a match: the game itself tells the player on this PC. Only the rest needs the key.")
+        more = ttk.Frame(page)
+        more.pack(fill="x", pady=(6, 0))
+        for column in (0, 1):
+            more.columnconfigure(column, weight=1, uniform="half")
+        left, right = ttk.Frame(more), ttk.Frame(more)
+        left.grid(row=0, column=0, sticky="new", padx=(0, 24))
+        right.grid(row=0, column=1, sticky="new")
+        self.ticks = {}
+        self._predictions(left)
+        self._music(left)
+        self._source(right)
+        self.time_passed()
 
     def _line(self, page, text):
         row = ttk.Frame(page)
@@ -94,6 +109,110 @@ class LeaguePage:
         self.no_champion.pack(anchor="w")
         self.pages._note(page, "Empty: who you play now, or else your best three.", width=HALF)
 
+    # ------------------------------------------------------------ a prediction per game, the music, the source in OBS (lolgame.py)
+    def _tick(self, page, name, text):
+        var = self.ticks[name] = tk.BooleanVar(self.win, self.league.rule(name))
+        ttk.Checkbutton(page, text=text, variable=var, takefocus=0, command=lambda: self.league.change(**{name: bool(var.get())})
+                        ).pack(anchor="w", pady=(0, 4))
+
+    def _text(self, page, text, name, width=23):
+        box = entry(self.colors, self._line(page, text), self.league.rule(name), width)
+        box.pack(side="right", ipady=3)
+
+        def typed(event=None):
+            value = " ".join(box.get().split())
+            if value and value != self.league.rule(name):
+                self.league.change(**{name: value})
+        box.bind("<Return>", typed)
+        box.bind("<FocusOut>", typed)
+        return box
+
+    def _predictions(self, page):
+        self.pages._head(page, "PREDICTIONS", 14)
+        self._tick(page, "predict", "Start a prediction when a game starts")
+        self.question = self._text(page, "Question", "question")
+        self.answers = self._text(page, "Answers", "answers")
+        self.open = self._choice(page, "Open for", OPEN, "open")
+        self._tick(page, "remake", "A remake gives the points back")
+        self.pages._note(page, "Ends by itself: Victory or Defeat (the first answer is a win). Not when a prediction is already running, and "
+                               "only while you're live. Needs Twitch's permission for predictions.", width=HALF)
+
+    def _music(self, page):
+        self.pages._head(page, "MUSIC", 14)
+        self.music_game = self._choice(page, "During a game", MUSIC, "music_game")
+        self.music_loading = self._choice(page, "In the loading screen", MUSIC, "music_loading")
+        self.music_after = self._choice(page, "After the game", AFTER, "music_after")
+        row = self._line(page, "After a defeat, play")
+        self.lost = ttk.Button(row, takefocus=0, width=21, command=self._choose_lost)
+        self.lost.pack(side="right")
+        self.pages._note(page, "Softer adds up with alerts and auto-duck. League's own settings here win for League.", width=HALF)
+
+    def _choose_lost(self):
+        menu = tk.Menu(self.win, tearoff=False)
+        menu.add_command(label="Nothing", command=lambda: self._lost(""))
+        menu.add_separator()
+        self.plugin.api.list_menu(self.win, lambda list_id: self._lost("list:" + list_id), menu)
+        menu.tk_popup(self.lost.winfo_rootx(), self.lost.winfo_rooty() + self.lost.winfo_height())
+
+    def _lost(self, value):
+        self.league.change(music_lost=value)
+        self._show_lost()
+
+    def _show_lost(self):
+        value = self.league.rule("music_lost")
+        name = self.plugin.api.list_name(value[5:]) if value.startswith("list:") else None
+        self.lost.configure(text=(name or "A list that's gone")[:24] if value else "Nothing")
+
+    def _source(self, page):
+        c = self.colors
+        self.pages._head(page, "ON STREAM: A SOURCE IN OBS", 14)
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(0, 6))
+        self.link = entry(c, row, "", 30)
+        self.link.configure(readonlybackground=c["BG"], font=("Consolas", 9))
+        self.link.pack(side="left", fill="x", expand=True, ipady=3)
+        self.copy = ttk.Button(row, text="Copy link", takefocus=0, command=self._copy)
+        self.copy.pack(side="right", padx=(8, 0))
+        self.pages._note(page, "Add it in OBS as a Browser source, 800 × 200. It's see-through.", width=HALF)
+        self.look = self._choice(page, "Look", LOOKS, "obs_look")
+        self.show = self._choice(page, "Show", SHOWS, "obs_show")
+        self._tick(page, "obs_rank", "Rank and LP")
+        self._tick(page, "obs_today", "Wins and losses of today, and LP won")
+        self._tick(page, "obs_kda", "Champion and KDA during a game")
+        self._tick(page, "obs_break", "Hide during “Break…”")
+        self.pages._note(page, "The rank comes from Riot with your key (as !rank); the KDA from the game on this PC. The rank is a shape of "
+                               "our own in the colour of the tier, not Riot's emblems.", width=HALF)
+        self.seen = ttk.Label(page, wraplength=HALF, justify="left")
+        self.seen.pack(anchor="w", pady=(4, 0))
+
+    def _copy(self):
+        self.win.clipboard_clear()
+        self.win.clipboard_append(self.link.get())
+        self.copy.configure(text="Copied")
+        self.win.after(1500, lambda: self.copy.winfo_exists() and self.copy.configure(text="Copy link"))
+
+    def _show_source(self):
+        obs = self.plugin.lol_game.obs
+        link = obs.link if obs is not None else "Turn on the plugin OBS overlay (1.8.0 or newer)"
+        if self.link.get() != link:
+            self.link.configure(state="normal")
+            self.link.delete(0, "end")
+            self.link.insert(0, link)
+        self.link.configure(state="readonly" if obs is not None else "disabled")
+        self.copy.state(["!disabled" if obs is not None else "disabled"])
+        state = self.plugin.lol_game.state
+        text = ("●  In a game now" if state == "game" else "●  Loading a game" if state == "loading" else "No game on this PC now")
+        if obs is not None:
+            text += " · " + ("seen in OBS" if obs.watched else "not in a scene that's open in OBS")
+        self.seen.configure(text=text, foreground=GREEN if state != "off" else self.colors["MUTED"])
+
+    def time_passed(self):
+        """(Each second, while the page is there.)"""
+        if self.link.winfo_exists():
+            if self.link.winfo_viewable():
+                self._show_source()
+            self.win.after(1000, self.time_passed)
+
     def _chose_champion(self):
         typed = " ".join(self.champion.get().split())
         if typed == self.league.rule("champion"):
@@ -141,12 +260,17 @@ class LeaguePage:
     def show_status(self):
         for label, (text, right) in zip((self.found, self.works), self.league.status or (("", True), ("", True))):
             label.configure(text=text, foreground=GREEN if right else ORANGE)
+        self._show_source()
         if self.win.focus_get() is not self.name and self.name.get() != self.league.rule("id"):
             self.name.delete(0, "end")
             self.name.insert(0, self.league.rule("id"))
 
     def refresh(self):
         ours = self.plugin.ours
+        for name, var in self.ticks.items():
+            if var.get() != self.league.rule(name):
+                var.set(self.league.rule(name))
+        self._show_lost()
         for key, (var, name, about, who) in self.rows.items():
             var.set(ours.is_on(key))
             name.configure(text=ours.name(key))

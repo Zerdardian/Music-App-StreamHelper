@@ -24,7 +24,8 @@ MODERATION = [("did", "yes or no: did the last moderation work"), ("rule", "the 
 ADS = [("minutes", "how long until the ad"), ("length", "how long the ad takes")]      # (a timer before an ad, see ads.py)
 LIVE = [("channel", "your channel's name"), ("title", "the title of the stream"), ("link", "the link to your stream")]     # (Discord, see discord.py)
 FIRST = [("days", "how many days they were away")]     # (a first-time chatter, see alerts.py)
-LOL = ("player", "rank", "lp", "champion", "kda", "mastery", "time", "wins", "losses", "match")        # {lol.…}: see league.py
+LOL = ("player", "rank", "lp", "champion", "kda", "mastery", "time", "wins", "losses", "match", "kills", "deaths", "assists", "victim", "killer",
+       "streak", "objective", "result")        # {lol.…}: see league.py
 LAST = ("follower", "sub", "gift", "raid", "bits_amount", "bits")      # {last.…}: see alerts.py
 FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30}|last\.(?:%s)|lol\.(?:%s))\}" % ("|".join(
     re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS + ALERT + MODERATION + POLL + ADS[1:] + LIVE + FIRST), "|".join(LAST), "|".join(LOL)), re.I)

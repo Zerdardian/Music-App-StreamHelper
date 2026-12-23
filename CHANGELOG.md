@@ -2,6 +2,21 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.5.0** (2026-12-24)
+- League of Legends while you play it: the game on this PC tells what happens (no key needed). Alerts › When in League has
+  alerts for a game that starts, a kill, a double to quadra kill, a pentakill, dying, first blood, a dragon, Baron or the
+  Herald, an ace, Victory, Defeat and the end of a game. Each has its own list, as a command: say something, a sound, an
+  alert on stream, and so on. Not more than one per 10 seconds; a pentakill, Victory and Defeat always come.
+- New words for these: {lol.kills}, {lol.deaths}, {lol.assists}, {lol.victim}, {lol.killer}, {lol.streak}, {lol.objective} and
+  {lol.result}.
+- Kills and deaths are in the list of events too.
+- A prediction by itself (Settings › League of Legends): it starts when a game starts and ends with Victory or Defeat. A remake
+  gives the points back. Only while you're live, and not when another prediction is running.
+- The music during a game: as it is, softer or paused, also in the loading screen; back as it was after the game, and if you
+  like a playlist after a defeat.
+- On stream: a source in OBS with your rank (with the wins, losses and LP of today) or your KDA during a game. Only while you
+  play League, always, or only during a game; hidden during “Break…” if you like. Needs OBS overlay 1.8.0.
+
 **1.4.0** (2026-12-24)
 - Emote wall: the emotes of chat over your whole screen, in a source of their own in OBS (Chat › Emote wall). They float up,
   rain down or pile up, in the size and place you choose, with a burst when many viewers use the same emote. Only from who you

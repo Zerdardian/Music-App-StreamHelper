@@ -15,13 +15,21 @@ from .riot import Nothing, Riot, RiotError, SERVERS, squeezed
 
 GAME = "league of legends"
 WHEN = {"league": "When I stream League", "always": "Always"}
-RULES = {"id": "", "server": "euw1", "when": "league", "champion": ""}
+RULES = {"id": "", "server": "euw1", "when": "league", "champion": "",
+         # a prediction per game, the music, the source in OBS (see lolgame.py)
+         "predict": False, "question": "Will we win this one?", "answers": "Win · Lose", "open": 180, "remake": True,
+         "music_game": "as", "music_loading": "as", "music_after": "back", "music_lost": "",
+         "obs_look": "rank", "obs_show": "league", "obs_rank": True, "obs_today": True, "obs_kda": True, "obs_break": False}
 WORD = re.compile(r"\{lol\.(\w+)\}", re.I)
 MATCH = {"champion", "kda", "time", "match", "mastery"}      # words that need to know if there's a match
 ABOUT = {"player": "your Riot ID", "rank": "your rank, such as “Gold II”", "lp": "your League Points", "champion": "who you play now, or played last",
          "kda": "your kills, deaths and assists", "mastery": "your points with who you play", "time": "how long the match is on",
-         "wins": "matches you won this stream", "losses": "and lost", "match": "yes or no: are you in a match"}
-UNKNOWN = {"rank": "Unranked", "lp": "0", "champion": "nobody", "kda": "0 / 0 / 0", "mastery": "0", "time": "0 minutes", "wins": "0", "losses": "0", "match": "no"}
+         "wins": "matches you won this stream", "losses": "and lost", "match": "yes or no: are you in a match",
+         "kills": "your kills in this match", "deaths": "your deaths", "assists": "your assists",
+         "victim": "who you killed (an alert of League)", "killer": "who killed you (an alert of League)",
+         "streak": "such as “a triple kill”", "objective": "such as “Baron”", "result": "Victory or Defeat"}
+UNKNOWN = {"rank": "Unranked", "lp": "0", "champion": "nobody", "kda": "0 / 0 / 0", "mastery": "0", "time": "0 minutes", "wins": "0", "losses": "0", "match": "no",
+           "kills": "0", "deaths": "0", "assists": "0"}
 
 
 def plural(number, word, more=""):
@@ -316,6 +324,10 @@ class League:
             self._words.update(found or {})
             done()
         self.api.run_in_background(ask, answer)
+
+    def heard_game(self, values):
+        """(lolgame.py) What the game on this PC tells: champion, kda, kills, victim, …"""
+        self._words.update({key: value for key, value in values.items() if key in ABOUT})
 
     def word(self, name):
         name = name.casefold().removeprefix("lol.")

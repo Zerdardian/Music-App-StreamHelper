@@ -119,3 +119,51 @@ class FirstEditor(AlertEditor):
         self.alerts.try_it("first", {**self.item, **self.now()}, say, back=self.try_back.get())
         if not told:
             say("Done.")
+
+
+class LolEditor(AlertEditor):
+    """The window of an alert of League of Legends (see lolgame.py): only its list, as for a command."""
+    START, NUMBER = "WHEN IT HAPPENS", 1
+
+    @property
+    def words(self):
+        from .league import ABOUT
+        return [*(("lol." + key, about) for key, about in ABOUT.items()), *ALWAYS, *self.more_words]
+
+    def _starts(self, page):
+        from .alerts import LOL
+        one = self.item
+        self.on = tk.BooleanVar(self.win, one["on"])
+        self.name = ttk.Checkbutton(page, text="On", variable=self.on, takefocus=0)      # (where the window starts)
+        self.name.pack(anchor="w", pady=(0, 4))
+        name, who = LOL[self.kind]
+        ttk.Label(page, style="Muted.TLabel", wraplength=LEFT - 10, justify="left",
+                  text=f"In League of Legends, on this PC: {name.lower()}" + (f" ({who})" if who else "") + ".").pack(anchor="w", pady=(0, 6))
+
+    def _more(self, left):
+        self._head(left, "HOW IT KNOWS")
+        ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left",
+                  text="The game on this PC tells it while you play (the Live Client Data of Riot): no key needed. Not more than one alert "
+                       "of League per 10 seconds; a pentakill, Victory, Defeat and the start and end of a game always come.").pack(anchor="w")
+        self._head(left, "TRY IT")
+        ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left",
+                  text="“Try it” uses made-up numbers: Ahri, 7 / 2 / 9, after 24 minutes.").pack(anchor="w")
+
+    def _first(self):
+        pass
+
+    def now(self):
+        return {"do": [card.get() for card in self.cards], "on": self.on.get()}
+
+    def try_it(self):
+        self.wrong.configure(text="")
+        told = []
+
+        def say(text):
+            told.append(text)
+            if self.win.winfo_exists():
+                self.told.configure(text="\n".join(told[-4:]))
+        self.told.configure(text="")
+        self.alerts.try_it(self.kind, {**self.item, **self.now()}, say)
+        if not told:
+            say("Done.")

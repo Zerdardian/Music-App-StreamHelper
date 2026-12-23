@@ -8,6 +8,7 @@ instead of the sign; not for a goal, which has no viewer), "try" (what Try uses:
 with that name is found; "" none), "least" (months, subs, Bits or viewers; 0: always) and "shoutout" (raids). A sub of
 Twitch is two kinds here: a new one ("sub") and a resub ("resub", see key_of). Its "do" is what happens after the alert. {last.follower} and the like are in "last_alerts".
 
+League of Legends ("lol_…", see LOL and lolgame.py) isn't from Twitch either: the game on this PC tells it. Like "first", only its "do".
 A first-time chatter ("first") isn't from Twitch: the chat (chatlog.py) knows who said something before. It has no alert on stream of its own
 (only its "do", which can have one), and is shown right away, not after the others. More of it: "live_only" (only while streaming), "not_names"
 (not for "Never these names" of the chat), "not_held" (not when AutoMod held the message), "back" (also for somebody who comes back after
@@ -25,6 +26,11 @@ from .words import fill
 
 KINDS = {"follow": "A new follower", "sub": "A new sub", "resub": "A resub", "gift": "Gifted subs", "raid": "A raid", "bits": "Bits in chat",
          "goal": "The goal is reached", "first": "First-time chatter"}
+LOL = {"lol_start": ("A game starts", ""), "lol_kill": ("Kill", "you get a kill"), "lol_multi": ("Double, triple, quadra kill", ""),
+       "lol_penta": ("Pentakill", ""), "lol_death": ("You died", ""), "lol_first": ("First blood", "you or your team"),
+       "lol_objective": ("Dragon, Baron, Herald", "your team"), "lol_ace": ("Ace", "your team"), "lol_win": ("Victory", ""),
+       "lol_lose": ("Defeat", ""), "lol_end": ("A game ends", "also a remake")}
+KINDS.update({kind: name for kind, (name, _) in LOL.items()})
 TITLES = {"follow": "New follower", "sub": "New sub", "resub": "Resub", "gift": "Gifted subs", "raid": "Raid", "bits": "Bits", "goal": "Goal reached", "first": "First message"}
 ICONS = {"follow": "♥", "sub": "★", "resub": "★", "gift": "🎁", "raid": "⚑", "bits": "◆", "goal": "✓", "first": "✦"}
 STANDARD = {
@@ -39,7 +45,11 @@ STANDARD = {
               "do": [{**say("Welcome to the stream, {user}! Glad you're here.", "Hey {user}, welcome! Grab a seat.", way="reply"), "pick": "random"}],
               "live_only": True, "not_names": True, "not_held": True, "back": False, "back_days": 7,
               "back_say": {"texts": ["Welcome back, {user}! Long time no see."], "way": "reply", "pick": "random"}},
+    **{kind: {"on": False, "picture": False, "do": []} for kind in LOL},
 }
+STANDARD["lol_penta"]["do"] = [say("{lol.champion} just got a PENTAKILL!")]
+STANDARD["lol_win"]["do"] = [say("GG! Victory with {lol.champion}: {lol.kda}.")]
+STANDARD["lol_lose"]["do"] = [say("GG, that one's lost. {lol.kda} with {lol.champion}.")]
 # The Spire card: the name is on its banner, so the standard texts are made for a card (an own text stays as it is).
 CARD_TEXT = {"follow": "Followed you.", "sub": "Subscribed.", "resub": "Subscribed for {months} months.", "gift": "Gifted {number} subs.",
              "raid": "Raided with {number} viewers.", "bits": "Cheered {bits} Bits.", "goal": "{goal}!", "first": "Said hello for the first time."}
@@ -53,13 +63,14 @@ TRY = {"follow": [("user", "Name", ())],
        "raid": [("user", "Name", ()), ("number", "Viewers", (3, 42, 150, 1000))],
        "bits": [("user", "Name", ()), ("bits", "Bits", (50, 100, 1000, 10000)), ("message", "Message", ())],
        "goal": [("goal", "Goal", ()), ("number", "Number", (100, 500))],
-       "first": [("user", "Name", ()), ("message", "Message", ())]}
+       "first": [("user", "Name", ()), ("message", "Message", ())],
+       **{kind: [] for kind in LOL}}
 PICTURE_WAIT = 3000             # ms that an alert waits for the viewer's picture
 BIGGEST_PICTURE = 400_000
 MOST_PICTURES = 60
 LEAST = {"resub": "months", "gift": "subs", "bits": "Bits", "raid": "viewers"}   # what "least" counts
 AMOUNT = {"resub": "months", "gift": "number", "bits": "bits", "raid": "number"}
-BIGGEST_FIRST = {"raid": 5, "goal": 4, "gift": 3, "bits": 2, "resub": 1, "sub": 1, "follow": 0, "first": 0}
+BIGGEST_FIRST = {"raid": 5, "goal": 4, "gift": 3, "bits": 2, "resub": 1, "sub": 1, "follow": 0, "first": 0, **{kind: 0 for kind in LOL}}
 RULES = {"one_by_one": True, "together": True, "softer": True, "hold_break": True, "automod": True, "sounds_here": False}
 # What Twitch has to allow (see the plugin Twitch's account.py): raids need nothing.
 SCOPES = {"follow": ("moderator:read:followers",), "sub": ("channel:read:subscriptions",), "resub": ("channel:read:subscriptions",), "gift": ("channel:read:subscriptions",),
@@ -75,7 +86,11 @@ WORDS = {"follow": [("user", "who followed")],
          "raid": [("user", "who raided"), ("number", "how many viewers came along")],
          "bits": [("user", "who gave them"), ("bits", "how many Bits"), ("message", "what they wrote with it")],
          "goal": [("goal", "what the goal was"), ("number", "the number it had to reach")],
-         "first": [("user", "who said it"), ("message", "their message"), ("days", "how many days they were away (0: the first time)")]}
+         "first": [("user", "who said it"), ("message", "their message"), ("days", "how many days they were away (0: the first time)")],
+         **{kind: [] for kind in LOL}}        # (League: its {lol.…} words)
+# Made up, for Try of League.
+LOL_EXAMPLE = {"champion": "Ahri", "kills": "7", "deaths": "2", "assists": "9", "time": "24 minutes", "result": "Victory", "victim": "Garen",
+               "killer": "Zed", "streak": "a triple kill", "objective": "Baron"}
 EXAMPLE = {"user": "", "months": 3, "tier": 1, "number": 5, "bits": 100, "message": "Hello!", "goal": "100 followers", "gift": False}
 SECONDS = 6                     # that an alert is shown
 GAP = 1.0                       # seconds between two
@@ -85,7 +100,7 @@ ANONYMOUS = "Someone"
 MOST_WAITING = 100
 CHATTER_WAIT = 1500             # ms before a first message counts: the moderation may take it away first
 BACK_DAYS = (1, 3, 7, 14, 30, 60)
-OWN_KINDS = ("first",)          # not from Twitch
+OWN_KINDS = ("first", *LOL)     # not from Twitch
 
 
 def new_alert(kind):
@@ -297,6 +312,29 @@ class Alerts:
         run.in_chat, run.mid, run.user_id = True, row["id"], row["user_id"]
         run.start()
 
+    # ------------------------------------------------------------ League of Legends (lolgame.py)
+    @staticmethod
+    def lol_kinds():
+        return list(LOL)
+
+    def lol_seen(self):
+        """A game was seen here: from now on the page shows the alerts of League."""
+        if not self.plugin.settings.get("lol_seen"):
+            self.plugin.settings["lol_seen"] = True
+            self.plugin.changed()
+
+    def lol(self, kind, values, told=lambda text: None, test=False, item=None):
+        """Its list, with the {lol.…} words as the game tells them (values: already given to league.heard_game)."""
+        one = item or self.get(kind)
+        if not test and not one["on"]:
+            return
+        if not one["do"]:
+            told("Nothing happens: there's nothing in its list.")
+            return
+        streamer = self.plugin.streamer
+        run = Run(self.plugin, copy.deepcopy(one) if test else one, streamer, "", test=test, told=told, values={"user": streamer})
+        run.start()
+
     def again(self, about):
         """From the list of events: once more, also if it's off."""
         if len(self.waiting) < MOST_WAITING:
@@ -307,6 +345,10 @@ class Alerts:
         """From the page or the window, with what's in its "try" (a name, or the streamer's); {last.…} stays. back: (a first-time chatter)
         somebody who comes back."""
         one = item or self.get(kind)
+        if kind in LOL:
+            self.plugin.league.heard_game(LOL_EXAMPLE)
+            self.lol(kind, LOL_EXAMPLE, told, test=True, item=one)
+            return
         about = {**EXAMPLE, **one.get("try", {}), "kind": "sub" if kind == "resub" else kind, "user_id": ""}
         if kind == "first":
             user = " ".join(str(about["user"]).split())[:25] or self.plugin.streamer

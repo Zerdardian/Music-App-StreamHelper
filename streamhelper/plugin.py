@@ -9,6 +9,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     streamcommands.py  what those do, and webhook.py for clips
     quotes.py     !quote and {quote}, with quotepage.py
     league.py     those about League of Legends, with riot.py (what Riot and the game tell) and secret.py (the key)
+    lolgame.py    League while it's played on this PC: its alerts, a prediction per game, the music, the source in OBS
     standard.py   the commands of the Twitch plugin and Sound effects, which are in the same list
     timers.py     the timers
     rewards.py    all rewards for channel points and Bits, also those of other plugins
@@ -50,6 +51,7 @@ from .ours import OurCommands
 from .readaloud import ReadAloud
 from .discord import Discord
 from .duck import Duck
+from .lolgame import LolGame
 from .chatlog import ChatLog
 from .chattool import ChatBlock, ChatTool
 from .chatview import Pictures
@@ -144,6 +146,7 @@ class StreamHelper:
         self.wall = Wall(self)
         self.discord = Discord(self)
         self.duck = Duck(self)
+        self.lol_game = LolGame(self)
         self.read_aloud = ReadAloud(self)
         self.ours = OurCommands(self, {**self.stream_commands.does, **self.league.does})
         self.chat = Commands(self)
@@ -243,6 +246,7 @@ class StreamHelper:
         self.chat_log.look()
         self.discord.look()
         self.duck.look()
+        self.lol_game.look()
         self.polls.look()
         self.viewers.look()
         if self.live and time.time() - self.settings["live_at"] > 300:
@@ -541,6 +545,7 @@ class StreamHelper:
         self.chat_log.close()
         self.read_aloud.close()
         self.duck.close()
+        self.lol_game.close()
         if self.page is not None:               # (Settings doesn't tell us any more, and the pages of Twitch in ours go too)
             self.page.closed()
         if self.twitch is not None:
