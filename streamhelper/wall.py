@@ -1,5 +1,6 @@
 """The emote wall: the emotes of chat over the whole screen, in the OBS overlay's own source for it (its wall.py, at /chat/wall). A burst:
-when many viewers use the same emote within a few seconds, it comes large, with how many. It's also an action, "Emotes over the screen"
+when many viewers use the same emote within a few seconds, a combo shows how many: in a corner (or the middle), counting up while more
+join, until nobody joined for those seconds (see _count). It's also an action, "Emotes over the screen"
 (see actions.py), such as for a reward “Emote rain”.
 
 The settings are in "wall": what's different from RULES. The page is wallpage.py.
@@ -13,7 +14,7 @@ from .emotes import TWITCH
 from .words import fill
 
 RULES = {"on": True, "how": "float", "size": "mixed", "stays": 6, "most": 40, "where": "all",
-         "burst": True, "burst_from": 6, "burst_within": 10, "once": True, "whose": "everyone", "per_message": 5,
+         "burst": True, "burst_from": 6, "burst_within": 10, "combo_where": "bottomleft", "combo_count": True, "once": True, "whose": "everyone", "per_message": 5,
          "scenes_on": False, "scenes": [], "on_break": False}
 HOWS = {"float": "Float up", "rain": "Rain", "pile": "Pile up"}
 SIZES = {"mixed": "Different ones", "small": "Small", "medium": "Medium", "large": "Large"}
@@ -22,6 +23,8 @@ STAYS = {n: f"{n} seconds" for n in (3, 4, 5, 6, 8, 10, 15)}
 MOST = {n: str(n) for n in (10, 20, 30, 40, 60)}
 FROM = {n: f"{n} viewers" for n in (3, 4, 5, 6, 8, 10, 15, 20)}
 WITHIN = {n: f"{n} seconds" for n in (5, 10, 15, 20, 30)}
+COMBO_WHERE = {"bottomleft": "Bottom left", "bottomright": "Bottom right", "topleft": "Top left", "topright": "Top right",
+               "middle": "In the middle"}
 WHOSE = {"everyone": "Everyone", "subs": "Subs, VIPs and mods", "mods": "Mods and VIPs"}
 PER_MESSAGE = {n: str(n) for n in (1, 2, 3, 5, 10)}
 COUNTS = {n: str(n) for n in (5, 10, 20, 40, 60)}           # of the action
@@ -42,6 +45,8 @@ class Wall:
         self.plugin, self.api = plugin, plugin.api
         self.uses = {}                  # emote name -> deque of (when, who), for a burst
         self._burst_at = {}             # emote name -> when its last burst was
+        self.combos = {}                # emote name -> the combo that's going on: {"key", "last", "who", "count"}
+        self._number = 0
         self.known = {}                 # emote name -> its picture, of those seen lately (the newest last)
         self._sent = None               # what the source got last: (on, look)
 
@@ -77,7 +82,7 @@ class Wall:
         obs = self.obs
         if obs is None:
             return
-        now = (not self.hidden(), {key: self.rule(key) for key in ("how", "size", "stays", "most", "where")})
+        now = (not self.hidden(), {**{key: self.rule(key) for key in ("how", "size", "stays", "most", "where")}, "combo": self.rule("combo_where")})
         if now != self._sent:
             self._sent = now
             obs.set(*now)
@@ -108,7 +113,20 @@ class Wall:
     def _count(self, emotes, who):
         now, within, least = time.monotonic(), self.rule("burst_within"), self.rule("burst_from")
         once = self.rule("once")
+        counting = self.rule("combo_count")
         for one in ({one["n"]: one for one in emotes}.values() if once else emotes):
+            going = self.combos.get(one["n"])
+            if going is not None and now - going["last"] > within:
+                del self.combos[one["n"]]           # (it ended on stream by itself)
+                going = None
+            if going is not None:                   # one more joins: the number goes up, and it lasts longer
+                if once and who in going["who"]:
+                    continue
+                going["who"].add(who)
+                going["count"] += 1
+                going["last"] = self._burst_at[one["n"]] = now
+                self._combo(one, going)
+                continue
             uses = self.uses.setdefault(one["n"], deque(maxlen=200))
             uses.append((now, who))
             while uses and now - uses[0][0] > within:
@@ -116,10 +134,28 @@ class Wall:
             count = len({who for _, who in uses}) if once else len(uses)
             if count >= least and now - self._burst_at.get(one["n"], -1e9) > within:
                 self._burst_at[one["n"]] = now
+                whose = {who for _, who in uses}
                 uses.clear()
-                self.obs.throw([one], burst=count)
+                if counting:
+                    self._number += 1
+                    going = self.combos[one["n"]] = {"key": f"c{self._number}", "last": now, "who": whose, "count": count}
+                    self._combo(one, going, first=True)
+                else:
+                    self.obs.throw([one], burst=count)
         if len(self.uses) > 500:
             self.uses = {name: uses for name, uses in self.uses.items() if uses and now - uses[-1][0] <= within}
+
+    def _combo(self, one, going, first=False):
+        """To the source: a combo that starts, or its new number (the same key). The OBS overlay before 1.8.0 can't count up: it gets
+        only the first."""
+        obs = self.obs
+        if obs is None:
+            return
+        try:
+            obs.throw([one], burst=going["count"], combo=going["key"], within=self.rule("burst_within"))
+        except TypeError:
+            if first:
+                obs.throw([one], burst=going["count"])
 
     def _learn(self, one):
         self.known.pop(one["n"], None)
@@ -136,7 +172,10 @@ class Wall:
         names = list(SAMPLES)
         for n in range(14):
             self.api.after(n * 120, lambda: self.obs is not None and self.obs.throw([sample(random.choice(names))]))
-        self.api.after(2200, lambda: self.obs is not None and self.obs.throw([sample("PogChamp")], burst=14))
+        self._number += 1
+        going = {"key": f"c{self._number}", "count": 6}
+        for n in range(9):                  # (a combo from 6 to 14, as viewers join)
+            self.api.after(2200 + n * 450, lambda n=n: self.obs is not None and self._combo(sample("PogChamp"), {**going, "count": 6 + n}, n == 0))
         why = self.hidden()
         if why:
             return f"It isn't seen now: {why}."

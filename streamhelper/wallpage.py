@@ -5,7 +5,7 @@ from tkinter import ttk
 
 from .editor import Choice
 from .textbox import entry
-from .wall import FROM, HOWS, MOST, PER_MESSAGE, SIZES, STAYS, WHERE, WHOSE, WITHIN
+from .wall import COMBO_WHERE, FROM, HOWS, MOST, PER_MESSAGE, SIZES, STAYS, WHERE, WHOSE, WITHIN
 
 HALF = 290                      # pixels of text in a column
 OFF = "Turn on the plugin OBS overlay (1.7.0 or newer)"
@@ -41,6 +41,9 @@ class WallPage:
         self._tick(left, "burst", "A combo when many use the same one")
         self._choice(left, "burst_from", "From", FROM, 16)
         self._choice(left, "burst_within", "Within", WITHIN, 16)
+        self._choice(left, "combo_where", "Where", COMBO_WHERE, 16)
+        self.counting = self._tick(left, "combo_count", "Count up while more join")
+        pages._note(left, "Off: one combo with the number at that moment.", 0, HALF)
 
         pages._head(right, "WHOSE", 0)
         self._choice(right, "whose", "From", WHOSE, 20)
@@ -64,8 +67,9 @@ class WallPage:
     # ------------------------------------------------------------ parts
     def _tick(self, page, name, text, does=None):
         var = self._ticks[name] = tk.BooleanVar(self.win, self.wall.rule(name))
-        ttk.Checkbutton(page, text=text, variable=var, takefocus=0,
-                        command=does or (lambda: self._change(name, bool(var.get())))).pack(anchor="w", pady=(0, 4))
+        tick = ttk.Checkbutton(page, text=text, variable=var, takefocus=0, command=does or (lambda: self._change(name, bool(var.get()))))
+        tick.pack(anchor="w", pady=(0, 4))
+        return tick
 
     def _choice(self, page, name, text, choices, width=20):
         row = ttk.Frame(page)
@@ -89,7 +93,7 @@ class WallPage:
 
     def _try(self):
         why = self.wall.try_it()
-        self.status.configure(text=why or "On your stream now: 14 emotes and a burst.")
+        self.status.configure(text=why or "On your stream now: 14 emotes and a combo.")
 
     def _scenes_on(self):
         """(The first time: all of them, so nothing is hidden by surprise.)"""
@@ -129,8 +133,9 @@ class WallPage:
         chosen = wall.rule("scenes")
         self.scenes.configure(text=(", ".join(chosen) if len(", ".join(chosen)) < 40 else f"{len(chosen)} scenes") + "  ▾" if chosen else "Choose the scenes  ▾")
         self.scenes.state(["!disabled" if wall.rule("scenes_on") else "disabled"])
-        for name in ("burst_from", "burst_within"):
+        for name in ("burst_from", "burst_within", "combo_where"):
             self._choices[name].state(["!disabled" if wall.rule("burst") else "disabled"])
+        self.counting.state(["!disabled" if wall.rule("burst") else "disabled"])
         self.time_passed()
 
     def time_passed(self):

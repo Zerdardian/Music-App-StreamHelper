@@ -3,6 +3,9 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.7.0** (2026-12-24)
+- Emote wall: the combo goes in a corner (Chat › Emote wall › Where: bottom left as standard), and with “Count up while more
+  join” it stays while viewers keep using the emote: each one adds one, and it ends when nobody joined for your “Within”
+  (OBS overlay 1.8.0; older ones show the first number, as before). Try it shows a combo counting from 6 to 14.
 - Riot is asked less: Stream helper keeps itself under what Riot allows (80 questions in 2 minutes, 12 a second), with room
   for chat commands, and waits as long as Riot asks after “too many”. The wins and losses of today for OBS are looked up
   4 matches at a time, so starting the player after a few games no longer uses up what Riot allows.
