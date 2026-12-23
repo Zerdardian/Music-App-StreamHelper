@@ -43,3 +43,40 @@ def send(link, text, values, name="", picture=""):
         raise OSError("That link doesn't work.") from None
     except OSError:
         raise OSError("It can't be reached.") from None
+
+
+def _with(link, path="", **query):
+    """The link with more at the end of its path, and in its query (a thread_id stays)."""
+    base, _, asked = link.partition("?")
+    more = "&".join(f"{key}={value}" for key, value in query.items())
+    asked = "&".join(part for part in (asked, more) if part)
+    return base.rstrip("/") + path + ("?" + asked if asked else "")
+
+
+def _ask(link, body, method):
+    asked = urllib.request.Request(link, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "MusicPlayer/1"}, method=method)
+    try:
+        with urllib.request.urlopen(asked, timeout=15) as answer:
+            data = answer.read(1_000_000)
+    except urllib.error.HTTPError as exc:
+        raise OSError("That webhook isn't there any more: make a new one." if exc.code in (401, 403) else
+                      "That message isn't there any more." if exc.code == 404 and method == "PATCH" else
+                      "That webhook isn't there any more: make a new one." if exc.code == 404 else f"It didn't work (error {exc.code}).") from None
+    except ValueError:
+        raise OSError("That link doesn't work.") from None
+    except OSError:
+        raise OSError("It can't be reached.") from None
+    try:
+        return json.loads(data) if data else {}
+    except ValueError:
+        return {}
+
+
+def post(link, body):
+    """(In the background.) A message on Discord: body as Discord takes it ("content", "embeds", "allowed_mentions"). Returns its id."""
+    return str(_ask(_with(link, wait="true"), body, "POST").get("id") or "")
+
+
+def edit(link, message, body):
+    """(In the background.) Change a message that this webhook sent."""
+    _ask(_with(link, f"/messages/{message}"), body, "PATCH")

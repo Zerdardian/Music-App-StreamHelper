@@ -2,6 +2,20 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.4.0** (2026-12-24)
+- Emote wall: the emotes of chat over your whole screen, in a source of their own in OBS (Chat › Emote wall). They float up,
+  rain down or pile up, in the size and place you choose, with a burst when many viewers use the same emote. Only from who you
+  choose, at most so many from one message, only in some scenes, and not during “Break…” if you like. Needs OBS overlay 1.7.0.
+- “Emotes over the screen”, a new action under Add… › Chat: such as a reward “Emote rain” with 40 at once, of the emotes you
+  name, those in their message, or those used lately.
+- A new alert, First-time chatter: a welcome in chat (as a reply) when somebody says something for the very first time. Also,
+  if you like, a “welcome back” for somebody who was away for a while. Not for your bots, and not for a message that AutoMod
+  held. Add… gives it a sound, an alert on stream or Read aloud, like every alert.
+- Live on Discord: Settings › Discord posts a message in your Discord channel when your stream starts, with the title, the game
+  and a picture of the stream, and changes it to “was live” when it ends. The webhook is kept encrypted on this PC.
+- “Post to Discord”, a new action under Add…, with the same webhook: such as a message when a raid comes in.
+- Who said something before is now kept with when (to the minute), for the welcome back.
+
 **1.3.1** (2026-12-24)
 - Fixed: turning Stream helper off stopped the plugin Twitch with an error. Now Twitch is told first that its pages here go.
 

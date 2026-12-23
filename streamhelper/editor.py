@@ -28,17 +28,17 @@ RED = "#ff6b6b"
 STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a",
            **dict.fromkeys(("effect", "source", "filter", "scene", "media", "text", "mute", "replay", "marker"), "#a98bff"),
            **dict.fromkeys((kind for kind in KINDS if kind.startswith("mod_")), "#ff6b6b"),
-           **dict.fromkeys((kind for kind in KINDS if kind.startswith("chat_")), "#e0b040"), "poll_start": "#9b7fe0", "predict_start": "#9b7fe0"}
+           **dict.fromkeys((kind for kind in KINDS if kind.startswith("chat_")), "#e0b040"), "poll_start": "#9b7fe0", "predict_start": "#9b7fe0", "wall": "#e0b040", "discord": "#5865f2"}
 WAITS = {0: "None", 5: "5 seconds", 10: "10 seconds", 15: "15 seconds", 20: "20 seconds", 30: "30 seconds", 60: "1 minute",
          120: "2 minutes", 300: "5 minutes", 900: "15 minutes", 3600: "1 hour"}
 EVERY = (5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120)
 AFTER = (0, 5, 10, 15, 20, 30, 50, 100)
 PAUSES = (1, 2, 3, 5, 10, 20, 30, 60)
 OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
-MENU = (("say",), ("sound", "read"), ("alert",), ("next",), ("count", "set", "wait"))
+MENU = (("say", "discord"), ("sound", "read"), ("alert",), ("next",), ("count", "set", "wait"))
 OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
 MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "mod_followers", "mod_subs", "mod_emotes"), ("mod_shield",))
-CHAT_MENU = (("chat_mark", "chat_one", "chat_show"),)
+CHAT_MENU = (("chat_mark", "chat_one", "chat_show"), ("wall",))
 POLL_MENU = (("poll_start", "predict_start"),)
 ASK_MENU = ("chat_ask",)         # (only for what a viewer starts)
 MORE_MENU = ("if", "var")
@@ -202,6 +202,31 @@ class Card(ObsCard, ModCard, ChatCard, PollCard):
         self._label(row, "A number, or {text}: what they typed after it." if self.editor.VIEWER else "A number.").pack(side="left", padx=8)
         self.box, self.get = box, lambda: {"do": "set", "to": box.get().strip()}
 
+    def _discord(self):
+        row = self._row()
+        box = self._entry(row, self.action["text"], 30)
+        box.pack(side="left", fill="x", expand=True, ipady=3)
+        self._label(self.page, "With the webhook of Settings › Discord. Nobody is called with @ by this.").pack(anchor="w", pady=(4, 0))
+        if not self.editor.plugin.discord.link:
+            self._label(self.page, "Paste the link of a Discord webhook first, in Settings › Discord.").pack(anchor="w", pady=(2, 0))
+        self.box, self.get = box, lambda: {"do": "discord", "text": " ".join(box.get().split())}
+
+    def _wall(self):
+        from .wall import COUNTS, HOWS
+        action = self.action
+        how = Choice(self.head, {"": "As set for the emote wall", **HOWS}, action["how"], 22)
+        how.pack(side="right", padx=8)
+        row = self._row("Emotes")
+        box = self._entry(row, action["emotes"], 24)
+        box.pack(side="left", fill="x", expand=True, ipady=3)
+        count = Choice(row, COUNTS, action["count"], 5, unknown=str)
+        count.pack(side="right", padx=(8, 0))
+        self._label(row, "How many").pack(side="right", padx=(8, 0))
+        self._label(self.page, "Their names, such as Kappa catJAM. Empty: the emotes in their message, or else those used lately.").pack(anchor="w", pady=(4, 0))
+        if self.editor.plugin.wall.obs is None:
+            self._label(self.page, "Turn on the plugin OBS overlay (1.7.0 or newer) to see them on your stream.").pack(anchor="w", pady=(4, 0))
+        self.box, self.get = box, lambda: {"do": "wall", "emotes": " ".join(box.get().split()), "count": count.value, "how": how.value}
+
     def _wait(self):
         pause = Choice(self.head, {n: f"{n} second{'s' * (n != 1)}" for n in PAUSES}, self.action["seconds"], 12,
                        unknown=lambda n: f"{n} seconds")
@@ -282,6 +307,8 @@ class Card(ObsCard, ModCard, ChatCard, PollCard):
             return "Type the name of the variable, or take that out with ✕."
         if now["do"] in POLL_MENU[0] and not now["saved"]:
             return "Save one first in the tool Polls, or take that out with ✕."
+        if now["do"] == "discord" and not now["text"].strip(" …"):
+            return "Type what it posts on Discord, or take that out with ✕."
         if now["do"] == "say" and not now["texts"]:
             return "Type what it should say, or take that out with ✕."
         if now["do"] == "alert" and not now["title"]:

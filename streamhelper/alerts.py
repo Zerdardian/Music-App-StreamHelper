@@ -7,19 +7,26 @@ An alert is an item (see actions.py) in the settings ("alerts": {kind: item}) wi
 instead of the sign; not for a goal, which has no viewer), "try" (what Try uses: see TRY), "sound" (of Sound effects: sound:id, group:name or all; "find:Name" until the sound
 with that name is found; "" none), "least" (months, subs, Bits or viewers; 0: always) and "shoutout" (raids). A sub of
 Twitch is two kinds here: a new one ("sub") and a resub ("resub", see key_of). Its "do" is what happens after the alert. {last.follower} and the like are in "last_alerts".
+
+A first-time chatter ("first") isn't from Twitch: the chat (chatlog.py) knows who said something before. It has no alert on stream of its own
+(only its "do", which can have one), and is shown right away, not after the others. More of it: "live_only" (only while streaming), "not_names"
+(not for "Never these names" of the chat), "not_held" (not when AutoMod held the message), "back" (also for somebody who comes back after
+"back_days" days) and "back_say" (what's said to them then: {"texts", "way", "pick"}, as the action say).
 """
 
 import copy
 import time
+
+from .actions import say
 import urllib.request
 
 from .actions import Run, new_item
 from .words import fill
 
 KINDS = {"follow": "A new follower", "sub": "A new sub", "resub": "A resub", "gift": "Gifted subs", "raid": "A raid", "bits": "Bits in chat",
-         "goal": "The goal is reached"}
-TITLES = {"follow": "New follower", "sub": "New sub", "resub": "Resub", "gift": "Gifted subs", "raid": "Raid", "bits": "Bits", "goal": "Goal reached"}
-ICONS = {"follow": "♥", "sub": "★", "resub": "★", "gift": "🎁", "raid": "⚑", "bits": "◆", "goal": "✓"}
+         "goal": "The goal is reached", "first": "First-time chatter"}
+TITLES = {"follow": "New follower", "sub": "New sub", "resub": "Resub", "gift": "Gifted subs", "raid": "Raid", "bits": "Bits", "goal": "Goal reached", "first": "First message"}
+ICONS = {"follow": "♥", "sub": "★", "resub": "★", "gift": "🎁", "raid": "⚑", "bits": "◆", "goal": "✓", "first": "✦"}
 STANDARD = {
     "follow": {"look": "card", "text": "{user} is here!", "sound": "find:Coin", "tint": "green"},
     "sub": {"look": "unlocked", "text": "{user} is a sub now!", "sound": "find:Level up", "tint": "red"},
@@ -28,11 +35,15 @@ STANDARD = {
     "raid": {"look": "letters", "text": "{user} + {number}", "sound": "find:Golden fanfare", "shoutout": False, "tint": "orange"},
     "bits": {"look": "card", "text": "{user}: {bits} Bits", "sound": "find:Coin", "least": 50, "tint": "blue"},
     "goal": {"look": "banner", "text": "{goal}!", "sound": "find:Cheering", "on": False, "tint": "red"},
+    "first": {"look": "card", "text": "{user} is new here!", "sound": "", "on": False, "tint": "green",
+              "do": [{**say("Welcome to the stream, {user}! Glad you're here.", "Hey {user}, welcome! Grab a seat.", way="reply"), "pick": "random"}],
+              "live_only": True, "not_names": True, "not_held": True, "back": False, "back_days": 7,
+              "back_say": {"texts": ["Welcome back, {user}! Long time no see."], "way": "reply", "pick": "random"}},
 }
 # The Spire card: the name is on its banner, so the standard texts are made for a card (an own text stays as it is).
 CARD_TEXT = {"follow": "Followed you.", "sub": "Subscribed.", "resub": "Subscribed for {months} months.", "gift": "Gifted {number} subs.",
-             "raid": "Raided with {number} viewers.", "bits": "Cheered {bits} Bits.", "goal": "{goal}!"}
-PLATES = {"follow": "Follow", "sub": "Sub", "resub": "Sub", "gift": "Gift", "raid": "Raid", "bits": "Bits", "goal": "Goal"}
+             "raid": "Raided with {number} viewers.", "bits": "Cheered {bits} Bits.", "goal": "{goal}!", "first": "Said hello for the first time."}
+PLATES = {"follow": "Follow", "sub": "Sub", "resub": "Sub", "gift": "Gift", "raid": "Raid", "bits": "Bits", "goal": "Goal", "first": "Hello"}
 TINTS = {"red": "Red", "green": "Green", "blue": "Blue", "purple": "Purple", "orange": "Orange"}
 # What Try uses: (key, its name, quick numbers); "user" "" is you.
 TRY = {"follow": [("user", "Name", ())],
@@ -41,13 +52,14 @@ TRY = {"follow": [("user", "Name", ())],
        "gift": [("user", "Name", ()), ("number", "Subs", (1, 5, 10, 50)), ("tier", "Tier", ())],
        "raid": [("user", "Name", ()), ("number", "Viewers", (3, 42, 150, 1000))],
        "bits": [("user", "Name", ()), ("bits", "Bits", (50, 100, 1000, 10000)), ("message", "Message", ())],
-       "goal": [("goal", "Goal", ()), ("number", "Number", (100, 500))]}
+       "goal": [("goal", "Goal", ()), ("number", "Number", (100, 500))],
+       "first": [("user", "Name", ()), ("message", "Message", ())]}
 PICTURE_WAIT = 3000             # ms that an alert waits for the viewer's picture
 BIGGEST_PICTURE = 400_000
 MOST_PICTURES = 60
 LEAST = {"resub": "months", "gift": "subs", "bits": "Bits", "raid": "viewers"}   # what "least" counts
 AMOUNT = {"resub": "months", "gift": "number", "bits": "bits", "raid": "number"}
-BIGGEST_FIRST = {"raid": 5, "goal": 4, "gift": 3, "bits": 2, "resub": 1, "sub": 1, "follow": 0}
+BIGGEST_FIRST = {"raid": 5, "goal": 4, "gift": 3, "bits": 2, "resub": 1, "sub": 1, "follow": 0, "first": 0}
 RULES = {"one_by_one": True, "together": True, "softer": True, "hold_break": True, "automod": True, "sounds_here": False}
 # What Twitch has to allow (see the plugin Twitch's account.py): raids need nothing.
 SCOPES = {"follow": ("moderator:read:followers",), "sub": ("channel:read:subscriptions",), "resub": ("channel:read:subscriptions",), "gift": ("channel:read:subscriptions",),
@@ -62,7 +74,8 @@ WORDS = {"follow": [("user", "who followed")],
          "gift": [("user", "who gave them (“Someone” if nobody may know)"), ("number", "how many subs"), ("tier", "1, 2 or 3")],
          "raid": [("user", "who raided"), ("number", "how many viewers came along")],
          "bits": [("user", "who gave them"), ("bits", "how many Bits"), ("message", "what they wrote with it")],
-         "goal": [("goal", "what the goal was"), ("number", "the number it had to reach")]}
+         "goal": [("goal", "what the goal was"), ("number", "the number it had to reach")],
+         "first": [("user", "who said it"), ("message", "their message"), ("days", "how many days they were away (0: the first time)")]}
 EXAMPLE = {"user": "", "months": 3, "tier": 1, "number": 5, "bits": 100, "message": "Hello!", "goal": "100 followers", "gift": False}
 SECONDS = 6                     # that an alert is shown
 GAP = 1.0                       # seconds between two
@@ -70,11 +83,14 @@ SOFTER = 0.4                    # of the music meanwhile
 TOGETHER = 120                  # seconds after a raid in which follows count as part of it
 ANONYMOUS = "Someone"
 MOST_WAITING = 100
+CHATTER_WAIT = 1500             # ms before a first message counts: the moderation may take it away first
+BACK_DAYS = (1, 3, 7, 14, 30, 60)
+OWN_KINDS = ("first",)          # not from Twitch
 
 
 def new_alert(kind):
     return new_item(**{"id": "alert:" + kind, "name": KINDS[kind], "kind": kind, "on": True, "look": "card", "text": "", "sound": "",
-                       "least": 0, "shoutout": False, "tint": "red", "picture": kind != "goal", "try": dict(EXAMPLE), **STANDARD[kind]})
+                       "least": 0, "shoutout": False, "tint": "red", "picture": kind != "goal", "try": dict(EXAMPLE), **copy.deepcopy(STANDARD[kind])})
 
 
 def key_of(about):
@@ -142,7 +158,7 @@ class Alerts:
 
     def wanted(self):
         """The kinds that are on, for the plugin Twitch."""
-        return list(dict.fromkeys("sub" if kind == "resub" else kind for kind, one in self.all.items() if one["on"]))
+        return list(dict.fromkeys("sub" if kind == "resub" else kind for kind, one in self.all.items() if one["on"] and kind not in OWN_KINDS))
 
     def wanted_changed(self):
         twitch = self.plugin.twitch
@@ -239,16 +255,64 @@ class Alerts:
             self.waiting.append(about)
         self._next()
 
+    def chatter(self, row, away):
+        """From the chat: a first message (row["first"]), or one after so many seconds away (0: not known)."""
+        one = self.get("first")
+        if not one["on"] or "broadcaster" in row["roles"] or not row["first"] and not (one["back"] and away >= one["back_days"] * 86400):
+            return
+        self.api.after(CHATTER_WAIT, lambda: self._chatter(row, 0 if row["first"] else away // 86400))
+
+    def _chatter(self, row, days):
+        one, log = self.get("first"), self.plugin.chat_log
+        names = {name.strip().lstrip("@").casefold() for name in log.rule("names")}
+        if row["gone"] or one["live_only"] and not self.plugin.live or one["not_names"] and row["login"].casefold() in names or \
+                one["not_held"] and row["user_id"] and self.plugin.moderation.was_held(row["user_id"]):
+            return
+        self.welcome(row, days)
+
+    def welcome(self, row, days, told=lambda text: None, test=False, item=None):
+        """What happens for them: the list of the alert, or for who's back, what it says then."""
+        one = item or self.get("first")
+        values = {"user": row["user"], "message": row["text"], "days": str(days)}
+        if days:
+            back = {**say(*one["back_say"]["texts"], way=one["back_say"]["way"]), "pick": one["back_say"].get("pick", "random")}
+            one = {**one, "id": one["id"] + ":back", "do": [back] if back["texts"] else []}
+        if not one["do"]:
+            told("Nothing happens: there's nothing in its list.")
+            return
+        twitch = self.plugin.twitch
+
+        def answer(text, way):
+            if twitch is None:
+                return
+            if way == "reply" and row["id"]:
+                try:
+                    twitch.say(text, row["user"], "message", everywhere=False, reply_to=row["id"])
+                except TypeError:               # (the plugin Twitch before 1.10.2)
+                    twitch.say(text, row["user"], "mention", everywhere=False)
+            else:
+                twitch.say(text, row["user"], "announce" if way == "announce" else "mention" if way == "reply" else "message", everywhere=False)
+        run = Run(self.plugin, copy.deepcopy(one) if test else one, row["user"], row["text"], answer=answer, test=test, told=told, values=values,
+                  roles=row["roles"])
+        run.in_chat, run.mid, run.user_id = True, row["id"], row["user_id"]
+        run.start()
+
     def again(self, about):
         """From the list of events: once more, also if it's off."""
         if len(self.waiting) < MOST_WAITING:
             self.waiting.append(dict(about))
         self._next()
 
-    def try_it(self, kind, item=None, told=lambda text: None):
-        """From the page or the window, with what's in its "try" (a name, or the streamer's); {last.…} stays."""
+    def try_it(self, kind, item=None, told=lambda text: None, back=False):
+        """From the page or the window, with what's in its "try" (a name, or the streamer's); {last.…} stays. back: (a first-time chatter)
+        somebody who comes back."""
         one = item or self.get(kind)
         about = {**EXAMPLE, **one.get("try", {}), "kind": "sub" if kind == "resub" else kind, "user_id": ""}
+        if kind == "first":
+            user = " ".join(str(about["user"]).split())[:25] or self.plugin.streamer
+            row = {"id": "", "user": user, "login": user.casefold(), "user_id": "", "text": str(about["message"])[:300], "roles": set()}
+            self.welcome(row, one["back_days"] if back else 0, told, test=True, item=one)
+            return
         about["prime"] = kind in ("sub", "resub") and about["tier"] == "prime"
         about["user"] = " ".join(str(about["user"]).split())[:25] or self.plugin.streamer
         for key in ("months", "tier", "number", "bits"):

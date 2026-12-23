@@ -171,11 +171,12 @@ class Emotes:
                         self._all[name] = site, one
         return self._all
 
-    def parts(self, pieces, large=False, moves=None):
-        """([{"t": a text} or {"e": a link to a picture, "n": its name, "o": is it put over the one before?, "m": does it move?}], are they only emotes?)"""
+    def parts(self, pieces, large=False, moves=None, pictures=None):
+        """([{"t": a text} or {"e": a link to a picture, "n": its name, "o": is it put over the one before?, "m": does it move?}], are they only emotes?)
+        moves and pictures: None as the user chose for the chat."""
         found, text, all_, log = [], [], self.all, self.log
         moves = log.rule("move") if moves is None else moves
-        pictures, never = log.rule("pictures"), {name for name in log.rule("never")}
+        pictures, never = log.rule("pictures") if pictures is None else pictures, {name for name in log.rule("never")}
 
         def put(site, one, name):
             if not pictures or name in never:

@@ -6,7 +6,8 @@ message ever of this viewer), "allowed" (the user said yes to it), "gone" (why i
 "until", "label" (what's above it when it's large, or not there), "question" (the id of one of questions.py, or not there), "place" (when it came to the end of the list in OBS), "event" (a kind of events.py: a sub, a raid and so on), "held" (it only shows in OBS when
 it's highlighted) and "ask" (somebody wants to highlight it, and the user has to say yes: what to call then).
 
-Nothing of what's said is kept when the player closes: only who said something before, by number, to know a first message.
+Nothing of what's said is kept when the player closes: only who said something before, by number, and when (to the minute), to know a first
+message, and somebody who comes back after a while (the alert "first", see alerts.py).
 """
 
 import json
@@ -123,7 +124,9 @@ class ChatLog:
         try:
             with open(self._file, encoding="utf-8") as f:
                 kept = json.load(f)
-            return dict.fromkeys(map(str, kept["ids"])), float(kept["since"]), False
+            if "seen" in kept:
+                return {str(uid): int(at) for uid, at in kept["seen"].items()}, float(kept["since"]), False
+            return dict.fromkeys(map(str, kept["ids"]), 0), float(kept["since"]), False     # (before 1.4.0: without when)
         except (OSError, ValueError, KeyError, TypeError):
             return {}, 0.0, False
 
@@ -134,22 +137,28 @@ class ChatLog:
         try:
             os.makedirs(self.api.data_dir, exist_ok=True)
             with open(self._file + ".new", "w", encoding="utf-8") as f:
-                json.dump({"since": self.since, "ids": list(self.known)}, f)
+                json.dump({"since": self.since, "seen": self.known}, f)
             os.replace(self._file + ".new", self._file)
         except OSError as exc:
             self.api.log(f"can't keep who was in the chat: {exc!r}")
 
     def _is_first(self, message):
-        """Is it the first message of this viewer? (As far as we know: since the player keeps track of it.)"""
-        uid = message["user_id"]
+        """(Is it the first message of this viewer, seconds since their last one before this, 0: not known.) As far as we know: since the
+        player keeps track of it."""
+        uid, now = message["user_id"], int(time.time())
+        if not uid:
+            return False, 0
         if uid in self.known:
-            return False
+            last = self.known.pop(uid)
+            self.known[uid] = now               # (the newest last: those who haven't been here longest go first)
+            self._new = self._new or now - last >= 60
+            return False, now - last if last else 0
         if not self.since:
             self.since = time.time()
         while len(self.known) >= MOST_KNOWN:
             del self.known[next(iter(self.known))]
-        self.known[uid], self._new = None, True
-        return time.time() - self.since > LEARN and not message["roles"] & {"broadcaster", "moderator", "vip", "subscriber"}
+        self.known[uid], self._new = now, True
+        return time.time() - self.since > LEARN and not message["roles"] & {"broadcaster", "moderator", "vip", "subscriber"}, 0
 
     # ------------------------------------------------------------ what comes in
     def _row(self, message, **more):
@@ -181,8 +190,9 @@ class ChatLog:
         if not ours:
             quiet, self._said_at = row["at"] - self._said_at > QUIET_FOR, row["at"]
             self.api.after(LOOK_AFTER, lambda: self._for_me(row, quiet))
+        away = 0
         if not row["from"] and not ours:
-            row["first"] = self._is_first(message)
+            row["first"], away = self._is_first(message)
             self._people.pop(row["user"].casefold(), None)
             self._people[row["user"].casefold()] = row
             while len(self._people) > 2000:
@@ -195,6 +205,9 @@ class ChatLog:
                 self._changed(made)
                 return
         self._add(row)
+        self.plugin.wall.seen(row)
+        if row["first"] or away:
+            self.plugin.alert_list.chatter(row, away)
 
     def heard(self, message):
         """(After the rules looked at it, see plugin.heard.)"""
@@ -457,6 +470,7 @@ class ChatLog:
         self.emotes.look_again()
         self._look_badges()
         self.to_obs()
+        self.plugin.wall.to_obs()
         if self._new and int(now) % 60 == 0:
             self.save()
 

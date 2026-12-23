@@ -1,4 +1,4 @@
-"""The pages of Chat in Settings (under Chat in the sidebar): Chat (how it looks in OBS, and what's in it), Emotes, and For you: what lights up in the tool, and rings (see chatlog.py
+"""The pages of Chat in Settings (under Chat in the sidebar): Chat (how it looks in OBS, and what's in it), Emotes, Emote wall (wallpage.py), and For you: what lights up in the tool, and rings (see chatlog.py
 and emotes.py), and Read aloud (readpage.py)."""
 
 import os
@@ -11,7 +11,7 @@ from .emotes import SITES, SIZES
 from .sounds import SOUNDS
 from .textbox import TextBox, entry
 
-TABS = ("Chat", "Emotes", "For you", "Read aloud")
+TABS = ("Chat", "Emotes", "Emote wall", "For you", "Read aloud")
 FOR_ME = (("me_at", "@ and my name"), ("me_name", "My name without @"), ("my_words", "One of these words:"))
 RINGS_FOR = (("ping_first", "A viewer's very first message"), ("ping_questions", "A new question"), ("ping_quiet", "Every message, while chat is quiet for 5 minutes"))
 LOUD = {n: f"{n}%" for n in (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)}
@@ -39,6 +39,8 @@ class ChatPage:
         ttk.Button(row, text="Open the tool…", takefocus=0, command=lambda: self.plugin.api.open_tool("chat")).pack(side="right")
         self._chat(self.frames["Chat"])
         self._emotes(self.frames["Emotes"])
+        from .wallpage import WallPage
+        self.wall = WallPage(self, self.frames["Emote wall"])
         self._for_you(self.frames["For you"])
 
     def show(self, name):
@@ -285,6 +287,7 @@ class ChatPage:
         log, obs = self.log, self.log.obs
         if self.reading is not None:
             self.reading.refresh()
+        self.wall.refresh()
         for name, var in self._ticks.items():
             if var.get() != log.rule(name):
                 var.set(log.rule(name))
@@ -306,6 +309,8 @@ class ChatPage:
 
     def time_passed(self):
         log, obs, c = self.log, self.log.obs, self.colors
+        if hasattr(self, "wall"):
+            self.wall.time_passed()
         if obs is not None:
             why = log.why_hidden()
             self.status.configure(text="In OBS: + › Browser, paste the link, and make it as large as you like, such as 400 × 600. " + (

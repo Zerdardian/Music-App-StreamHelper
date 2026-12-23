@@ -122,6 +122,7 @@ class Moderation:
         self._names = {}                # name in small letters -> id
         self.permits = {}               # name in small letters -> until when (time.monotonic())
         self.held = []                  # what AutoMod holds: as the Twitch plugin tells it, the oldest first
+        self._held_at = {}              # id of a viewer -> when AutoMod held a message of theirs (time.time())
         self.now = None                 # how the chat is: "followers", "subs", "emotes" and "slow"; None: not known
         self.shield = None              # is Shield Mode on? None: not known
         self._said = {}                 # rule -> when it said something
@@ -445,6 +446,10 @@ class Moderation:
 
     # ------------------------------------------------------------ what AutoMod holds
     def held_event(self, about):
+        if about.get("user_id") and not about["answered"]:
+            if len(self._held_at) > 500:
+                self._held_at.clear()
+            self._held_at[about["user_id"]] = time.time()
         known = next((one for one in self.held if one["id"] == about["id"]), None)
         if about["answered"]:
             if known is not None:               # (somebody did it on Twitch itself)
@@ -458,6 +463,10 @@ class Moderation:
             if self.tool is None or not self.tool.seen:
                 self.api.flash(f"AutoMod holds a message of {about['user']}: see the tool Moderator")
             self.changed()
+
+    def was_held(self, user_id):
+        """Did AutoMod hold a message of theirs lately? (Then the one that comes now may be that one, let through.)"""
+        return time.time() - self._held_at.get(user_id, -1e9) < HELD_FOR + 60
 
     @staticmethod
     def _who(held):

@@ -1,5 +1,5 @@
 """The pages of Settings (under Settings in the sidebar): General (what's about all commands, timers, alerts and events together),
-Stream together and League of Legends."""
+Stream together, Discord (discordpage.py) and League of Legends."""
 
 import tkinter as tk
 from tkinter import ttk
@@ -7,7 +7,7 @@ from tkinter import ttk
 from .leaguepage import LeaguePage
 from .rewardpage import ForAll
 
-TABS = ("General", "Stream together", "League of Legends")
+TABS = ("General", "Stream together", "Discord", "League of Legends")
 APART = (2, 3, 5, 10, 15, 20, 30)
 HALF = 290                      # pixels of text in a column
 ALERTS = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…”, for after it"),
@@ -26,6 +26,8 @@ class AllSettings:
         self._general(self.frames["General"])
         self._shared(self.frames["Stream together"])
         self.league = LeaguePage(pages, self.frames["League of Legends"])
+        from .discordpage import DiscordPage
+        self.discord = DiscordPage(pages, self.frames["Discord"])
 
     def show(self, name):
         """Go to one of its pages."""
@@ -91,6 +93,7 @@ class AllSettings:
                 var.set(owner.rule(name))
         self.apart.set(f"{self.plugin.settings['apart']} minutes")
         self.league.refresh()
+        self.discord.refresh()
 
 
 class Shared:

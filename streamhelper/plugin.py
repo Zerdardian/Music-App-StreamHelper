@@ -48,6 +48,7 @@ from .moderation import SHIELD, Moderation
 from .modtool import ModTool
 from .ours import OurCommands
 from .readaloud import ReadAloud
+from .discord import Discord
 from .chatlog import ChatLog
 from .chattool import ChatBlock, ChatTool
 from .chatview import Pictures
@@ -65,6 +66,7 @@ from .streamcommands import StreamCommands
 from .timers import Timers
 from .variables import Variables
 from .viewers import Viewers
+from .wall import Wall
 
 LOOK = 1000                     # ms between looking if the Twitch plugin is (still) on
 SAVE = 1500                     # ms until a counter is kept
@@ -102,6 +104,8 @@ DEFAULTS = {
     "mod_log": [],
     "mod_back": {},
     "chat": {},                 # what's different from RULES in chatlog.py
+    "wall": {},                 # the emote wall: what's different from RULES in wall.py
+    "discord": {},              # live on Discord: what's different from RULES in discord.py
     "count_viewers": True,      # see viewers.py
     "quotes": [],               # see quotes.py
     "questions": [],            # see questions.py
@@ -121,7 +125,7 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
-                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -134,6 +138,8 @@ class StreamHelper:
         self.polls = Polls(self)
         self.questions, self.viewers = Questions(self), Viewers(self)
         self.chat_log, self.pictures = ChatLog(self), Pictures(api)
+        self.wall = Wall(self)
+        self.discord = Discord(self)
         self.read_aloud = ReadAloud(self)
         self.ours = OurCommands(self, {**self.stream_commands.does, **self.league.does})
         self.chat = Commands(self)
@@ -231,6 +237,7 @@ class StreamHelper:
         self.event_log.to_obs()
         self.moderation.look()
         self.chat_log.look()
+        self.discord.look()
         self.polls.look()
         self.viewers.look()
         if self.live and time.time() - self.settings["live_at"] > 300:
@@ -403,8 +410,10 @@ class StreamHelper:
             self.polls.live_changed(live)
             if new:
                 self.timers.stream_started()
+                self.discord.stream_started()
             elif not live and self.connected and getattr(self.twitch, "live", None) is False:     # (not when the connection is lost)
                 self.timers.stream_ended()
+                self.discord.stream_ended()
             if new:
                 self.viewers.new_stream()
                 self.counters.new_stream()

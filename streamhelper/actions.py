@@ -8,6 +8,7 @@ An action is a dict with "do" and:
     set         to: what the counter becomes; it can have {text} in it
     wait        seconds
     next        (the next song)
+    discord     text (posted with the webhook of Settings › Discord, see discord.py; nobody is called with @)
 In OBS, done by OBS overlay (see its effects.py; scene "" is the scene that's on; seconds: how long, before it goes back):
     effect      look (shake, zoom, flip, gray, spin or small), scene, source, seconds
     source      scene, source, show (True, False or "toggle": the other way round), seconds (0: it stays)
@@ -33,6 +34,7 @@ In the chat on stream (see chatlog.py):
     chat_ask    (what they typed is a question for the user: see questions.py)
     poll_start, predict_start    saved (the id of a saved one of the tool Polls), name (see polls.py)
     chat_show   show (True, False or "toggle"), seconds (0: it stays)
+    wall        emotes (names, with {words}; "": those in the message, or else those used lately), count, how ("": as set for the emote wall), see wall.py
 If one of the first four, or of the first three of the chat, can't be done, nothing after it happens, unless {did} is used somewhere: then an If can look at that.
 And:
     if          tests: [{"left", "test" (of TESTS), "right"}], all have to be true; then and else: lists of actions
@@ -49,13 +51,13 @@ import uuid
 
 from .words import ABOUT_THEM, fill, uptime, var_name
 
-KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show an alert", "next": "Next song",
+KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show an alert", "next": "Next song", "discord": "Post to Discord",
          "count": "Count up", "set": "Set the counter", "wait": "Wait",
          "effect": "OBS: an effect", "source": "OBS: show or hide a source", "filter": "OBS: turn a filter on or off",
          "scene": "OBS: go to a scene", "media": "OBS: play a video", "text": "OBS: change a text", "mute": "OBS: mute a microphone",
          "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "if": "If", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
          "mod_warn": "Warn", "mod_slow": "Slow mode", "mod_followers": "Only followers", "mod_subs": "Only subs", "mod_emotes": "Only emotes",
-         "mod_shield": "Shield", "chat_mark": "Highlight a message", "chat_one": "One message, large", "chat_show": "Show or hide the chat",
+         "mod_shield": "Shield", "chat_mark": "Highlight a message", "chat_one": "One message, large", "chat_show": "Show or hide the chat", "wall": "Emotes over the screen",
          "chat_ask": "Put it in the question list (!ask)", "poll_start": "Start a poll", "predict_start": "Start a prediction",
          "read": "Read aloud"}
 TESTS = {"is": "is", "not": "isn't", "has": "has in it", "more": "is more than", "less": "is less than", "empty": "is empty",
@@ -88,7 +90,8 @@ def new_action(kind):
                            "mod_shield": {"seconds": 300},
                            "chat_mark": {"message": "text", "color": "#ffbf3f", "seconds": 60, "say": True, "allow": False},
                            "chat_one": {"message": "text", "seconds": 60, "say": True, "allow": False},
-                           "chat_show": {"show": "toggle", "seconds": 0},
+                           "chat_show": {"show": "toggle", "seconds": 0}, "wall": {"emotes": "", "count": 20, "how": ""},
+                           "discord": {"text": "{user} …"},
                            "poll_start": {"saved": "", "name": ""}, "predict_start": {"saved": "", "name": ""},
                            "read": {"text": "{user} says: {text}", "voice": ""}}.get(kind, {})}
 
@@ -392,6 +395,12 @@ class Run:
 
     def _next(self, action):
         self.api.next_song()
+
+    def _discord(self, action):
+        self.plugin.discord.act(action, self)
+
+    def _wall(self, action):
+        self.plugin.wall.act(action, self)
 
     def _count(self, action):
         self._set_count(self.count + action["by"])
