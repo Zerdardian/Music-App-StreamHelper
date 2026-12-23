@@ -14,6 +14,7 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - Credits (Settings › Credits): who followed, subscribed, raided, cheered, modded and chatted, and the songs of the stream,
   rolled in OBS (OBS overlay 1.8.0) at the end of the stream, with !credits (mods) or with the Stream Deck key “Roll the
   Credits” (Stream Deck plugin 1.1).
+- Credits › Test with examples: rolls them in OBS with made-up names and the songs playing and coming up, to see how they look.
 - The source in OBS of League of Legends has a page of its own: Settings › League in OBS. The page League of Legends is
   shorter, and scrolls (Music Player 1.22.0).
 - Stream Deck plugin 1.2: a key “Song Requests” pauses song requests (!sr) and opens them again, as !requests off and on.

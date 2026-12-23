@@ -83,6 +83,8 @@ class CreditsPage:
         row.pack(fill="x", pady=(10, 0))
         self.roll = ttk.Button(row, text="Roll them now", takefocus=0, command=self._roll)
         self.roll.pack(side="left")
+        self.test = ttk.Button(row, text="Test with examples", takefocus=0, command=lambda: self._roll(True))
+        self.test.pack(side="left", padx=(8, 0))
         self.told = ttk.Label(right, style="Muted.TLabel", wraplength=HALF, justify="left",
                               text="A style of its own, as every other source. ?look= and ?speed= after the link work too.")
         self.told.pack(anchor="w", pady=(8, 0))
@@ -146,5 +148,6 @@ class CreditsPage:
         self.credits.to_obs()
         obs.add(done)
 
-    def _roll(self):
-        self.told.configure(text=self.credits.roll() or "They roll now (if the source is in the scene that's on in OBS).")
+    def _roll(self, test=False):
+        self.told.configure(text=self.credits.roll(test) or ("Examples roll now: made-up names and the songs playing and coming up."
+                                                              if test else "They roll now") + " (if the source is in the scene that's on in OBS).")
