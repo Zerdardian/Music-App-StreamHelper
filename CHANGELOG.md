@@ -3,6 +3,9 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.7.0** (2026-12-24)
+- Riot is asked less: Stream helper keeps itself under what Riot allows (80 questions in 2 minutes, 12 a second), with room
+  for chat commands, and waits as long as Riot asks after “too many”. The wins and losses of today for OBS are looked up
+  4 matches at a time, so starting the player after a few games no longer uses up what Riot allows.
 - Less clutter in Settings: Stream helper has 9 pages in the sidebar instead of 29 (Overview, Commands, Rewards, Alerts,
   Chat, Moderation, Songs, League, Settings). The pages that belonged together are tabs on top of one page: Commands ·
   Timers, Alerts · Events · Credits, the five of Chat, Requests · History · On stream · Rules · Texts, Account · In OBS ·

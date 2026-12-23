@@ -1,9 +1,11 @@
 """What Riot tells about players of League of Legends, with the user's own key; and what the game on this PC tells about the match that's
 on, without one. Nothing here is for the app's thread: it waits for answers.
 
-Riot allows 100 questions in 2 minutes with a personal key, so answers are kept for a minute, and those about matches that are over for good.
+Riot allows 100 questions in 2 minutes with a personal key (and 20 a second), so answers are kept for a minute, and those about matches
+that are over for good. We stay under that ourselves (BUDGET), and after Riot says "too many" we wait as long as it asks.
 """
 
+import collections
 import json
 import ssl
 import threading
@@ -24,6 +26,9 @@ GAME = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 CHAMPIONS = "https://ddragon.leagueoflegends.com"
 FRESH, LIVE_FRESH, FOUND_FRESH = 60, 5, 24 * 3600        # seconds that an answer is kept
 MOST_MATCHES = 30               # of today
+NEW_MATCHES = 4                 # matches of today looked up at a time for OBS (the next ones a minute later), see today()
+BUDGET = (80, 120), (12, 1)     # at most so many questions in so many seconds: under Riot's 100 and 20, with room for chat commands
+BUSY_WAIT = 30                  # seconds after "too many", when Riot doesn't say how long
 MOST_KEPT = 2000
 TIMEOUT = 8
 WHERE = {"TOP": "top", "JUNGLE": "jungle", "MIDDLE": "mid", "BOTTOM": "bot", "UTILITY": "support"}
@@ -36,9 +41,9 @@ ARENA = "CHERRY"                # (Riot doesn't want wins and losses of that sho
 class RiotError(Exception):
     """kind: "key" (Riot doesn't accept it), "busy" (too many questions) or "offline"."""
 
-    def __init__(self, kind):
+    def __init__(self, kind, wait=0):
         super().__init__(kind)
-        self.kind = kind
+        self.kind, self.wait = kind, wait
 
 
 class Nothing(Exception):
@@ -57,7 +62,13 @@ def get(url, key=""):
         exc.close()
         if exc.code == 404 or exc.code == 400 and url != GAME:      # (400: a name that can't be)
             raise Nothing from None
-        raise RiotError("key" if exc.code in (401, 403) else "busy" if exc.code == 429 else "offline") from None
+        wait = 0
+        if exc.code == 429:
+            try:
+                wait = int(exc.headers.get("Retry-After") or 0)
+            except ValueError:
+                pass
+        raise RiotError("key" if exc.code in (401, 403) else "busy" if exc.code == 429 else "offline", wait) from None
     except (OSError, ValueError):
         raise RiotError("offline") from None
 
@@ -73,6 +84,7 @@ class Riot:
         self._kept = {}                 # what -> (when, how long, the answer)
         self._lock = threading.RLock()  # (one question at a time: the second one often has its answer by then)
         self._wait_until = 0.0
+        self._asked = collections.deque()       # when each question of the last 2 minutes was asked
 
     def change(self, key, server):
         if (key, server) != (self.key, self.server):
@@ -97,13 +109,24 @@ class Riot:
     def _riot(self, path, where=""):
         if not self.key:
             raise RiotError("key")
-        if time.monotonic() < self._wait_until:
+        now = time.monotonic()
+        if now < self._wait_until:
             raise RiotError("busy")
+        asked = self._asked
+        (most, seconds), (fast, second) = BUDGET
+        while asked and now - asked[0] > seconds:
+            asked.popleft()
+        if len(asked) >= most:
+            raise RiotError("busy")             # (not asked: Riot would say no, and then wait longer)
+        while len(asked) >= fast and now - asked[-fast] < second:      # (many at once, such as !today: a moment later)
+            time.sleep(second - (now - asked[-fast]) + 0.01)
+            now = time.monotonic()
+        asked.append(now)
         try:
             return get(f"https://{where or self.server}.api.riotgames.com{path}", self.key)
         except RiotError as exc:
             if exc.kind == "busy":
-                self._wait_until = time.monotonic() + 30
+                self._wait_until = time.monotonic() + max(exc.wait, BUSY_WAIT)
             raise
 
     # ------------------------------------------------------------ champions
@@ -256,9 +279,21 @@ class Riot:
                 return {**one, "champion": self.name_of(one["champion"])}
         return None
 
-    def today(self, pid, since):
-        """(won, lost) in the matches that started after that (time.time())."""
-        them = [self._match(mid, pid) for mid in self._matches(pid, f"startTime={int(since)}&count={MOST_MATCHES}")]
+    def today(self, pid, since, new=None):
+        """(won, lost) in the matches that started after that (time.time()). new: look up at most so many matches that aren't known
+        yet (the next ones the next time), so that the first time after starting doesn't use up what Riot allows."""
+        them = []
+        for mid in self._matches(pid, f"startTime={int(since)}&count={MOST_MATCHES}"):
+            if ("match", mid, pid) not in self._kept:
+                if new is not None and new <= 0:
+                    continue
+                new = None if new is None else new - 1
+            try:
+                them.append(self._match(mid, pid))
+            except RiotError:
+                if new is None:
+                    raise
+                break                       # (busy: what's known so far, the rest later)
         won = [one["won"] for one in them if one is not None and one["won"] is not None]
         return won.count(True), won.count(False)
 

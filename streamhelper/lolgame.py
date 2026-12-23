@@ -320,7 +320,7 @@ class LolGame:
                 return None
             riot_ = league.riot
             ranks = riot_.ranks(pid)
-            won, lost = riot_.today(pid, league._since()) if today else (0, 0)
+            won, lost = riot_.today(pid, league._since(), new=riot.NEW_MATCHES) if today else (0, 0)
             # The queue: of the match now (Riot says which), else of the last ranked one. (A normal match or ARAM: the last one stays.)
             queue = riot_.queue_now(pid) if playing else None
             try:
