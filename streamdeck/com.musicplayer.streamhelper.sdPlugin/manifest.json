@@ -2,9 +2,9 @@
   "SDKVersion": 2,
   "UUID": "com.musicplayer.streamhelper",
   "Name": "Stream helper",
-  "Version": "1.1.0.0",
+  "Version": "1.2.0.0",
   "Author": "Music Player",
-  "Description": "Keys and dials for your stream, with the plugin Stream helper of the Music Player app: your commands, Shield, ads, stream markers, rewards and timers on or off, alerts again, your chat on stream, Break, Starting soon and the credits. Needs the app to be running with Settings › Allow Stream Deck control turned on.",
+  "Description": "Keys and dials for your stream, with the plugin Stream helper of the Music Player app: your commands, Shield, ads, stream markers, rewards and timers on or off, alerts again, your chat on stream, Break, Starting soon, song requests and the credits. Needs the app to be running with Settings › Allow Stream Deck control turned on.",
   "Icon": "imgs/plugin-icon",
   "Category": "Stream helper",
   "CategoryIcon": "imgs/category-icon",
@@ -196,6 +196,21 @@
       "States": [
         {
           "Image": "imgs/key-soon",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.requests",
+      "Name": "Song Requests",
+      "Tooltip": "Pauses song requests (!sr) and opens them again. Red while paused.",
+      "Icon": "imgs/action-requests",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-requests",
           "ShowTitle": false
         }
       ]

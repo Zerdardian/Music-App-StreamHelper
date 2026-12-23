@@ -14,7 +14,7 @@ const ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"';
 const TEXT_FONT = '"Segoe UI", system-ui, sans-serif';
 const G = {
   command: "\uE945", shield: "\uEA18", pause: "\uF8AE", skipread: "\uE8BD", ads: "\uE916", marker: "\uE7C1",
-  reward: "\uF133", timer: "\uE72C", replay: "\uEA8F", chatobs: "\uE8F2", break: "\uEC32", soon: "\uE93E", credits: "\uE714",
+  reward: "\uF133", timer: "\uE72C", replay: "\uEA8F", chatobs: "\uE8F2", break: "\uEC32", soon: "\uE93E", credits: "\uE714", requests: "\uE8D6",
   volume: "\uE995", mute: "\uE74F", check: "\uE73E",
 };
 const KINDS = { follow: "Follow", sub: "Sub", gift: "Gift", bits: "Bits", raid: "Raid", reward: "Reward", sound: "Sound",
@@ -208,6 +208,7 @@ function keyDown(context, a) {
     case "replay": return helper(context, { do: "replay", kind: s.kind || "any" });
     case "chatobs": return helper(context, { do: "chatobs" });
     case "credits": return helper(context, { do: "credits" });
+    case "requests": return helper(context, { do: "requests" });
     case "break": {
       const minutes = s.minutes || "last";
       const on = !(state && state.break != null);
@@ -470,6 +471,13 @@ const DRAW = {
   credits: (ctx, a) => {
     const now = sh(), off = now && now.credits === false;
     key(ctx, a, { glyph: G.credits, color: off ? DIM : FG, label: off ? "OBS overlay off" : "Credits" });
+  },
+
+  requests: (ctx, a) => {
+    const now = sh(), open = now && now.requests;
+    if (now && now.requests === null) return key(ctx, a, { glyph: G.requests, color: DIM, label: "Twitch off" });
+    key(ctx, a, { glyph: G.requests, color: !now ? DIM : open ? GREEN : RED,
+                  label: !now ? "Song requests" : open ? "Requests open" : "Requests paused", labelColor: open ? FG : MUTED });
   },
 
   chatobs: (ctx, a) => {

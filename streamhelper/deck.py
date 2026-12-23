@@ -14,7 +14,7 @@ import time
 from .moderation import SHIELD
 
 ACTS = ("key", "command", "shield", "skipread", "stopread", "pause", "snooze", "ad", "marker", "reward", "timer", "replay",
-        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "here")
+        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "requests", "here")
 REMOTE_KEYS = {"skipread": "Skip what is read", "stopread": "Stop all reading", "pause": "Pause everything (commands, timers, rewards)",
                "snooze": "Snooze the next ad", "shield": "Shield"}
 HERE = 15 * 60          # seconds: a key the Stream Deck showed this long ago still counts (see wants())
@@ -84,6 +84,7 @@ class Deck:
             "chat_n": log.rows[-1]["n"] if log.rows else 0, "one": log.one["n"] if log.one is not None else 0,
             "chat_shown": not log.rule("hidden"), "chat_why": log.why_hidden(),
             "told": told if time.time() < until else "", "credits": plugin.credits.obs is not None,
+            "requests": bool(self._twitch().settings.get("requests")) if self._twitch() is not None else None,
         }
 
     def _rewards(self):
@@ -221,6 +222,21 @@ class Deck:
         if why:
             return self._no(why, "OBS overlay off")
         self.told = ("Rolling", time.time() + 4)
+        return {"ok": True}
+
+    def _twitch(self):
+        """The plugin Twitch itself (Stream helper has its extras), for its song requests."""
+        twitch = getattr(self.plugin.twitch, "plugin", None)
+        return twitch if hasattr(twitch, "take_requests") else None
+
+    def _requests(self, params):
+        """Song requests (!sr) paused or open again, as !requests off and on."""
+        twitch = self._twitch()
+        if twitch is None:
+            return self._no("the plugin Twitch is off", "Twitch off")
+        on = not twitch.settings.get("requests")
+        twitch.take_requests(on)
+        self.api.flash("Song requests open again" if on else "Song requests paused")
         return {"ok": True}
 
     def _reward(self, params):

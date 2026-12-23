@@ -16,6 +16,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
   Credits” (Stream Deck plugin 1.1).
 - The source in OBS of League of Legends has a page of its own: Settings › League in OBS. The page League of Legends is
   shorter, and scrolls (Music Player 1.22.0).
+- Stream Deck plugin 1.2: a key “Song Requests” pauses song requests (!sr) and opens them again, as !requests off and on.
+  Green while open, red while paused.
 
 **1.6.0** (2026-12-24)
 - A plugin for the Stream Deck of its own, “Stream helper”, next to the music keys of Music Player. Settings › General installs

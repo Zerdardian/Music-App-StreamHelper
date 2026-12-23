@@ -19,6 +19,8 @@ const HELP = {
   chatobs: "Shows or hides your chat on stream (the source in OBS). Gold: it's on, but hidden for now (such as during a break).",
   break: "Press to start a break, press again when you're back. The text and the music are the ones you chose last in the app.",
   soon: "Press to start “Starting soon” with the music and settings you chose last in the app, press again to end it.",
+  requests: "Pauses song requests (!sr) and opens them again, as !requests off and on. Green: open; red: paused. " +
+            "What's in Up next already still plays.",
   credits: "Rolls the credits in OBS: the songs of this stream, and who followed, subbed, raided and gave Bits. " +
            "Choose what's in them on the page Credits of Stream helper.",
   chatdial: "Turn through the latest chat messages. Press or tap: show it on stream (press again to take it off). Hold the screen: take it off.",
