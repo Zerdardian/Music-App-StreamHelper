@@ -75,6 +75,7 @@ class Parts:
         self.frames = [None] * len(PARTS)
         self.bars, self.holders, self.chosen = [], [], []
         self._waiting = False
+        self._laid = {}                 # group -> (its tab, the hidden parts) as it's laid out now: only a change is laid out again
         for group, (_, tabs) in enumerate(GROUPS):
             page = host.frames[group]
             self.bars.append(TabBar(page, [name for name, _ in tabs], pages.colors, lambda name, group=group: self.choose(group, name))
@@ -105,12 +106,16 @@ class Parts:
         if keep and tab == wanted and self.chosen[group] != tab:
             kept = dict(self.plugin.settings.get("tabs", {}))
             kept[GROUPS[group][0]] = tab
-            self.plugin.change(tabs=kept)
+            self.plugin.settings["tabs"] = kept         # (only saved: nothing else changes, so nothing is refreshed)
+            self.plugin.save_soon()
         if tab == wanted:
             self.chosen[group] = tab
         for name, holder in self.holders[group].items():
             if name != tab:
                 holder.pack_forget()
+        if self._laid.get(group) == (tab, frozenset(hidden)):
+            return tab
+        self._laid[group] = (tab, frozenset(hidden))
         parts = parts_of(group, tab)
         for part in parts:
             self.frames[part].pack_forget()
@@ -124,9 +129,11 @@ class Parts:
         return tab
 
     def choose(self, group, tab):
-        """A tab is clicked."""
+        """A tab is clicked. (The page was refreshed when it was shown: the tab isn't again.)"""
+        if tab == self.chosen[group]:
+            return
         tab = self._put(group, tab)
-        self.pages.parts_shown(parts_of(group, tab))
+        self.pages.parts_shown(parts_of(group, tab), refresh=False)
 
     def again(self):
         """The plugin Twitch came or went: its tabs too."""

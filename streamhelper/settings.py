@@ -170,13 +170,14 @@ class SettingsPages:
         """The player shows one of our PAGES (then that calls parts_shown, with the parts of its tab)."""
         self.host.shown(index)
 
-    def parts_shown(self, parts):
+    def parts_shown(self, parts, refresh=True):
+        made = False
         for part in parts:
             page = self._later.get(part)
             if page is not None and page.real is None:
                 page.made()
-                self._fresh = False
-        if not self._fresh:
+                self._fresh, made = False, True
+        if not self._fresh and (refresh or made):     # (a tab that's clicked: refreshed with its page, unless it's just made)
             self.refresh()
         self._fresh = False
         if self._making is None and any(page.real is None for page in self._later.values()):
