@@ -57,9 +57,14 @@ class LeaguePage:
         self._predictions(left)
         self._music(right)
         self.pages._head(right, "ON STREAM", 14)
-        self.pages._note(right, "Your rank or KDA as a source in OBS: on the page League in OBS.", width=HALF)
-        ttk.Button(right, text="League in OBS…", takefocus=0,
-                   command=lambda: self.pages.open_settings("League in OBS")).pack(anchor="w", pady=(8, 0))
+        self.pages._note(right, "Your rank or KDA as a source in OBS: on the page League in OBS. Kills, Victory and the like as alerts, "
+                                "with a source of their own: on the page League alerts.", width=HALF)
+        buttons = ttk.Frame(right)
+        buttons.pack(anchor="w", pady=(8, 0))
+        ttk.Button(buttons, text="League in OBS…", takefocus=0,
+                   command=lambda: self.pages.open_settings("League in OBS")).pack(side="left")
+        ttk.Button(buttons, text="League alerts…", takefocus=0,
+                   command=lambda: self.pages.open_settings("League alerts")).pack(side="left", padx=8)
         self._tiles(obs_page)
         halves = ttk.Frame(obs_page)
         halves.pack(fill="x")

@@ -333,6 +333,7 @@ class Alerts:
             return
         streamer = self.plugin.streamer
         run = Run(self.plugin, copy.deepcopy(one) if test else one, streamer, "", test=test, told=told, values={"user": streamer})
+        run.league = True
         run.start()
 
     def again(self, about):

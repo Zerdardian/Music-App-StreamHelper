@@ -163,6 +163,7 @@ class Run:
         words = rest.split()
         self.about = None               # what Twitch says about {target}
         self.settle, self.did, self._looks = settle, False, False
+        self.league = False             # an alert of League: its alert on stream goes to the source of those (set by alerts.py)
         self.reply = None               # the message theirs answers: {"id", "user", "text"} (set by commands.py)
         self.mid = self.user_id = ""    # the message that started it, and who typed it (set by commands.py)
         self.in_chat = False            # is what they typed in the chat already, so Twitch let it through?
@@ -373,6 +374,9 @@ class Run:
 
     def _alert(self, action):
         alerts = self.plugin.obs_alerts
+        league = self.plugin.obs_league_alerts if self.league else None
+        if league is not None and (league.watched or alerts is None or not alerts.watched):
+            alerts = league                 # (its own source; while that isn't in a scene: the one of Sound effects)
         if alerts is None:
             self.told("No alert: the plugin OBS overlay isn't on.")
             return

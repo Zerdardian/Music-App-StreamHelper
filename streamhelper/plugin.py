@@ -286,6 +286,12 @@ class StreamHelper:
         return alerts if hasattr(alerts, "variations") else None
 
     @property
+    def obs_league_alerts(self):
+        """The source of OBS overlay for the alerts of League, or None (before 1.8.0)."""
+        alerts = self.api.shared("obs", "league_alerts")
+        return alerts if hasattr(alerts, "variations") else None
+
+    @property
     def effects(self):
         """What OBS overlay does in OBS, or None."""
         effects = self.api.shared("obs", "effects")

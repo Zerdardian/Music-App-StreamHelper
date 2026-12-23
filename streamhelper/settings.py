@@ -30,11 +30,13 @@ from .timers import how_often, new_timer, when as timer_when
 SONGS = ("Requests", "History", "On stream", "Rules", "Who can request", "Blocked", "Questions", "Messages")
 PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Credits", *(f"Chat › {name}" for name in CHAT_TABS), "Moderation",
          *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
-         "Settings › Discord", "Settings › Microphone", "Settings › League of Legends", "Settings › League in OBS")
+         "Settings › Discord", "Settings › Microphone", "Settings › League of Legends", "Settings › League in OBS",
+         "Settings › League alerts")
 OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE = range(6)
 CHAT_PAGE = PAGES.index("Chat › Chat")          # the first page of Chat
 MOD_PAGE, READ_PAGE, LEAGUE_PAGE = PAGES.index("Moderation"), PAGES.index("Chat › Read aloud"), PAGES.index("Settings › League of Legends")
 LOG_PAGE, CREDITS_PAGE = PAGES.index("Songs › On stream"), PAGES.index("Credits")
+LOL_ALERTS_PAGE = PAGES.index("Settings › League alerts")
 # The pages of the plugin Twitch, in its order: where each one is here. Its Commands, Channel points and Power-ups are in our lists.
 TWITCH = tuple(PAGES.index(name) for name in ("Songs › Requests", "Songs › History", "Settings › Connection", "Commands", "Songs › Rules",
                                               "Songs › Who can request", "Songs › Blocked", "Songs › Questions", "Songs › Messages", "Rewards",
@@ -128,7 +130,7 @@ class SettingsPages:
         self._timers(host.frames[TIMERS_PAGE])
         frames = host.frames
         self.rewards = Later(lambda: RewardsPage(self, frames[REWARDS_PAGE]))
-        self.alerts = Later(lambda: AlertsPage(self, frames[ALERTS_PAGE]))
+        self.alerts = Later(lambda: AlertsPage(self, frames[ALERTS_PAGE], frames[LOL_ALERTS_PAGE]))
         self.events = Later(lambda: EventsPage(self, frames[EVENTS_PAGE]))
         self.chat = Later(lambda: ChatPage(self, {name: frames[CHAT_PAGE + n] for n, name in enumerate(CHAT_TABS)}))
         self.moderation = Later(lambda: ModerationPage(self, frames[MOD_PAGE]))
@@ -136,7 +138,7 @@ class SettingsPages:
         self.credits = Later(lambda: CreditsPage(self, frames[CREDITS_PAGE]))
         self.all = Later(lambda: AllSettings(self, {name: frames[PAGES.index(f"Settings › {name}")] for name in SETTINGS_TABS}))
         self.twitch = Later(self._twitch_pages)
-        self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events,
+        self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, LOL_ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events,
                        **{CHAT_PAGE + n: self.chat for n in range(len(CHAT_TABS))}, MOD_PAGE: self.moderation,
                        LOG_PAGE: self.song_log, CREDITS_PAGE: self.credits,
                        **{PAGES.index(f"Settings › {name}"): self.all for name in SETTINGS_TABS}, **{n: self.twitch for n in TWITCH_PAGES}}

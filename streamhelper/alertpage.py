@@ -29,7 +29,7 @@ def what_more(one):
 
 
 class AlertsPage:
-    def __init__(self, pages, page):
+    def __init__(self, pages, page, lol_page):
         self.pages, self.plugin, self.win, self.colors = pages, pages.plugin, pages.win, pages.colors
         self.alerts = self.plugin.alert_list
         c = self.colors
@@ -40,25 +40,9 @@ class AlertsPage:
         self.allow.pack(side="right")
         self.needs.pack(fill="x", pady=(0, 10))
 
-        box = tk.Frame(page, bg=c["PANEL"])
-        box.pack(fill="x")
-        tk.Frame(box, bg=YELLOW, width=3).pack(side="left", fill="y")
-        inside = tk.Frame(box, bg=c["PANEL"], padx=14, pady=10)
-        inside.pack(side="left", fill="both", expand=True)
-        inside.columnconfigure(1, weight=1)
-        tk.Label(inside, text="Its own source", bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", padx=(0, 18))
-        self.link = entry(c, inside, "", 30)
-        self.link.configure(readonlybackground=c["BG"], font=("Consolas", 10))
-        self.link.grid(row=0, column=1, sticky="ew", ipady=3)
-        self.copy = ttk.Button(inside, text="Copy link", takefocus=0, command=self._copy)
-        self.copy.grid(row=0, column=2, padx=(10, 0))
-        self.style = ttk.Button(inside, text="Style…", takefocus=0, command=self._style)
-        self.style.grid(row=0, column=3, padx=(8, 0))
-        tk.Label(inside, text="Add it in OBS as a Browser source (1920 × 1080). Apart from the alerts of Sound effects: its own place, size, "
-                 "side and style.", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), wraplength=440, justify="left").grid(
-                 row=1, column=1, columnspan=3, sticky="w", pady=(6, 0))
-        self.seen = tk.Label(inside, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9))
-        self.seen.grid(row=2, column=1, columnspan=3, sticky="w", pady=(2, 0))
+        self.sources = []               # (what gives the source, its link, Copy, Style…, seen or not)
+        self._source_box(page, lambda: self.alerts.obs, "Add it in OBS as a Browser source (1920 × 1080). Apart from the alerts of Sound "
+                         "effects: its own place, size, side and style.")
 
         table = ttk.Frame(page)
         table.pack(fill="x", pady=(12, 0))
@@ -68,8 +52,11 @@ class AlertsPage:
         self.rows = {}
         for n, kind in enumerate((kind for kind in KINDS if kind not in LOL), 1):
             self.rows[kind] = self._row(table, n, kind)
-        # League of Legends: once a game was seen here (or one of them is on)
-        self.lol = ttk.Frame(page)
+        # League of Legends: a page of its own (Settings › League alerts), with a source of its own in OBS
+        self.lol = lol_page
+        self._source_box(lol_page, lambda: self.plugin.obs_league_alerts,
+                         "Add it in OBS as a Browser source (1920 × 1080): only the alerts of League, such as a kill, a pentakill or Victory, "
+                         "with their own place, size and style. While it isn't in a scene, they show in the source of Sound effects (/alert).")
         pages._head(self.lol, "WHEN IN LEAGUE")
         lol_table = ttk.Frame(self.lol)
         lol_table.pack(fill="x")
@@ -80,7 +67,8 @@ class AlertsPage:
                   text="From the game on this PC, while you play: no key needed. At most one per 10 seconds, so a teamfight doesn't flood your "
                        "stream (a pentakill, Victory and Defeat always come). Words: {lol.champion}, {lol.kills}, {lol.victim}, {lol.time}…"
                   ).pack(anchor="w", pady=(4, 0))
-        self._lol_shown = None
+        self.lol_told = ttk.Label(self.lol, style="Muted.TLabel", wraplength=WIDTH, justify="left")
+        self.lol_told.pack(anchor="w", pady=(8, 0))
 
         row = self._after_lol = ttk.Frame(page)
         row.pack(fill="x", pady=(14, 0))
@@ -152,38 +140,63 @@ class AlertsPage:
         (FirstEditor if kind == "first" else LolEditor if kind in LOL else AlertEditor)(self.plugin, self.win, kind)
 
     def try_it(self, kind):
-        told = []
+        told, label = [], self.lol_told if kind in LOL else self.told
 
         def say(text):
             told.append(text)
-            self.told.configure(text="\n".join(told[-3:]))
-        self.told.configure(text="")
+            label.configure(text="\n".join(told[-3:]))
+        label.configure(text="")
         self.alerts.try_it(kind, told=say)
         if not told:
             say(f"{KINDS[kind]}: shown.")
 
-    def _copy(self):
-        self.win.clipboard_clear()
-        self.win.clipboard_append(self.link.get())
-        self.copy.configure(text="Copied")
-        self.win.after(1500, lambda: self.copy.winfo_exists() and self.copy.configure(text="Copy link"))
+    def _source_box(self, page, source, about):
+        """The link of a source in OBS, with Copy link, Style… and whether it's seen. source(): the alerts object of OBS overlay, or None."""
+        c = self.colors
+        box = tk.Frame(page, bg=c["PANEL"])
+        box.pack(fill="x")
+        tk.Frame(box, bg=YELLOW, width=3).pack(side="left", fill="y")
+        inside = tk.Frame(box, bg=c["PANEL"], padx=14, pady=10)
+        inside.pack(side="left", fill="both", expand=True)
+        inside.columnconfigure(1, weight=1)
+        tk.Label(inside, text="Its own source", bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", padx=(0, 18))
+        link = entry(c, inside, "", 30)
+        link.configure(readonlybackground=c["BG"], font=("Consolas", 10))
+        link.grid(row=0, column=1, sticky="ew", ipady=3)
 
-    def _style(self):
-        obs = self.alerts.obs
-        if obs is not None:
-            obs.edit_css()
+        def copy():
+            self.win.clipboard_clear()
+            self.win.clipboard_append(link.get())
+            copying.configure(text="Copied")
+            self.win.after(1500, lambda: copying.winfo_exists() and copying.configure(text="Copy link"))
+
+        def style():
+            obs = source()
+            if obs is not None:
+                obs.edit_css()
+        copying = ttk.Button(inside, text="Copy link", takefocus=0, command=copy)
+        copying.grid(row=0, column=2, padx=(10, 0))
+        styling = ttk.Button(inside, text="Style…", takefocus=0, command=style)
+        styling.grid(row=0, column=3, padx=(8, 0))
+        tk.Label(inside, text=about, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), wraplength=440, justify="left").grid(
+                 row=1, column=1, columnspan=3, sticky="w", pady=(6, 0))
+        seen = tk.Label(inside, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9))
+        seen.grid(row=2, column=1, columnspan=3, sticky="w", pady=(2, 0))
+        self.sources.append((source, link, copying, styling, seen))
 
     # ------------------------------------------------------------ now
     def refresh(self):
-        alerts, obs = self.alerts, self.alerts.obs
-        link = obs.link if obs is not None else "Turn on the plugin OBS overlay (1.6.0 or newer)"
-        if self.link.get() != link:
-            self.link.configure(state="normal")
-            self.link.delete(0, "end")
-            self.link.insert(0, link)
-        self.link.configure(state="readonly" if obs is not None else "disabled")
-        for button in (self.copy, self.style):
-            button.state(["!disabled" if obs is not None else "disabled"])
+        alerts = self.alerts
+        for n, (source, box, copying, styling, _) in enumerate(self.sources):
+            obs = source()
+            link = obs.link if obs is not None else "Turn on the plugin OBS overlay (" + ("1.6.0" if n == 0 else "1.8.0") + " or newer)"
+            if box.get() != link:
+                box.configure(state="normal")
+                box.delete(0, "end")
+                box.insert(0, link)
+            box.configure(state="readonly" if obs is not None else "disabled")
+            for button in (copying, styling):
+                button.state(["!disabled" if obs is not None else "disabled"])
         self.time_passed()
         twitch = self.plugin.twitch
         missing = [what for what in (twitch.missing() if twitch is not None else []) if what]
@@ -193,13 +206,6 @@ class AlertsPage:
             self.needs.pack(fill="x", pady=(0, 10), before=self.needs.master.winfo_children()[1])
         else:
             self.needs.pack_forget()
-        lol = bool(self.plugin.settings.get("lol_seen")) or any(alerts.get(kind)["on"] for kind in LOL)
-        if lol != self._lol_shown:
-            self._lol_shown = lol
-            if lol:
-                self.lol.pack(fill="x", pady=(14, 0), before=self._after_lol)
-            else:
-                self.lol.pack_forget()
         focused = self.win.focus_get()
         for kind, row in self.rows.items():
             one = alerts.get(kind)
@@ -220,11 +226,13 @@ class AlertsPage:
                 row["text"].insert(0, one["text"])
 
     def time_passed(self):
-        obs, effects = self.alerts.obs, self.plugin.effects
-        if obs is None:
-            self.seen.configure(text="")
-        elif obs.watched:
-            scene = effects.plugin.scenes.now if effects is not None and effects.connected else ""
-            self.seen.configure(text="●  Seen in OBS now" + (f", in the scene {scene}" if scene else ""), fg=GREEN)
-        else:
-            self.seen.configure(text="●  Not seen in OBS now: put it in a scene", fg=ORANGE)
+        effects = self.plugin.effects
+        for source, _, _, _, seen in self.sources:
+            obs = source()
+            if obs is None:
+                seen.configure(text="")
+            elif obs.watched:
+                scene = effects.plugin.scenes.now if effects is not None and effects.connected else ""
+                seen.configure(text="●  Seen in OBS now" + (f", in the scene {scene}" if scene else ""), fg=GREEN)
+            else:
+                seen.configure(text="●  Not seen in OBS now: put it in a scene", fg=ORANGE)
