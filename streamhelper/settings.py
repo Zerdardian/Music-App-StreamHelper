@@ -28,7 +28,7 @@ from .timers import how_often, new_timer, when as timer_when
 SONGS = ("Requests", "History", "Rules", "Who can request", "Blocked", "Questions", "Messages")
 PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", *(f"Chat › {name}" for name in CHAT_TABS), "Moderation",
          *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
-         "Settings › Discord", "Settings › League of Legends")
+         "Settings › Discord", "Settings › Microphone", "Settings › League of Legends")
 OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE = range(6)
 CHAT_PAGE = PAGES.index("Chat › Chat")          # the first page of Chat
 MOD_PAGE, READ_PAGE, LEAGUE_PAGE = PAGES.index("Moderation"), PAGES.index("Chat › Read aloud"), PAGES.index("Settings › League of Legends")

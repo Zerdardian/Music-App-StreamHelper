@@ -15,6 +15,10 @@ What's new in the Stream helper plugin for Music Player, newest first.
   and a picture of the stream, and changes it to “was live” when it ends. The webhook is kept encrypted on this PC.
 - “Post to Discord”, a new action under Add…, with the same webhook: such as a message when a raid comes in.
 - Who said something before is now kept with when (to the minute), for the welcome back.
+- Auto-duck: the music goes softer while you talk, and back up after a silence (Settings › Microphone). It uses how loud your
+  microphone is in OBS, so nothing is recorded, and a muted mic is never talking. A meter shows your voice, with a line to drag
+  for when it counts. Only while you stream, if you like. Needs OBS overlay 1.7.0.
+- Alerts, Read aloud and auto-duck now add up when they make the music softer at the same time, and each gives back only its own.
 
 **1.3.1** (2026-12-24)
 - Fixed: turning Stream helper off stopped the plugin Twitch with an error. Now Twitch is told first that its pages here go.

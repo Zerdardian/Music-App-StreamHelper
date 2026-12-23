@@ -337,7 +337,7 @@ class ReadAloud:
         item["played"] = True
         if self.rule("softer") and not self._softer:
             self._softer = True
-            self.api.set_level(SOFTER, 0.4)
+            self.plugin.soften("read", SOFTER, 0.4)
         if self.rule("obs") and item["user"] and not item["test"]:
             self._on_stream(item)
 
@@ -404,7 +404,7 @@ class ReadAloud:
         self._forget(item)
         if self._softer and not (self.waiting and self.rule("wait") <= 2):
             self._softer = False
-            self.api.set_level(1, 1.0)
+            self.plugin.soften("read", 1, 1.0)
         self._changed()
         self._go()
 
@@ -481,7 +481,7 @@ class ReadAloud:
         self.stop_all()
         if self._softer:
             self._softer = False
-            self.api.set_level(1, 0.2)
+            self.plugin.soften("read", 1, 0.2)
         self.voices.close()
         self.voices.piper.stop_downloads()
         if self._output is not None:

@@ -216,7 +216,7 @@ class Alerts:
         if alerts is not None and getattr(alerts, "send_to", None) is not None:
             alerts.send_to = None
         if self._softer:
-            self.api.set_level(1)
+            self.plugin.soften("alert", 1)
 
     # ------------------------------------------------------------ {last.…}
     def last(self, name):
@@ -328,7 +328,7 @@ class Alerts:
         if not self.waiting:
             if self._softer:
                 self._softer = False
-                self.api.set_level(1)
+                self.plugin.soften("alert", 1)
             return
         if self.rule("hold_break") and (self.api.on_break is not None or self.api.starting_soon is not None):
             return                      # (look_again tries again)
@@ -395,7 +395,7 @@ class Alerts:
                   "plan": "Prime" if prime else f"Tier {about.get('tier', 1)}"}
         if self.rule("softer") and not test and not self._softer and self.rule("one_by_one"):
             self._softer = True
-            self.api.set_level(SOFTER)
+            self.plugin.soften("alert", SOFTER)
         obs, seconds = self.obs, SECONDS
         if obs is None:
             told("No alert: the plugin OBS overlay isn't on, or it's older than 1.6.0.")

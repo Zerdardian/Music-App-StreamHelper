@@ -49,6 +49,7 @@ from .modtool import ModTool
 from .ours import OurCommands
 from .readaloud import ReadAloud
 from .discord import Discord
+from .duck import Duck
 from .chatlog import ChatLog
 from .chattool import ChatBlock, ChatTool
 from .chatview import Pictures
@@ -106,6 +107,7 @@ DEFAULTS = {
     "chat": {},                 # what's different from RULES in chatlog.py
     "wall": {},                 # the emote wall: what's different from RULES in wall.py
     "discord": {},              # live on Discord: what's different from RULES in discord.py
+    "duck": {},                 # the music softer while you talk: what's different from RULES in duck.py
     "count_viewers": True,      # see viewers.py
     "quotes": [],               # see quotes.py
     "questions": [],            # see questions.py
@@ -122,10 +124,11 @@ class StreamHelper:
         self.page = self.twitch = None
         self._save = self._live = False
         self._last = {}                 # texts -> the one that was picked the last time
+        self._softer = {}               # what makes the music softer now -> how much (see soften)
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
-                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -140,6 +143,7 @@ class StreamHelper:
         self.chat_log, self.pictures = ChatLog(self), Pictures(api)
         self.wall = Wall(self)
         self.discord = Discord(self)
+        self.duck = Duck(self)
         self.read_aloud = ReadAloud(self)
         self.ours = OurCommands(self, {**self.stream_commands.does, **self.league.does})
         self.chat = Commands(self)
@@ -238,6 +242,7 @@ class StreamHelper:
         self.moderation.look()
         self.chat_log.look()
         self.discord.look()
+        self.duck.look()
         self.polls.look()
         self.viewers.look()
         if self.live and time.time() - self.settings["live_at"] > 300:
@@ -280,8 +285,20 @@ class StreamHelper:
         return (*self.items, *self.settings["after_rewards"].values(), *self.settings["standard"].values(), *self.settings["alerts"].values(),
                 *self.moderation.items, *self.polls.items)
 
+    def soften(self, why, part, seconds=2):
+        """Make the music softer: part 1 is as loud as the user chose. why: what does it ("alert", "read", "duck"): those add up,
+        40% of 30% is 12%."""
+        if part >= 1:
+            self._softer.pop(why, None)
+        else:
+            self._softer[why] = part
+        level = 1.0
+        for one in self._softer.values():
+            level *= one
+        self.api.set_level(level, seconds)
+
     def uses_obs(self):
-        return self.chat_log.rule("scenes_on") or any(needs_obs(action) for item in self.doers for action in every(item.get("do", ())))
+        return self.duck.wanted or self.chat_log.rule("scenes_on") or any(needs_obs(action) for item in self.doers for action in every(item.get("do", ())))
 
     def request_word(self):
         """How to request a song now, or "" while that's closed."""
@@ -523,6 +540,7 @@ class StreamHelper:
         self.alert_list.close()
         self.chat_log.close()
         self.read_aloud.close()
+        self.duck.close()
         if self.page is not None:               # (Settings doesn't tell us any more, and the pages of Twitch in ours go too)
             self.page.closed()
         if self.twitch is not None:
