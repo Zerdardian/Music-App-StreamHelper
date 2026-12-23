@@ -14,7 +14,7 @@ const ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"';
 const TEXT_FONT = '"Segoe UI", system-ui, sans-serif';
 const G = {
   command: "\uE945", shield: "\uEA18", pause: "\uF8AE", skipread: "\uE8BD", ads: "\uE916", marker: "\uE7C1",
-  reward: "\uF133", timer: "\uE72C", replay: "\uEA8F", chatobs: "\uE8F2", break: "\uEC32", soon: "\uE93E",
+  reward: "\uF133", timer: "\uE72C", replay: "\uEA8F", chatobs: "\uE8F2", break: "\uEC32", soon: "\uE93E", credits: "\uE714",
   volume: "\uE995", mute: "\uE74F", check: "\uE73E",
 };
 const KINDS = { follow: "Follow", sub: "Sub", gift: "Gift", bits: "Bits", raid: "Raid", reward: "Reward", sound: "Sound",
@@ -207,6 +207,7 @@ function keyDown(context, a) {
       return helper(context, { do: "timer", id: s.id });
     case "replay": return helper(context, { do: "replay", kind: s.kind || "any" });
     case "chatobs": return helper(context, { do: "chatobs" });
+    case "credits": return helper(context, { do: "credits" });
     case "break": {
       const minutes = s.minutes || "last";
       const on = !(state && state.break != null);
@@ -464,6 +465,11 @@ const DRAW = {
     const kind = a.settings.kind || "any", last = sh() && sh().event;
     const label = kind === "any" ? (last ? `${KINDS[last.kind] || last.kind} · ${last.user}` : "Last alert") : `Last ${(KINDS[kind] || kind).toLowerCase()}`;
     key(ctx, a, { glyph: G.replay, color: ACCENT, label, labelColor: FG });
+  },
+
+  credits: (ctx, a) => {
+    const now = sh(), off = now && now.credits === false;
+    key(ctx, a, { glyph: G.credits, color: off ? DIM : FG, label: off ? "OBS overlay off" : "Credits" });
   },
 
   chatobs: (ctx, a) => {

@@ -25,7 +25,8 @@ MOD = {"add": ("!addcom", "Adds a command from chat", "Add a command", 0, True),
        "nowplaying": ("!nowplaying", "Turns the new song in chat on or off", "The new song in chat", 0, True),
        "poll": ("!poll", "Starts a poll on Twitch", "Start a poll", 0, True),
        "endpoll": ("!endpoll", "Ends the poll", "End the poll", 0, True),
-       "predict": ("!predict", "Starts and ends a prediction", "A prediction", 0, True)}
+       "predict": ("!predict", "Starts and ends a prediction", "A prediction", 0, True),
+       "credits": ("!credits", "Rolls the credits in OBS", "Roll the credits", 0, True)}
 STREAM = {"clip": ("!clip", "Makes a clip of your stream", "Make a clip", 30, False),
           "title": ("!title", "Says the title, mods change it", "The title of your stream", 5, False),
           "game": ("!game", "Says the game, mods change it", "The game you stream", 5, False),
@@ -82,6 +83,7 @@ TEXTS = {
     "break_over": ("The break is over", "And we're back!", ("user",)),
     "break_already": ("It's a break already", "It's a break already, with {minutes} to go. End it with {break} off.", ("minutes", "user", "break")),
     "break_none": ("There's no break to end", "There's no break now.", ("user", "break")),
+    "credits_off": ("The OBS overlay is off", "The credits can't roll: the OBS overlay isn't on.", ("user",)),
     "break_cant": ("It can't start now", "A break can't start now: “Starting soon” is still on.", ("user",)),
     "permit_done": ("They can", "{target} can post one link in the next minute.", ("target", "user")),
     "permit_how": ("No name with it", "Type {permit} and a name.", ("user", "permit")),

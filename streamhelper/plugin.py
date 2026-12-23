@@ -51,6 +51,9 @@ from .modtool import ModTool
 from .ours import OurCommands
 from .readaloud import ReadAloud
 from .discord import Discord
+from .songplay import SongPlayer
+from .streamlog import StreamLog
+from .credits import Credits
 from .duck import Duck
 from .lolgame import LolGame
 from .chatlog import ChatLog
@@ -147,6 +150,9 @@ class StreamHelper:
         self.chat_log, self.pictures = ChatLog(self), Pictures(api)
         self.wall = Wall(self)
         self.discord = Discord(self)
+        self.song_player = SongPlayer(self)
+        self.stream_log = StreamLog(self)
+        self.credits = Credits(self)
         self.duck = Duck(self)
         self.lol_game = LolGame(self)
         self.read_aloud = ReadAloud(self)
@@ -419,6 +425,7 @@ class StreamHelper:
     def seen(self, message, ours):
         self.viewers.seen(message, ours)
         self.chat_log.seen(message, ours)
+        self.credits.seen(message, ours)
 
     def gone(self, what):
         self.chat_log.gone(what)
@@ -431,6 +438,7 @@ class StreamHelper:
             new = live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED
             self.questions.live_changed(live, new)
             self.polls.live_changed(live)
+            self.stream_log.live_changed(live, new)
             if new:
                 self.timers.stream_started()
                 self.discord.stream_started()
@@ -504,6 +512,8 @@ class StreamHelper:
         if self._save:
             self.save()
         self.viewers.save()
+        self.stream_log.save()
+        self.credits.close()
         self.alert_list.close()
         self.chat_log.close()
         self.read_aloud.close()

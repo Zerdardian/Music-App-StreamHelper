@@ -14,7 +14,7 @@ import time
 from .moderation import SHIELD
 
 ACTS = ("key", "command", "shield", "skipread", "stopread", "pause", "snooze", "ad", "marker", "reward", "timer", "replay",
-        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "here")
+        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "here")
 REMOTE_KEYS = {"skipread": "Skip what is read", "stopread": "Stop all reading", "pause": "Pause everything (commands, timers, rewards)",
                "snooze": "Snooze the next ad", "shield": "Shield"}
 HERE = 15 * 60          # seconds: a key the Stream Deck showed this long ago still counts (see wants())
@@ -83,7 +83,7 @@ class Deck:
             "event": {"id": last["id"], "kind": last["kind"], "user": last["user"], "short": last["short"]} if last else None,
             "chat_n": log.rows[-1]["n"] if log.rows else 0, "one": log.one["n"] if log.one is not None else 0,
             "chat_shown": not log.rule("hidden"), "chat_why": log.why_hidden(),
-            "told": told if time.time() < until else "",
+            "told": told if time.time() < until else "", "credits": plugin.credits.obs is not None,
         }
 
     def _rewards(self):
@@ -214,6 +214,13 @@ class Deck:
             else:
                 self.marked = (time.time(), seconds)
         channel.marker(str(params.get("text") or "")[:140], done)
+        return {"ok": True}
+
+    def _credits(self, params):
+        why = self.plugin.credits.roll()
+        if why:
+            return self._no(why, "OBS overlay off")
+        self.told = ("Rolling", time.time() + 4)
         return {"ok": True}
 
     def _reward(self, params):

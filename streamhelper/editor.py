@@ -25,7 +25,7 @@ SIZE = (960, 700)
 LEFT = 360                      # the width of that side
 TABS = ("Command", "Settings")  # of a command's window
 RED = "#ff6b6b"
-STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a",
+STRIPES = {"say": "#5b9bff", "sound": "#ff6ba9", "alert": "#f2b84b", "next": "#57c98a", "play_song": "#57c98a",
            **dict.fromkeys(("effect", "source", "filter", "scene", "media", "text", "mute", "replay", "marker"), "#a98bff"),
            **dict.fromkeys((kind for kind in KINDS if kind.startswith("mod_")), "#ff6b6b"),
            **dict.fromkeys((kind for kind in KINDS if kind.startswith("chat_")), "#e0b040"), "poll_start": "#9b7fe0", "predict_start": "#9b7fe0", "wall": "#e0b040", "discord": "#5865f2"}
@@ -35,7 +35,7 @@ EVERY = (5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120)
 AFTER = (0, 5, 10, 15, 20, 30, 50, 100)
 PAUSES = (1, 2, 3, 5, 10, 20, 30, 60)
 OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
-MENU = (("say", "discord"), ("sound", "read"), ("alert",), ("next",), ("count", "set", "wait"))
+MENU = (("say", "discord"), ("sound", "read"), ("alert",), ("next", "play_song"), ("count", "set", "wait"))
 OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
 MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "mod_followers", "mod_subs", "mod_emotes"), ("mod_shield",))
 CHAT_MENU = (("chat_mark", "chat_one", "chat_show"), ("wall",))
@@ -202,6 +202,80 @@ class Card(ObsCard, ModCard, ChatCard, PollCard):
         self._label(row, "A number, or {text}: what they typed after it." if self.editor.VIEWER else "A number.").pack(side="left", padx=8)
         self.box, self.get = box, lambda: {"do": "set", "to": box.get().strip()}
 
+    def _play_song(self):
+        from .songplay import AFTER, WHAT, WHEN, TheirSongs, named
+        api, action, win = self.editor.plugin.api, dict(self.action), self.editor.win
+        chosen = {"path": action["path"], "list": action["list"], "name": action["name"]}
+        what = Choice(self.head, WHAT, action["what"], 22, lambda: show())
+        what.pack(side="right", padx=8)
+        row = self._row()
+        pick = ttk.Button(row, takefocus=0, width=40, command=lambda: choose())
+        pick.pack(side="left")
+        row = self._row("When")
+        when = Choice(row, WHEN, action["when"], 22, lambda: show())
+        when.pack(side="left")
+        after_label = self._label(row, "After it")
+        after = Choice(row, AFTER, action["after"], 20)
+        ticks = {}
+        for key, text in (("theirs", "Who has a song of their own (raiders) gets that one"), ("playing", "Only when music plays"),
+                          ("hold", "!skip and the skip reward can't skip it")):
+            ticks[key] = tk.BooleanVar(win, action.get(key, key != "playing"))
+            tk.Checkbutton(self.page, text=text, variable=ticks[key], bg=self.bg, fg=self.editor.colors["FG"], selectcolor=self.field,
+                           activebackground=self.bg, activeforeground=self.editor.colors["FG"], font=("Segoe UI", 9), takefocus=0,
+                           highlightthickness=0, bd=0).pack(anchor="w", pady=(4, 0))
+        row = self._row()
+        theirs = self._label(row, "")
+        theirs.pack(side="left")
+        link = self._label(row, "Songs of raiders…")
+        link.configure(fg=self.editor.colors["ACCENT"], cursor="hand2")
+        link.pack(side="left", padx=8)
+        link.bind("<Button-1>", lambda e: TheirSongs(self.editor.plugin, win, lambda: count()))
+
+        def count():
+            n = len(self.editor.plugin.song_player.theirs)
+            theirs.configure(text=f"{n} viewer{'s' * (n != 1)} with a song of their own." if n else "Nobody has a song of their own yet.")
+
+        def show():
+            if what.value == "song":
+                song = api.song(chosen["path"]) if chosen["path"] else None
+                pick.configure(text=named(song)[:44] if song else "Choose a song…")
+            else:
+                name = api.list_name(chosen["list"]) if chosen["list"] is not None else None
+                pick.configure(text=(name or ("A list that's gone" if chosen["list"] is not None else "Choose a list…"))[:44])
+            if when.value == "now":
+                after_label.pack(side="left", padx=(14, 8))
+                after.pack(side="left")
+            else:
+                after_label.pack_forget()
+                after.pack_forget()
+
+        def choose():
+            if what.value == "song":
+                path = api.choose_song(win, "The song to play")
+                if path:
+                    chosen.update(path=path, name=named(api.song(path)))
+                    show()
+                return
+            menu = tk.Menu(win, tearoff=False)
+
+            def use(list_id):
+                chosen.update(list=list_id, name=api.list_name(list_id) or "")
+                show()
+            api.list_menu(win, use, menu)
+            menu.tk_popup(pick.winfo_rootx(), pick.winfo_rooty() + pick.winfo_height())
+        show()
+        count()
+        self.get = lambda: {"do": "play_song", "what": what.value, **chosen, "when": when.value, "after": after.value,
+                            **{key: bool(var.get()) for key, var in ticks.items()}}
+
+    def problem_play_song(self):
+        now = self.get()
+        if now["what"] == "song" and not now["path"]:
+            return "Play a song: choose the song."
+        if now["what"] == "list" and now["list"] is None:
+            return "Play a song: choose the list."
+        return ""
+
     def _discord(self):
         row = self._row()
         box = self._entry(row, self.action["text"], 30)
@@ -303,6 +377,8 @@ class Card(ObsCard, ModCard, ChatCard, PollCard):
             if any(not test["left"] for test in now["tests"]):
                 return "Type what the If is about, such as {obs.scene} or {text}."
             return self.then.problem() or self.other.problem()
+        if now["do"] == "play_song":
+            return self.problem_play_song()
         if now["do"] == "var" and not now["name"]:
             return "Type the name of the variable, or take that out with ✕."
         if now["do"] in POLL_MENU[0] and not now["saved"]:

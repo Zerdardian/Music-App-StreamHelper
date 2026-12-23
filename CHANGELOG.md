@@ -6,6 +6,14 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - !clip notes the song that was playing when it was typed (VODs leave the music out, so a clip can't say it by itself). The
   post to Discord or another webhook gets a line “♪ Title by Artist” under it (a tick in the window of !clip turns it off),
   and the texts of !clip can use {song}.
+- A song for raiders: the action “Play a song” (in rewards, commands and events) plays a song now, next in Up next, or a
+  song of the raider's own (“Songs of raiders…” in the action), and can go back to what played before at the same place
+  afterwards. While it plays, !skip can't skip it (Twitch 1.10.3).
+- Songs › On stream: the songs played on each stream, who requested them and how, with Copy as chapters (for a VOD or
+  YouTube), Copy as a list, Make a playlist, Save as a file and Post to Discord.
+- Credits (Settings › Credits): who followed, subscribed, raided, cheered, modded and chatted, and the songs of the stream,
+  rolled in OBS (OBS overlay 1.8.0) at the end of the stream, with !credits (mods) or with the Stream Deck key “Roll the
+  Credits” (Stream Deck plugin 1.1).
 
 **1.6.0** (2026-12-24)
 - A plugin for the Stream Deck of its own, “Stream helper”, next to the music keys of Music Player. Settings › General installs

@@ -8,6 +8,7 @@ An action is a dict with "do" and:
     set         to: what the counter becomes; it can have {text} in it
     wait        seconds
     next        (the next song)
+    play_song   a song, one of a list, or the song of who it is: see songplay.py
     discord     text (posted with the webhook of Settings › Discord, see discord.py; nobody is called with @)
 In OBS, done by OBS overlay (see its effects.py; scene "" is the scene that's on; seconds: how long, before it goes back):
     effect      look (shake, zoom, flip, gray, spin or small), scene, source, seconds
@@ -49,9 +50,11 @@ import random
 import re
 import uuid
 
+from .songplay import new_song_action
 from .words import ABOUT_THEM, fill, uptime, var_name
 
-KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show an alert", "next": "Next song", "discord": "Post to Discord",
+KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show an alert", "next": "Next song", "play_song": "Play a song",
+         "discord": "Post to Discord",
          "count": "Count up", "set": "Set the counter", "wait": "Wait",
          "effect": "OBS: an effect", "source": "OBS: show or hide a source", "filter": "OBS: turn a filter on or off",
          "scene": "OBS: go to a scene", "media": "OBS: play a video", "text": "OBS: change a text", "mute": "OBS: mute a microphone",
@@ -93,7 +96,7 @@ def new_action(kind):
                            "chat_show": {"show": "toggle", "seconds": 0}, "wall": {"emotes": "", "count": 20, "how": ""},
                            "discord": {"text": "{user} …"},
                            "poll_start": {"saved": "", "name": ""}, "predict_start": {"saved": "", "name": ""},
-                           "read": {"text": "{user} says: {text}", "voice": ""}}.get(kind, {})}
+                           "read": {"text": "{user} says: {text}", "voice": ""}, "play_song": new_song_action()}.get(kind, {})}
 
 
 def every(actions):
@@ -395,6 +398,9 @@ class Run:
 
     def _next(self, action):
         self.api.next_song()
+
+    def _play_song(self, action):
+        self.told(self.plugin.song_player.act(action, self))
 
     def _discord(self, action):
         self.plugin.discord.act(action, self)

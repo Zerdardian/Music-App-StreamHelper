@@ -4,7 +4,7 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.0.0"
+VERSION = "1.1.0.0"
 PREFIX = "com.musicplayer.streamhelper."
 KEYS = [
     ("command", "Command", "Runs one of your commands, as if you typed it in chat (such as !clip or !so)."),
@@ -19,6 +19,7 @@ KEYS = [
     ("chatobs", "Chat in OBS", "Shows or hides your chat on stream."),
     ("break", "Break", "Starts a break with a countdown in OBS, and ends it again. Shows the time left."),
     ("soon", "Starting Soon", "Starts “Starting soon” with the music you chose last, and ends it again. Shows the time left."),
+    ("credits", "Roll the Credits", "Rolls the credits of your stream in OBS: the songs, and who followed, subbed and raided."),
 ]
 DIALS = [
     ("chatdial", "Chat Dial", "Turn through the latest chat messages. Press: show that one on stream. Hold the screen: take it off.",
@@ -39,7 +40,7 @@ def main():
     manifest = {
         "SDKVersion": 2, "UUID": PREFIX.rstrip("."), "Name": "Stream helper", "Version": VERSION, "Author": "Music Player",
         "Description": "Keys and dials for your stream, with the plugin Stream helper of the Music Player app: your commands, Shield, "
-                       "ads, stream markers, rewards and timers on or off, alerts again, your chat on stream, Break and Starting soon. "
+                       "ads, stream markers, rewards and timers on or off, alerts again, your chat on stream, Break, Starting soon and the credits. "
                        "Needs the app to be running with Settings › Allow Stream Deck control turned on.",
         "Icon": "imgs/plugin-icon", "Category": "Stream helper", "CategoryIcon": "imgs/category-icon",
         "CodePath": "plugin/index.html", "PropertyInspectorPath": "pi/index.html",

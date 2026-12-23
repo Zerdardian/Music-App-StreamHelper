@@ -52,7 +52,8 @@ class StreamCommands:
                      "so": self._so, "pause": self._pause, "play": self._play, "volume": self._volume,
                      "quote": lambda *asked: plugin.quotes.typed(*asked), "ask": lambda *asked: plugin.questions.typed(*asked),
                      "poll": lambda *asked: plugin.polls.typed_poll(*asked), "endpoll": lambda *asked: plugin.polls.typed_end(*asked),
-                     "predict": lambda *asked: plugin.polls.typed_predict(*asked)}
+                     "predict": lambda *asked: plugin.polls.typed_predict(*asked),
+                     "credits": lambda rest, message, reply: reply("off") if plugin.credits.roll() else reply("", True)}
 
     @property
     def channel(self):
