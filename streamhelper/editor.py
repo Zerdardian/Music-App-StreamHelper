@@ -860,6 +860,9 @@ class Webhook:
         self.name = self._entry(left, "Name", kept.get("name", webhook.NAME))
         self.picture = tk.BooleanVar(editor.win, kept.get("picture", True))
         ttk.Checkbutton(left, text="With the Twitch picture of who made it", variable=self.picture, takefocus=0).pack(anchor="w")
+        self.song = tk.BooleanVar(editor.win, kept.get("song", True))
+        ttk.Checkbutton(left, text="Name the song that was playing (VODs leave the music out)", variable=self.song,
+                        takefocus=0).pack(anchor="w")
         row = ttk.Frame(left)
         row.pack(fill="x", pady=(6, 0))
         ttk.Button(row, text="Send a test", takefocus=0, command=self._test).pack(side="left")
@@ -878,7 +881,8 @@ class Webhook:
     def now(self):
         """(No name: that of the webhook.)"""
         return {"link": self.link.get().strip(), "text": " ".join(self.text.get().split()) or webhook.TEXT,
-                "name": " ".join(self.name.get().split()), "picture": bool(self.picture.get())}
+                "name": " ".join(self.name.get().split()), "picture": bool(self.picture.get()),
+                "song": bool(self.song.get())}
 
     def problem(self):
         return webhook.problem(self.now()["link"])
@@ -891,7 +895,8 @@ class Webhook:
         wrong = self.problem() or ("" if now["link"] else "Paste the link first.")
         self.told.configure(text=wrong or "Sending…")
         if not wrong:
-            plugin.stream_commands.to_webhook({"user": plugin.streamer, "link": "https://www.twitch.tv/" + plugin.streamer, "title": "A test"}, "", now,
+            plugin.stream_commands.to_webhook({"user": plugin.streamer, "link": "https://www.twitch.tv/" + plugin.streamer, "title": "A test",
+                                               "song": plugin.stream_commands.song_now()}, "", now,
                                               lambda problem: self.told.winfo_exists() and self.told.configure(text=problem or "Sent!"))
 
 

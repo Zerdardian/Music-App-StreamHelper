@@ -129,12 +129,14 @@ class StreamCommands:
         if self._clipping:
             return                              # (somebody else just did: it would be the same clip)
         self._clipping = True
+        song = self.song_now()                  # (when it was typed: the clip is of the seconds before)
 
         def made(clip, problem):
             self._clipping = False
             if clip is None:
                 reply("offline") if problem == "offline" else self._problem(problem, reply)
                 return
+            clip = {**clip, "song": song}
             self.last_clip = {**clip, "at": time.monotonic()}
             reply("done", True, **clip)
             self.to_webhook({"user": message["user"], **clip}, message["user_id"])
@@ -148,6 +150,13 @@ class StreamCommands:
         except TypeError:                       # (the Twitch plugin before 1.8.1: always 30 seconds)
             self.channel.clip(rest, made)
 
+    def song_now(self):
+        """The song that's playing as "Title by Artist", "" when nothing is (VODs leave the music out, so the clip can say it)."""
+        song = self.api.current_song()
+        if not song or not song.get("playing"):
+            return ""
+        return f"{song['title']} by {song['artist']}" if song.get("artist") else song["title"]
+
     def _clip_alert(self, user, title):
         alerts = self.plugin.obs_alerts
         if self.plugin.ours.setting("clip", "alert") and alerts is not None:
@@ -159,7 +168,10 @@ class StreamCommands:
         if not kept.get("link"):
             return
         fill = self.plugin.ours._fill
+        values = {"song": "", **values}
         text = fill(kept.get("text") or webhook.TEXT, {word: webhook.plain(value) for word, value in values.items()})
+        if values["song"] and kept.get("song", True) and "{song}" not in (kept.get("text") or ""):
+            text += "\n♪ " + webhook.plain(values["song"])
         name = fill(kept.get("name", webhook.NAME), values)
 
         def done(_, error):

@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 
 TEXT, NAME = "{user} made a clip: {link}", "{user}"
-WORDS = [("user", "who made it"), ("link", "the link of the clip"), ("title", "the title of the clip")]
+WORDS = [("user", "who made it"), ("link", "the link of the clip"), ("title", "the title of the clip"), ("song", "the song that was playing")]
 DISCORD = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+(?:\?.*)?")
 LONGEST, LONGEST_NAME = 1900, 80       # (Discord takes 2000 characters)
 NOT_A_NAME = re.compile(r"discord|clyde", re.I)      # (Discord refuses these)

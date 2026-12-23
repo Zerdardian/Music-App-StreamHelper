@@ -131,11 +131,11 @@ TEXTS = {
     "ask_no": ("It isn't allowed", "{user}, that question can't be in the list.", ("user",)),
     "ask_failed": FAILED,
     "ask_allow": ALLOW,
-    "clip_done": ("The clip is there", "{user} made a clip: {link}", ("user", "link", "title")),
+    "clip_done": ("The clip is there", "{user} made a clip: {link}", ("user", "link", "title", "song")),
     "clip_start": ("Right away", "Making a clip…", ("user",)),
     "clip_offline": ("The stream isn't live", "There's nothing to clip: the stream isn't live.", ("user",)),
     "clip_failed": ("It didn't work", "That clip didn't work. Try it again in a moment.", ("user",)),
-    "clip_wait": ("During the wait", "A clip was just made: {link}", ("user", "link", "title")),
+    "clip_wait": ("During the wait", "A clip was just made: {link}", ("user", "link", "title", "song")),
     "clip_allow": ALLOW,
     "title_done": ("The title", "The title is: {title}", ("title", "user")),
     "title_new": ("It's changed", "The title is now: {title}", ("title", "user")),
@@ -194,7 +194,8 @@ ABOUT = {"command": "the command that they typed", "user": "who typed it", "why"
          "answers": "such as “1 Yes, 2 No”"}
 ABOUT_OF = {"quote_done": {"number": "its number", "game": "the game that was on"}, "quote_added": {"number": "its number"}, "quote_deleted": {"number": "its number"},
             "ask_done": {"number": "its place in the list", "text": "the question"}, "so_done": {"game": "what they streamed last", "link": "the link of their channel"},
-            "so_nogame": {"link": "the link of their channel"}}         # where those above don't fit
+            "so_nogame": {"link": "the link of their channel"},
+            "clip_done": {"song": "the song that was playing, or nothing"}, "clip_wait": {"song": "the song that was playing, or nothing"}}         # where those above don't fit
 CALLED = {"addcom": "add", "editcom": "edit", "delcom": "delete", "break": "break", "8ball": "ball", "permit": "permit", "so": "so", "ask": "ask",
           "play": "play", "pause": "pause", "volume_command": "volume", "quote_command": "quote", "poll_command": "poll", "endpoll": "endpoll", "predict": "predict"}       # {words} that are the name of a command
 EXAMPLE = {"command": "!socials", "why": "!sr is a command already: requests a song.", "minutes": "5 minutes", "link": "https://clips.twitch.tv/…",
@@ -330,7 +331,8 @@ class OurCommands:
         if not (message["mod"] and plugin.settings["mods_free"]) and now - self._used.get(viewer, -1e9) < one["wait"]:
             last = plugin.stream_commands.last_clip
             if one["key"] == "clip" and last is not None and now - last["at"] < one["wait"] + 60:      # (the one that was just made)
-                self._say("clip_wait", message, {"user": message["user"], "channel": plugin.streamer, "link": last["link"], "title": last["title"]})
+                self._say("clip_wait", message, {"user": message["user"], "channel": plugin.streamer, "link": last["link"], "title": last["title"],
+                                             "song": last.get("song", "")})
             return True
         if len(self._used) > 5000:
             self._used.clear()

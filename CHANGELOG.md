@@ -2,6 +2,11 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.7.0** (2026-12-24)
+- !clip notes the song that was playing when it was typed (VODs leave the music out, so a clip can't say it by itself). The
+  post to Discord or another webhook gets a line “♪ Title by Artist” under it (a tick in the window of !clip turns it off),
+  and the texts of !clip can use {song}.
+
 **1.6.0** (2026-12-24)
 - A plugin for the Stream Deck of its own, “Stream helper”, next to the music keys of Music Player. Settings › General installs
   it (and updates it: it comes with Stream helper). Keys: Command (one of your commands, with text after it if you like),
