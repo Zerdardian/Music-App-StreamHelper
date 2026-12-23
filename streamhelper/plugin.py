@@ -67,7 +67,8 @@ from .questiontool import QuestionTool
 from .quotes import Quotes
 from .rewardpage import WaitingBlock
 from .rewards import Rewards
-from .settings import CHAT_PAGE, COMMANDS_PAGE, PAGES, QUOTES, TABS, TWITCH, TWITCH_PAGES, SettingsPages
+from .settings import CHAT_PAGE, COMMANDS_PAGE, PAGES, QUOTES, TABS, TWITCH, SettingsPages
+from .tabs import GROUPS, WHERE
 from .standard import Standard
 from .streamcommands import StreamCommands
 from .timers import Timers
@@ -88,6 +89,7 @@ DEFAULTS = {
     "mods_free": True,          # mods and the streamer never wait
     "live_commands": False,     # only while streaming
     "standard": {},             # what's different here for the commands of other plugins, see standard.py
+    "tabs": {},                 # our page in Settings -> its tab that was chosen last, see tabs.py
     "timers": [],               # see timers.py
     "live_timers": True,
     "rewards": [],              # see rewards.py
@@ -243,7 +245,8 @@ class StreamHelper:
             if twitch is not None:
                 twitch.join(self.api.id, self)
             self.status_changed()
-        self.api.hide_pages([] if hasattr(twitch, "make_pages") else TWITCH_PAGES)     # (those of the plugin Twitch, see settings.py)
+        if self.page is not None and self.page.win.winfo_exists():      # (the tabs of the plugin Twitch, see settings.py)
+            self.page.host.again()
         effects = self.effects
         if effects is not None and (self.api.id in effects.wanted) != self.uses_obs():
             effects.use(self.api.id, self.api.id not in effects.wanted)
@@ -474,7 +477,16 @@ class StreamHelper:
 
     def open_twitch_page(self, index):
         """For the plugin Twitch: open one of its pages (its number there)."""
-        self.api.open_settings(TWITCH[index] if 0 <= index < len(TWITCH) else TWITCH[0])
+        self.open_part(TWITCH[index] if 0 <= index < len(TWITCH) else TWITCH[0])
+
+    def open_part(self, part):
+        """One of the parts of our pages in Settings (see tabs.py): its page, on its tab."""
+        if self.page is not None and self.page.win.winfo_exists():
+            self.page.host.show(part)
+            return
+        group, tab = WHERE[part]
+        self.change(tabs={**self.settings.get("tabs", {}), GROUPS[group][0]: tab})
+        self.api.open_settings(group)
 
     def make_tool(self, host):
         return ModTool(self, host)
@@ -489,10 +501,10 @@ class StreamHelper:
         return PollTool(self, host)
 
     def open_chat_page(self):
-        self.api.open_settings(CHAT_PAGE)
+        self.open_part(CHAT_PAGE)
 
     def open_quotes(self):
-        self.api.open_settings(COMMANDS_PAGE)
+        self.open_part(COMMANDS_PAGE)
         if self.page is not None:
             self.page.show_tab(TABS.index(QUOTES))
 
@@ -538,7 +550,6 @@ def activate(api):
     global _plugin
     _plugin = StreamHelper(api)
     api.add_settings(PAGES, _plugin.make_pages)
-    api.hide_pages(TWITCH_PAGES)            # (until the plugin Twitch is there, see _look)
     api.add_tool("Chat", _plugin.make_chat, key="chat")
     api.add_tool("Questions", _plugin.make_questions, key="questions")
     api.add_tool("Polls", _plugin.make_polls, key="polls")

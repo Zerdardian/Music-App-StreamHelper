@@ -24,21 +24,17 @@ from .rewards import ago
 from .words import var_name
 from .table import Filter, Table
 from .timers import how_often, new_timer, when as timer_when
+from .tabs import PAGES, PARTS, Parts
 
-# A page "Chat › Emotes" is under Chat in the sidebar of Settings (the player puts it there).
+# The 9 pages in the sidebar of Settings (PAGES) have tabs with the parts (PARTS) that were pages before, see tabs.py.
 # Those of the plugin Twitch are among them (see TWITCH): it makes them itself.
-SONGS = ("Requests", "History", "On stream", "Rules", "Who can request", "Blocked", "Questions", "Messages")
-PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Credits", *(f"Chat › {name}" for name in CHAT_TABS), "Moderation",
-         *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
-         "Settings › Discord", "Settings › Microphone", "Settings › League of Legends", "Settings › League in OBS",
-         "Settings › League alerts")
 OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE = range(6)
-CHAT_PAGE = PAGES.index("Chat › Chat")          # the first page of Chat
-MOD_PAGE, READ_PAGE, LEAGUE_PAGE = PAGES.index("Moderation"), PAGES.index("Chat › Read aloud"), PAGES.index("Settings › League of Legends")
-LOG_PAGE, CREDITS_PAGE = PAGES.index("Songs › On stream"), PAGES.index("Credits")
-LOL_ALERTS_PAGE = PAGES.index("Settings › League alerts")
+CHAT_PAGE = PARTS.index("Chat › Chat")          # the first page of Chat
+MOD_PAGE, READ_PAGE, LEAGUE_PAGE = PARTS.index("Moderation"), PARTS.index("Chat › Read aloud"), PARTS.index("Settings › League of Legends")
+LOG_PAGE, CREDITS_PAGE = PARTS.index("Songs › On stream"), PARTS.index("Credits")
+LOL_ALERTS_PAGE = PARTS.index("Settings › League alerts")
 # The pages of the plugin Twitch, in its order: where each one is here. Its Commands, Channel points and Power-ups are in our lists.
-TWITCH = tuple(PAGES.index(name) for name in ("Songs › Requests", "Songs › History", "Settings › Connection", "Commands", "Songs › Rules",
+TWITCH = tuple(PARTS.index(name) for name in ("Songs › Requests", "Songs › History", "Settings › Connection", "Commands", "Songs › Rules",
                                               "Songs › Who can request", "Songs › Blocked", "Songs › Questions", "Songs › Messages", "Rewards",
                                               "Rewards"))
 THEIRS = (0, 1, 2, 4, 5, 6, 7, 8)               # (those that are shown here)
@@ -118,11 +114,13 @@ class TwitchHost:
 
 
 class SettingsPages:
-    CHAT_PAGE = CHAT_PAGE
+    CHAT_PAGE, TWITCH_PAGES = CHAT_PAGE, TWITCH_PAGES
 
     def __init__(self, plugin, host):
-        self.plugin, self.host, self.win = plugin, host, host.win
+        """host: the player's, with the frames of our PAGES. self.host has those of PARTS, in the tabs of the pages."""
+        self.plugin, self.win = plugin, host.win
         self.colors = plugin.api.colors()
+        self.host = host = Parts(self, host)
         self._ticks = {}                # setting -> its variable
         self._status = []               # labels with the connection
         self._overview(host.frames[OVERVIEW])
@@ -136,12 +134,12 @@ class SettingsPages:
         self.moderation = Later(lambda: ModerationPage(self, frames[MOD_PAGE]))
         self.song_log = Later(lambda: StreamLogPage(self, frames[LOG_PAGE]))
         self.credits = Later(lambda: CreditsPage(self, frames[CREDITS_PAGE]))
-        self.all = Later(lambda: AllSettings(self, {name: frames[PAGES.index(f"Settings › {name}")] for name in SETTINGS_TABS}))
+        self.all = Later(lambda: AllSettings(self, {name: frames[PARTS.index(f"Settings › {name}")] for name in SETTINGS_TABS}))
         self.twitch = Later(self._twitch_pages)
         self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, LOL_ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events,
                        **{CHAT_PAGE + n: self.chat for n in range(len(CHAT_TABS))}, MOD_PAGE: self.moderation,
                        LOG_PAGE: self.song_log, CREDITS_PAGE: self.credits,
-                       **{PAGES.index(f"Settings › {name}"): self.all for name in SETTINGS_TABS}, **{n: self.twitch for n in TWITCH_PAGES}}
+                       **{PARTS.index(f"Settings › {name}"): self.all for name in SETTINGS_TABS}, **{n: self.twitch for n in TWITCH_PAGES}}
         self._making = None
         self.refresh()
         self._fresh = True              # (just made: no need to refresh it again when it's shown)
@@ -169,27 +167,38 @@ class SettingsPages:
             page.refresh()
 
     def shown(self, index):
-        page = self._later.get(index)
-        if page is not None and page.real is None:
-            page.made()
-            self._fresh = False
+        """The player shows one of our PAGES (then that calls parts_shown, with the parts of its tab)."""
+        self.host.shown(index)
+
+    def parts_shown(self, parts):
+        for part in parts:
+            page = self._later.get(part)
+            if page is not None and page.real is None:
+                page.made()
+                self._fresh = False
         if not self._fresh:
             self.refresh()
         self._fresh = False
         if self._making is None and any(page.real is None for page in self._later.values()):
             self._making = self.win.after(LATER, self._make_next)       # (first the page is drawn)
-        if index in TWITCH_PAGES:
-            self.twitch.shown(TWITCH.index(index))
-        if index in (LEAGUE_PAGE, PAGES.index("Settings › League in OBS")):
-            self.all.shown()
-        elif index == READ_PAGE:
-            self.chat.reading_shown()
-        elif index == MOD_PAGE:
-            self.moderation.shown()
+        for index in parts:
+            if index in TWITCH_PAGES:
+                self.twitch.shown(TWITCH.index(index))
+            if index in (LEAGUE_PAGE, PARTS.index("Settings › League in OBS")):
+                self.all.shown()
+            elif index == READ_PAGE:
+                self.chat.reading_shown()
+            elif index == MOD_PAGE:
+                self.moderation.shown()
 
     def open_settings(self, tab="General"):
-        """One of the pages under Settings."""
-        self.host.show(PAGES.index(f"Settings › {tab}"))
+        """One of the parts that were under Settings (also League of Legends, League in OBS and League alerts)."""
+        self.host.show(PARTS.index(f"Settings › {tab}"))
+
+    def show_commands(self, tab):
+        """The page Commands, with one tab of its list (such as League)."""
+        self.host.show(COMMANDS_PAGE)
+        self.show_tab(TABS.index(tab))
 
     def _twitch_pages(self):
         """Those of the plugin Twitch, made by it in our frames. Its pages that aren't shown here get frames that are never shown."""
@@ -282,7 +291,7 @@ class SettingsPages:
             card.grid(row=0, column=column, sticky="nsew", padx=(0, 8))
             count = tk.Label(card, bg=self.colors["PANEL"], fg=self.colors["ACCENT"], font=("Segoe UI", 10))
             count.grid(row=0, column=1, sticky="e")
-            tk.Label(card, text=PAGES[index], bg=self.colors["PANEL"], fg=self.colors["FG"], font=("Segoe UI", 11, "bold")).grid(
+            tk.Label(card, text=PARTS[index], bg=self.colors["PANEL"], fg=self.colors["FG"], font=("Segoe UI", 11, "bold")).grid(
                 row=0, column=0, sticky="w")
             tk.Label(card, text=about, bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=("Segoe UI", 9)).grid(
                 row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))

@@ -38,12 +38,13 @@ class LeaguePage:
         right.grid(row=0, column=1, sticky="new")
         self._account(left)
         self._key(right)
-        pages._head(page, "COMMANDS (ALSO ON THE PAGE COMMANDS)")
-        self.list = tk.Frame(page, bg=self.colors["PANEL"])
-        self.list.pack(fill="x")
-        self.rows = {}
-        for key, (who, said) in SAYS.items():
-            self._row(key, who, said)
+        pages._head(page, "COMMANDS")
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        ttk.Button(row, text="The League commands…", takefocus=0, command=lambda: pages.show_commands("League")).pack(side="left")
+        ttk.Label(row, text="  !rank, !champion, !mastery, !kda and !today: on the page Commands, on the tab League.",
+                  style="Muted.TLabel").pack(side="left")
+        self.rows = {}                  # (they're on the page Commands now)
         pages._head(page, "WHAT WORKS WITHOUT A KEY")
         pages._note(page, "Your own !champion and !kda during a match: the game itself tells the player on this PC. Only the rest needs the key.")
         more = ttk.Frame(page)
@@ -57,13 +58,13 @@ class LeaguePage:
         self._predictions(left)
         self._music(right)
         self.pages._head(right, "ON STREAM", 14)
-        self.pages._note(right, "Your rank or KDA as a source in OBS: on the page League in OBS. Kills, Victory and the like as alerts, "
-                                "with a source of their own: on the page League alerts.", width=HALF)
+        self.pages._note(right, "Your rank or KDA as a source in OBS: on the tab In OBS. Kills, Victory and the like as alerts, "
+                                "with a source of their own: on the tab Alerts.", width=HALF)
         buttons = ttk.Frame(right)
         buttons.pack(anchor="w", pady=(8, 0))
-        ttk.Button(buttons, text="League in OBS…", takefocus=0,
+        ttk.Button(buttons, text="In OBS…", takefocus=0,
                    command=lambda: self.pages.open_settings("League in OBS")).pack(side="left")
-        ttk.Button(buttons, text="League alerts…", takefocus=0,
+        ttk.Button(buttons, text="Alerts…", takefocus=0,
                    command=lambda: self.pages.open_settings("League alerts")).pack(side="left", padx=8)
         self._tiles(obs_page)
         halves = ttk.Frame(obs_page)

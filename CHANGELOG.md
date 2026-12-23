@@ -3,6 +3,14 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.7.0** (2026-12-24)
+- Less clutter in Settings: Stream helper has 9 pages in the sidebar instead of 29 (Overview, Commands, Rewards, Alerts,
+  Chat, Moderation, Songs, League, Settings). The pages that belonged together are tabs on top of one page: Commands ·
+  Timers, Alerts · Events · Credits, the five of Chat, Requests · History · On stream · Rules · Texts, Account · In OBS ·
+  Alerts for League, and General · Connection · Discord · Microphone. Who can request and Blocked are on the tab Rules,
+  Questions and Messages on Texts, Stream together on General. Each page remembers its last tab, and buttons, the Stream
+  Deck and the plugin Twitch open the right one.
+- League › Account no longer has its own copy of the League commands: “The League commands…” opens them on the page
+  Commands, on the tab League.
 - !clip notes the song that was playing when it was typed (VODs leave the music out, so a clip can't say it by itself). The
   post to Discord or another webhook gets a line “♪ Title by Artist” under it (a tick in the window of !clip turns it off),
   and the texts of !clip can use {song}.
