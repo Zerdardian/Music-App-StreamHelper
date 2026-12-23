@@ -4,6 +4,8 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk
 
+from PIL import Image, ImageTk
+
 from .league import RULES, WHEN
 from .lolgame import AFTER, MUSIC, OPEN
 from .riot import SERVERS
@@ -11,6 +13,7 @@ from .textbox import entry
 
 GREEN, ORANGE = "#1db954", "#e0a030"
 HALF = 285                      # pixels of text on one side
+TILE = (192, 80)                # a picture of a look of the source
 SITE = "https://developer.riotgames.com"
 ABOUT_ME = ("A personal tool for my own Twitch stream. Chat commands (!rank, !champion, !mastery, !kda, !today) say my own rank, champion, "
             "mastery and results in my chat, and the rank, champion or mastery of a player whose Riot ID a viewer types. It runs on my own PC in a "
@@ -57,6 +60,7 @@ class LeaguePage:
         self.pages._note(right, "Your rank or KDA as a source in OBS: on the page League in OBS.", width=HALF)
         ttk.Button(right, text="League in OBS…", takefocus=0,
                    command=lambda: self.pages.open_settings("League in OBS")).pack(anchor="w", pady=(8, 0))
+        self._tiles(obs_page)
         halves = ttk.Frame(obs_page)
         halves.pack(fill="x")
         for column in (0, 1):
@@ -185,7 +189,6 @@ class LeaguePage:
         self.copy = ttk.Button(row, text="Copy link", takefocus=0, command=self._copy)
         self.copy.pack(side="right", padx=(8, 0))
         self.pages._note(page, "Add it in OBS as a Browser source, 800 × 200. It's see-through.", width=HALF)
-        self.look = self._choice(page, "Look", LOOKS, "obs_look")
         self.show = self._choice(page, "Show", SHOWS, "obs_show")
         self._tick(page, "obs_rank", "Rank and LP")
         self._tick(page, "obs_today", "Wins and losses of today, and LP won")
@@ -197,6 +200,40 @@ class LeaguePage:
                                "and a test: in Settings › OBS overlay › Styling › League of Legends.", width=HALF)
         self.seen = ttk.Label(more, wraplength=HALF, justify="left")
         self.seen.pack(anchor="w", pady=(10, 0))
+
+    def _tiles(self, page):
+        """The three looks of the source, as pictures (from OBS overlay) to click."""
+        c, obs = self.colors, self.plugin.lol_game.obs
+        pictures = getattr(obs, "looks", {}) if obs is not None else {}
+        grid = tk.Frame(page, bg=c["BG"])
+        grid.pack(anchor="w", pady=(0, 14))
+        self.tiles = {}
+        for n, (look, name) in enumerate(LOOKS.items()):
+            tile = tk.Frame(grid, bg=c["PANEL"], highlightthickness=2, highlightbackground=c["PANEL"], cursor="hand2")
+            tile.grid(row=0, column=n, padx=(0, 8))
+            try:
+                with Image.open(pictures[look][1]) as image:
+                    tile.image = ImageTk.PhotoImage(image.convert("RGB").resize(TILE, Image.LANCZOS), master=self.win)
+            except (KeyError, IndexError, TypeError, OSError):
+                tile.image = ""
+            picture = tk.Label(tile, image=tile.image, bd=0, **({} if tile.image else {"width": 26, "height": 5, "bg": c["PANEL"]}))
+            picture.pack()
+            title = tk.Label(tile, text=name, bg=c["PANEL"], font=("Segoe UI", 9), anchor="w")
+            title.pack(fill="x", padx=6, pady=(1, 3))
+            for part in (tile, picture, title):
+                part.bind("<Button-1>", lambda e, look=look: self._look(look))
+            self.tiles[look] = tile, title
+        self._mark_look()
+
+    def _look(self, look):
+        self.league.change(obs_look=look)
+        self._mark_look()
+
+    def _mark_look(self):
+        now = self.league.rule("obs_look")
+        for one, (tile, title) in self.tiles.items():
+            tile.configure(highlightbackground=self.colors["ACCENT"] if one == now else self.colors["PANEL"])
+            title.configure(fg=self.colors["ACCENT"] if one == now else self.colors["FG"])
 
     def _copy(self):
         self.win.clipboard_clear()
@@ -280,6 +317,7 @@ class LeaguePage:
 
     def refresh(self):
         ours = self.plugin.ours
+        self._mark_look()
         for name, var in self.ticks.items():
             if var.get() != self.league.rule(name):
                 var.set(self.league.rule(name))
