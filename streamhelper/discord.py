@@ -13,7 +13,8 @@ from . import secret, webhook
 from .words import fill
 
 RULES = {"live": True, "mention": "everyone", "text": "{channel} is live! {title}\nPlaying {game}: {link}", "card": True, "end": "change",
-         "message": "", "content": "", "title": "", "game": ""}
+         "message": "", "content": "", "title": "", "game": "", "name": ""}
+PICTURE = 256                   # pixels of the webhook's picture
 MENTIONS = {"": "Nobody", "everyone": "@everyone", "here": "@here"}
 ENDS = {"change": "Change it to “was live”", "new": "Post a new message", "leave": "Leave it as it is"}
 WORDS = [("channel", "your channel's name"), ("title", "the title of the stream"), ("game", "what you play"), ("link", "the link to your stream")]
@@ -61,6 +62,37 @@ class Discord:
             self._link = link
             secret.save(self._file, link, self.api.log)
         return ""
+
+    # ------------------------------------------------------------ its name and picture
+    @property
+    def picture(self):
+        """The picture chosen for the webhook (a PNG in our folder), or ""."""
+        path = os.path.join(self.api.data_dir, "discord_picture.png")
+        return path if os.path.exists(path) else ""
+
+    def set_look(self, name, picture, told):
+        """Put a name and (if given, a file) a picture on the webhook itself. told(problem or "")."""
+        name = " ".join(name.split())[:80]
+        try:
+            png = _square_png(picture) if picture else b""
+        except OSError:
+            told("That picture can't be read.")
+            return
+        if not name and not png:
+            told("Type a name or choose a picture first.")
+            return
+
+        def work(link):
+            webhook.look(link, name, png)
+            if png:
+                os.makedirs(self.api.data_dir, exist_ok=True)
+                with open(os.path.join(self.api.data_dir, "discord_picture.png"), "wb") as f:
+                    f.write(png)
+
+        def done(answer):
+            if name:
+                self.change_rule("name", name)
+        self._send(work, done, told)
 
     # ------------------------------------------------------------ what it says
     def values(self, title, game):
@@ -171,3 +203,18 @@ class Discord:
             return
         self._send(lambda link: webhook.post(link, {"content": text, "allowed_mentions": {"parse": []}}))
         run.told(f"Posted on Discord: {text}")
+
+
+def _square_png(path):
+    """The middle of a picture, square, PICTURE pixels, as PNG bytes."""
+    import io
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(path) as image:
+            image = ImageOps.exif_transpose(image).convert("RGBA")
+    except Exception:
+        raise OSError("can't read it") from None
+    image = ImageOps.fit(image, (PICTURE, PICTURE), Image.LANCZOS)
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()

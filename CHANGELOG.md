@@ -18,6 +18,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
   shorter, and scrolls (Music Player 1.22.0).
 - Stream Deck plugin 1.2: a key “Song Requests” pauses song requests (!sr) and opens them again, as !requests off and on.
   Green while open, red while paused.
+- Settings › Discord: a name and a picture of your own for the webhook (“Choose a picture…”, then “Put them on the webhook”).
+  Discord shows them with every message of it.
 
 **1.6.0** (2026-12-24)
 - A plugin for the Stream Deck of its own, “Stream helper”, next to the music keys of Music Player. Settings › General installs

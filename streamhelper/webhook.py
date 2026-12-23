@@ -72,6 +72,19 @@ def _ask(link, body, method):
         return {}
 
 
+def look(link, name="", picture=b""):
+    """(In the background.) The webhook's own name and picture in Discord (picture: PNG bytes). Every message of it shows them."""
+    import base64
+    body = {**({"name": name} if name else {}),
+            **({"avatar": "data:image/png;base64," + base64.b64encode(picture).decode()} if picture else {})}
+    try:
+        _ask(link.partition("?")[0], body, "PATCH")
+    except OSError as exc:
+        if "error 400" in str(exc):
+            raise OSError("Discord didn't take that name or picture (a name can't have “discord” or “clyde” in it).") from None
+        raise
+
+
 def post(link, body):
     """(In the background.) A message on Discord: body as Discord takes it ("content", "embeds", "allowed_mentions"). Returns its id."""
     return str(_ask(_with(link, wait="true"), body, "POST").get("id") or "")
