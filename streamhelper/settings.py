@@ -196,10 +196,16 @@ class SettingsPages:
         self.events.events_changed()
 
     def closed(self):
+        """Settings is closed, or the plugin is turned off (then this can come twice)."""
         if self._making is not None:
-            self.win.after_cancel(self._making)
-        if self.twitch.real is not None:
-            self.twitch.closed()
+            try:
+                self.win.after_cancel(self._making)
+            except tk.TclError:
+                pass
+            self._making = None
+        twitch, self.twitch.real = self.twitch.real, Nothing()
+        if twitch is not None and getattr(twitch, "alive", lambda: True)():
+            twitch.closed()
         self.plugin.page = self.plugin.moderation.page = None
 
     # ------------------------------------------------------------ parts

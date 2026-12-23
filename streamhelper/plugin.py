@@ -514,6 +514,8 @@ class StreamHelper:
         self.alert_list.close()
         self.chat_log.close()
         self.read_aloud.close()
+        if self.page is not None:               # (Settings doesn't tell us any more, and the pages of Twitch in ours go too)
+            self.page.closed()
         if self.twitch is not None:
             self.twitch.leave(self.api.id)
 

@@ -2,6 +2,9 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.3.1** (2026-12-24)
+- Fixed: turning Stream helper off stopped the plugin Twitch with an error. Now Twitch is told first that its pages here go.
+
 **1.3.0** (2026-12-23)
 - No more tabs on a page: Chat and Settings have their parts as pages in the sidebar of Settings, one level deeper (Chat › Emotes,
   Settings › League of Legends, …). Stream together has its own page under Settings.
