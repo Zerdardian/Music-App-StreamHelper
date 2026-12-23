@@ -77,6 +77,10 @@ class Wall:
             return f"not in the scene {now}"
         return ""
 
+    def scene_hides(self):
+        """Is it hidden now only because of the scene? Then combos go on counting, unseen, and show again in a scene of the wall."""
+        return self.rule("on") and self.hidden().startswith("not in the scene")
+
     def to_obs(self):
         """(Every second, and when something changed.)"""
         obs = self.obs
@@ -104,9 +108,11 @@ class Wall:
         if not emotes or row["gone"] or row["login"].casefold() in names or whose is not None and not row["roles"] & whose:
             return
         obs = self.obs
-        if obs is None or self.why_hidden():
+        hidden = self.why_hidden()
+        if obs is None or hidden and not self.scene_hides():
             return
-        obs.throw(emotes[:self.rule("per_message")])
+        if not hidden:
+            obs.throw(emotes[:self.rule("per_message")])
         if self.rule("burst"):
             self._count(emotes, row["login"])
 
