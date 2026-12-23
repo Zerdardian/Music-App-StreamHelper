@@ -30,7 +30,7 @@ from .timers import how_often, new_timer, when as timer_when
 SONGS = ("Requests", "History", "On stream", "Rules", "Who can request", "Blocked", "Questions", "Messages")
 PAGES = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Credits", *(f"Chat › {name}" for name in CHAT_TABS), "Moderation",
          *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
-         "Settings › Discord", "Settings › Microphone", "Settings › League of Legends")
+         "Settings › Discord", "Settings › Microphone", "Settings › League of Legends", "Settings › League in OBS")
 OVERVIEW, COMMANDS_PAGE, TIMERS_PAGE, REWARDS_PAGE, ALERTS_PAGE, EVENTS_PAGE = range(6)
 CHAT_PAGE = PAGES.index("Chat › Chat")          # the first page of Chat
 MOD_PAGE, READ_PAGE, LEAGUE_PAGE = PAGES.index("Moderation"), PAGES.index("Chat › Read aloud"), PAGES.index("Settings › League of Legends")
@@ -178,7 +178,7 @@ class SettingsPages:
             self._making = self.win.after(LATER, self._make_next)       # (first the page is drawn)
         if index in TWITCH_PAGES:
             self.twitch.shown(TWITCH.index(index))
-        if index == LEAGUE_PAGE:
+        if index in (LEAGUE_PAGE, PAGES.index("Settings › League in OBS")):
             self.all.shown()
         elif index == READ_PAGE:
             self.chat.reading_shown()

@@ -23,7 +23,7 @@ SAYS = {"rank": ("you, or {} name", "PixelFox#EUW is Gold II with 64 LP"), "cham
 
 
 class LeaguePage:
-    def __init__(self, pages, page):
+    def __init__(self, pages, page, obs_page):
         self.pages, self.plugin, self.colors, self.win = pages, pages.plugin, pages.colors, pages.win
         self.league = self.plugin.league
         both = ttk.Frame(page)
@@ -52,8 +52,19 @@ class LeaguePage:
         right.grid(row=0, column=1, sticky="new")
         self.ticks = {}
         self._predictions(left)
-        self._music(left)
-        self._source(right)
+        self._music(right)
+        self.pages._head(right, "ON STREAM", 14)
+        self.pages._note(right, "Your rank or KDA as a source in OBS: on the page League in OBS.", width=HALF)
+        ttk.Button(right, text="League in OBS…", takefocus=0,
+                   command=lambda: self.pages.open_settings("League in OBS")).pack(anchor="w", pady=(8, 0))
+        halves = ttk.Frame(obs_page)
+        halves.pack(fill="x")
+        for column in (0, 1):
+            halves.columnconfigure(column, weight=1, uniform="half")
+        left, right = ttk.Frame(halves), ttk.Frame(halves)
+        left.grid(row=0, column=0, sticky="new", padx=(0, 24))
+        right.grid(row=0, column=1, sticky="new")
+        self._source(left, right)
         self.time_passed()
 
     def _line(self, page, text):
@@ -163,9 +174,9 @@ class LeaguePage:
         name = self.plugin.api.list_name(value[5:]) if value.startswith("list:") else None
         self.lost.configure(text=(name or "A list that's gone")[:24] if value else "Nothing")
 
-    def _source(self, page):
+    def _source(self, page, more):
         c = self.colors
-        self.pages._head(page, "ON STREAM: A SOURCE IN OBS", 14)
+        self.pages._head(page, "A SOURCE IN OBS", 0)
         row = ttk.Frame(page)
         row.pack(fill="x", pady=(0, 6))
         self.link = entry(c, row, "", 30)
@@ -180,10 +191,11 @@ class LeaguePage:
         self._tick(page, "obs_today", "Wins and losses of today, and LP won")
         self._tick(page, "obs_kda", "Champion and KDA during a game")
         self._tick(page, "obs_break", "Hide during “Break…”")
-        self.pages._note(page, "The rank comes from Riot with your key (as !rank); the KDA from the game on this PC. The rank is a shape of "
+        self.pages._head(more, "ABOUT IT", 0)
+        self.pages._note(more, "The rank comes from Riot with your key (as !rank); the KDA from the game on this PC. The rank is a shape of "
                                "our own in the colour of the tier, not Riot's emblems.", width=HALF)
-        self.seen = ttk.Label(page, wraplength=HALF, justify="left")
-        self.seen.pack(anchor="w", pady=(4, 0))
+        self.seen = ttk.Label(more, wraplength=HALF, justify="left")
+        self.seen.pack(anchor="w", pady=(10, 0))
 
     def _copy(self):
         self.win.clipboard_clear()

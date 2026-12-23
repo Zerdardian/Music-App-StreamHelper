@@ -9,7 +9,7 @@ from . import streamdeck
 from .leaguepage import LeaguePage
 from .rewardpage import ForAll
 
-TABS = ("General", "Stream together", "Discord", "Microphone", "League of Legends")
+TABS = ("General", "Stream together", "Discord", "Microphone", "League of Legends", "League in OBS")
 APART = (2, 3, 5, 10, 15, 20, 30)
 HALF = 290                      # pixels of text in a column
 ALERTS = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…”, for after it"),
@@ -27,7 +27,7 @@ class AllSettings:
         self._rules = []                # (its variable, the object that has the rule, its name)
         self._general(self.frames["General"])
         self._shared(self.frames["Stream together"])
-        self.league = LeaguePage(pages, self.frames["League of Legends"])
+        self.league = LeaguePage(pages, self.frames["League of Legends"], self.frames["League in OBS"])
         from .discordpage import DiscordPage
         self.discord = DiscordPage(pages, self.frames["Discord"])
         from .micpage import MicPage
