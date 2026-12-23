@@ -15,6 +15,9 @@ What's new in the Stream helper plugin for Music Player, newest first.
   rolled in OBS (OBS overlay 1.8.0) at the end of the stream, with !credits (mods) or with the Stream Deck key “Roll the
   Credits” (Stream Deck plugin 1.1).
 - Credits › Test with examples: rolls them in OBS with made-up names and the songs playing and coming up, to see how they look.
+- League in OBS: Stream helper sends your rank in both Solo/Duo and Flex, which of those you're playing (or played last), your
+  profile icon and your Riot ID; OBS overlay 1.8.0 shows one queue at a time, with Riot's emblems. Its looks are in
+  Settings › OBS overlay › Styling › League of Legends.
 - The source in OBS of League of Legends has a page of its own: Settings › League in OBS. The page League of Legends is
   shorter, and scrolls (Music Player 1.22.0).
 - Stream Deck plugin 1.2: a key “Song Requests” pauses song requests (!sr) and opens them again, as !requests off and on.

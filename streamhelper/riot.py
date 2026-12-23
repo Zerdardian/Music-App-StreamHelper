@@ -28,6 +28,7 @@ MOST_KEPT = 2000
 TIMEOUT = 8
 WHERE = {"TOP": "top", "JUNGLE": "jungle", "MIDDLE": "mid", "BOTTOM": "bot", "UTILITY": "support"}
 SOLO, FLEX = "RANKED_SOLO_5x5", "RANKED_FLEX_SR"
+QUEUES = {420: "solo", 440: "flex"}       # the numbers of those queues in a match
 NO_DIVISION = ("MASTER", "GRANDMASTER", "CHALLENGER")
 ARENA = "CHERRY"                # (Riot doesn't want wins and losses of that shown)
 
@@ -119,6 +120,14 @@ class Riot:
         except (KeyError, Nothing, RiotError):
             return "a new champion"
 
+    def key_of(self, text):
+        """The name of a champion in the links of Data Dragon ("Kai'Sa" -> "Kaisa"), or ""."""
+        try:
+            found = self.champion(text)
+            return self._champions()[found[0]][1] if found else ""
+        except (Nothing, RiotError):
+            return ""
+
     def champion(self, text):
         """(number, name) of the champion they typed, or None. The start of a name is enough if it's the only one."""
         typed = squeezed(text)
@@ -145,9 +154,20 @@ class Riot:
             return one["puuid"], f"{one.get('gameName') or name}#{one.get('tagLine') or tag}"
         return self._ask(("player", name.casefold(), tag.casefold()), FOUND_FRESH, ask)
 
-    def level(self, pid):
+    def _summoner(self, pid):
         """Raises Nothing for a player of another server."""
-        return self._ask(("level", pid), FRESH, lambda: self._riot(f"/lol/summoner/v4/summoners/by-puuid/{pid}"))["summonerLevel"]
+        return self._ask(("level", pid), FRESH, lambda: self._riot(f"/lol/summoner/v4/summoners/by-puuid/{pid}"))
+
+    def level(self, pid):
+        return self._summoner(pid)["summonerLevel"]
+
+    def icon(self, pid):
+        """The number of their profile icon, or None."""
+        try:
+            number = self._summoner(pid).get("profileIconId")
+        except Nothing:
+            return None
+        return number if isinstance(number, int) else None
 
     def rank(self, pid):
         """{"rank", "lp", "wins", "losses"}, or None. That of Solo/Duo; of Flex if there's no other."""
@@ -159,10 +179,40 @@ class Riot:
         rank = one["tier"].capitalize() + ("" if one["tier"] in NO_DIVISION else f" {one['rank']}") + ("" if SOLO in them else " in Flex")
         return {"rank": rank, "lp": one["leaguePoints"], "wins": one["wins"], "losses": one["losses"]}
 
+    def ranks(self, pid):
+        """{"solo": {"rank", "tier", "lp", "wins", "losses"} or None, "flex": the same}."""
+        them = {one["queueType"]: one for one in self._ask(("rank", pid), FRESH, lambda: self._riot(f"/lol/league/v4/entries/by-puuid/{pid}"))}
+        found = {}
+        for queue, kind in (("solo", SOLO), ("flex", FLEX)):
+            one = them.get(kind)
+            found[queue] = None if one is None else {
+                "rank": one["tier"].capitalize() + ("" if one["tier"] in NO_DIVISION else f" {one['rank']}"), "tier": one["tier"].casefold(),
+                "lp": one["leaguePoints"], "wins": one["wins"], "losses": one["losses"]}
+        return found
+
+    def queue_now(self, pid):
+        """"solo" or "flex" if they're in such a match now, else None."""
+        try:
+            match = self._active(pid)
+        except Nothing:
+            return None
+        return QUEUES.get(match.get("gameQueueConfigId"))
+
+    def last_queue(self, pid):
+        """"solo" or "flex": the queue of their last ranked match, or None."""
+        for mid in self._matches(pid, "type=ranked&count=1"):
+            one = self._match(mid, pid)
+            if one is not None:
+                return QUEUES.get(one.get("queue"))
+        return None
+
+    def _active(self, pid):
+        return self._ask(("playing", pid), FRESH, lambda: self._riot(f"/lol/spectator/v5/active-games/by-summoner/{pid}"))
+
     def playing(self, pid):
         """The name of the champion in the match they're in, or None."""
         try:
-            match = self._ask(("playing", pid), FRESH, lambda: self._riot(f"/lol/spectator/v5/active-games/by-summoner/{pid}"))
+            match = self._active(pid)
         except Nothing:
             return None
         one = next((one for one in match["participants"] if one.get("puuid") == pid), None)
@@ -191,7 +241,8 @@ class Riot:
             if one is None:
                 return None
             counts = info.get("gameMode") != ARENA and not one.get("gameEndedInEarlySurrender")
-            return {"champion": one["championId"], "kda": f"{one['kills']} / {one['deaths']} / {one['assists']}", "won": one["win"] if counts else None}
+            return {"champion": one["championId"], "kda": f"{one['kills']} / {one['deaths']} / {one['assists']}", "won": one["win"] if counts else None,
+                    "queue": info.get("queueId")}
         return self._ask(("match", mid, pid), FOUND_FRESH, ask)
 
     def _matches(self, pid, how):

@@ -192,8 +192,9 @@ class LeaguePage:
         self._tick(page, "obs_kda", "Champion and KDA during a game")
         self._tick(page, "obs_break", "Hide during “Break…”")
         self.pages._head(more, "ABOUT IT", 0)
-        self.pages._note(more, "The rank comes from Riot with your key (as !rank); the KDA from the game on this PC. The rank is a shape of "
-                               "our own in the colour of the tier, not Riot's emblems.", width=HALF)
+        self.pages._note(more, "The rank comes from Riot with your key (as !rank); the KDA from the game on this PC. It shows the rank of "
+                               "the queue you play: Solo/Duo or Flex. The card, the queue, Riot's emblems or our own, your icon and Riot ID, "
+                               "and a test: in Settings › OBS overlay › Styling › League of Legends.", width=HALF)
         self.seen = ttk.Label(more, wraplength=HALF, justify="left")
         self.seen.pack(anchor="w", pady=(10, 0))
 

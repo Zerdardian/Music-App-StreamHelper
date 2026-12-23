@@ -10,6 +10,7 @@ answering. Nothing comes from the League client before the game (champion select
 import time
 
 from . import riot
+from .league import split_name as league_name
 
 EVERY = 2000                    # ms between two looks while it's wanted
 IDLE = 10000                    # ms between two looks while no game is on
@@ -40,9 +41,9 @@ class LolGame:
         self._place = None              # where the music was before a playlist
         self._predicted = ""            # the id of the prediction that was started for this game
         self._started_at = 0.0
-        self._rank = {}                 # for the source: {"rank", "lp", "wins", "losses", "lp_won"} and when it was asked
+        self._rank = {}                 # for the source: {"ranks": {"solo", "flex"}, "queue", "wins", "losses", "icon", "name", "main_key"}
         self._rank_at = -1e9
-        self._first_lp = None           # (LP at the first look of the stream: so many were won today)
+        self._first_lp = {}             # queue -> LP at the first look of the stream: so many were won today
 
     # ------------------------------------------------------------ the settings
     @property
@@ -211,7 +212,8 @@ class LolGame:
             return {}
         scores = mine.get("scores") or {}
         seconds = float(self.data.get("gameData", {}).get("gameTime") or 0)
-        return {"champion": mine.get("championName", ""), "kills": scores.get("kills", 0), "deaths": scores.get("deaths", 0),
+        key = mine.get("rawChampionName", "").rpartition("_")[2]        # (its name in Data Dragon; championName is in the language of the game)
+        return {"champion": mine.get("championName", ""), "key": key, "kills": scores.get("kills", 0), "deaths": scores.get("deaths", 0),
                 "assists": scores.get("assists", 0), "cs": scores.get("creepScore", 0), "seconds": seconds}
 
     def _values(self, **more):
@@ -289,37 +291,56 @@ class LolGame:
         if on and (self.rule("obs_rank") or self.rule("obs_today")) and obs.watched:
             self._ask_rank()
         found = self._scores() if self.state == "game" and self.rule("obs_kda") else {}
-        rank = self._rank if self.rule("obs_rank") else {}
+        known = self._rank if self.rule("obs_rank") else {}
+        ranks, queue = known.get("ranks") or {}, known.get("queue") or "solo"
+        today = self.rule("obs_today")
+        both = {name: None if one is None else {**one, "today": {"wins": known.get("wins", 0), "losses": known.get("losses", 0),
+                                                                  "lp": one.get("lp_won", 0)} if today else None}
+                for name, one in ranks.items()}
+        rank = both.get(queue) or both.get("solo") or both.get("flex") or {}        # (for the OBS overlay before 1.8.0: one rank)
         obs.set(on, self.rule("obs_look"), {
             "rank": rank.get("rank", ""), "lp": rank.get("lp", ""), "tier": rank.get("tier", ""),
-            "today": {"wins": rank.get("wins", 0), "losses": rank.get("losses", 0), "lp": rank.get("lp_won", 0)} if self.rule("obs_today") else None,
-            "game": {"champion": found["champion"], "kda": f"{found['kills']} / {found['deaths']} / {found['assists']}", "cs": found["cs"],
-                     "minutes": int(found["seconds"] // 60), "seconds": int(found["seconds"] % 60)} if found else None,
-            "main": self.rule("champion")})
+            "today": rank.get("today") if rank else {"wins": known.get("wins", 0), "losses": known.get("losses", 0), "lp": 0} if today else None,
+            "ranks": both if known else None, "queue": queue,
+            "me": {"name": known.get("name", ""), "icon": known.get("icon")} if known.get("name") else None,
+            "game": {"champion": found["champion"], "key": found["key"], "kda": f"{found['kills']} / {found['deaths']} / {found['assists']}",
+                     "cs": found["cs"], "minutes": int(found["seconds"] // 60), "seconds": int(found["seconds"] % 60)} if found else None,
+            "main": self.rule("champion"), "main_key": known.get("main_key", "")})
 
     def _ask_rank(self):
         """(At most once a minute, with the key.) The rank, and the wins and losses of today."""
         if time.monotonic() - self._rank_at < 60 or not self.league.key or not self.rule("id"):
             return
         self._rank_at = time.monotonic()
-        league = self.league
+        league, playing, today, main = self.league, self.state != "off", self.rule("obs_today"), self.rule("champion")
 
         def ask():
             pid = league._my_id()
             if pid is None:
                 return None
-            rank = league.riot.rank(pid) or {}
-            won, lost = league.riot.today(pid, league._since()) if self.rule("obs_today") else (0, 0)
-            return {**rank, "wins": won, "losses": lost}
+            riot_ = league.riot
+            ranks = riot_.ranks(pid)
+            won, lost = riot_.today(pid, league._since()) if today else (0, 0)
+            # The queue: of the match now (Riot says which), else of the last ranked one. (A normal match or ARAM: the last one stays.)
+            queue = riot_.queue_now(pid) if playing else None
+            try:
+                queue = queue or riot_.last_queue(pid)
+            except riot.Nothing:
+                pass
+            name, tag = league_name(league.rule("id"))
+            return {"ranks": ranks, "queue": queue, "wins": won, "losses": lost, "icon": riot_.icon(pid),
+                    "name": riot_.find(name, tag)[1], "main_key": riot_.key_of(main) if main else ""}
 
         def done(found, error):
             if error is not None or not found:
                 return
-            lp = found.get("lp")
-            if isinstance(lp, int) and self._first_lp is None:
-                self._first_lp = lp
-            tier = str(found.get("rank", "")).split(" ")[0].casefold()
-            self._rank = {**found, "tier": tier, "lp_won": lp - self._first_lp if isinstance(lp, int) and self._first_lp is not None else 0}
+            for queue, one in found["ranks"].items():
+                if one is not None:
+                    first = self._first_lp.setdefault(queue, one["lp"])
+                    one["lp_won"] = one["lp"] - first
+            found["queue"] = found["queue"] or self._rank.get("queue") or ("solo" if found["ranks"].get("solo") or not found["ranks"].get("flex")
+                                                                         else "flex")
+            self._rank = found
             self._to_obs()
         self.api.run_in_background(ask, done)
 
