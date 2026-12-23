@@ -56,6 +56,7 @@ class WallPage:
         self.scenes = ttk.Button(right, takefocus=0, command=self._scenes)
         self.scenes.pack(fill="x", pady=(0, 6))
         self._tick(right, "on_break", "Also during “Break…”")
+        pages._note(right, "In the other scenes only combos show, not the other emotes.", 0, HALF)
         note = tk.Frame(right, bg=c["PANEL"])
         note.pack(fill="x", pady=(12, 0))
         tk.Frame(note, bg=c["ACCENT"], width=3).pack(side="left", fill="y")

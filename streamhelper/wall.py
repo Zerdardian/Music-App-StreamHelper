@@ -78,7 +78,7 @@ class Wall:
         return ""
 
     def scene_hides(self):
-        """Is it hidden now only because of the scene? Then combos go on counting, unseen, and show again in a scene of the wall."""
+        """Is it hidden now only because of the scene? Then only combos are shown (no other emotes)."""
         return self.rule("on") and self.hidden().startswith("not in the scene")
 
     def to_obs(self):
@@ -86,7 +86,9 @@ class Wall:
         obs = self.obs
         if obs is None:
             return
-        now = (not self.hidden(), {**{key: self.rule(key) for key in ("how", "size", "stays", "most", "where")}, "combo": self.rule("combo_where")})
+        only = self.scene_hides()
+        now = (not self.hidden() or only, {**{key: self.rule(key) for key in ("how", "size", "stays", "most", "where")},
+                                           "combo": self.rule("combo_where"), "only": "combos" if only else ""})
         if now != self._sent:
             self._sent = now
             obs.set(*now)
@@ -183,6 +185,8 @@ class Wall:
         for n in range(9):                  # (a combo from 6 to 14, as viewers join)
             self.api.after(2200 + n * 450, lambda n=n: self.obs is not None and self._combo(sample("PogChamp"), {**going, "count": 6 + n}, n == 0))
         why = self.hidden()
+        if why and self.scene_hides():
+            return f"Only the combo is seen now: {why}."
         if why:
             return f"It isn't seen now: {why}."
         return "" if obs.watched else "Its source isn't in the scene that's open in OBS."
