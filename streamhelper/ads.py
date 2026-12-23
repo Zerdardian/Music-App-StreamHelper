@@ -29,7 +29,9 @@ class Ads:
         self.api.after(5000, self._step)
 
     def wanted(self):
-        return any(timer["on"] and when(timer) == "ads" for timer in self.plugin.settings["timers"])
+        deck = getattr(self.plugin, "deck", None)            # (a key Ads on the Stream Deck)
+        return any(timer["on"] and when(timer) == "ads" for timer in self.plugin.settings["timers"]) or deck is not None and (
+            deck.wants("ads") or deck.wants("ads:run"))
 
     def needs(self):
         return {ADS, SNOOZE} if self.wanted() else set()

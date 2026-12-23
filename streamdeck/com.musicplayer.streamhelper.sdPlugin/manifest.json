@@ -1,0 +1,276 @@
+{
+  "SDKVersion": 2,
+  "UUID": "com.musicplayer.streamhelper",
+  "Name": "Stream helper",
+  "Version": "1.0.0.0",
+  "Author": "Music Player",
+  "Description": "Keys and dials for your stream, with the plugin Stream helper of the Music Player app: your commands, Shield, ads, stream markers, rewards and timers on or off, alerts again, your chat on stream, Break and Starting soon. Needs the app to be running with Settings › Allow Stream Deck control turned on.",
+  "Icon": "imgs/plugin-icon",
+  "Category": "Stream helper",
+  "CategoryIcon": "imgs/category-icon",
+  "CodePath": "plugin/index.html",
+  "PropertyInspectorPath": "pi/index.html",
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "6.4"
+  },
+  "Actions": [
+    {
+      "UUID": "com.musicplayer.streamhelper.command",
+      "Name": "Command",
+      "Tooltip": "Runs one of your commands, as if you typed it in chat (such as !clip or !so).",
+      "Icon": "imgs/action-command",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-command",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.shield",
+      "Name": "Shield",
+      "Tooltip": "Closes your Twitch chat the way you set it up on Twitch, and opens it again. Red while on.",
+      "Icon": "imgs/action-shield",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-shield",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.pause",
+      "Name": "Pause Everything",
+      "Tooltip": "Pauses Stream helper's commands, timers and rewards, and starts them again. Red while paused.",
+      "Icon": "imgs/action-pause",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-pause",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.skipread",
+      "Name": "Skip What Is Read",
+      "Tooltip": "Skips the message that's read aloud now. Hold the key: stop all reading.",
+      "Icon": "imgs/action-skipread",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-skipread",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.ads",
+      "Name": "Ads",
+      "Tooltip": "Shows when the next ad comes. Press: snooze it, or run an ad (choose in the settings).",
+      "Icon": "imgs/action-ads",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-ads",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.marker",
+      "Name": "Stream Marker",
+      "Tooltip": "Puts a marker in the recording of your stream, to find this moment later.",
+      "Icon": "imgs/action-marker",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-marker",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.reward",
+      "Name": "Reward On/Off",
+      "Tooltip": "Turns one of your rewards on or off on Twitch.",
+      "Icon": "imgs/action-reward",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-reward",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.timer",
+      "Name": "Timer On/Off",
+      "Tooltip": "Turns one of your timers on or off, and shows when it's sent next.",
+      "Icon": "imgs/action-timer",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-timer",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.replay",
+      "Name": "Replay Alert",
+      "Tooltip": "Plays the last alert again in OBS: the last one, or the last of one kind.",
+      "Icon": "imgs/action-replay",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-replay",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.chatobs",
+      "Name": "Chat in OBS",
+      "Tooltip": "Shows or hides your chat on stream.",
+      "Icon": "imgs/action-chatobs",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-chatobs",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.break",
+      "Name": "Break",
+      "Tooltip": "Starts a break with a countdown in OBS, and ends it again. Shows the time left.",
+      "Icon": "imgs/action-break",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-break",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.soon",
+      "Name": "Starting Soon",
+      "Tooltip": "Starts “Starting soon” with the music you chose last, and ends it again. Shows the time left.",
+      "Icon": "imgs/action-soon",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-soon",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.chatdial",
+      "Name": "Chat Dial",
+      "Tooltip": "Turn through the latest chat messages. Press: show that one on stream. Hold the screen: take it off.",
+      "Icon": "imgs/action-chatdial",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Scroll through chat",
+          "Push": "Show it on stream",
+          "Touch": "Show it on stream",
+          "LongTouch": "Take it off"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/key-chatdial",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.eventsdial",
+      "Name": "Events Dial",
+      "Tooltip": "Turn through follows, subs, Bits and raids. Press: play that alert again. Tap: thank them in chat.",
+      "Icon": "imgs/action-eventsdial",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Scroll through events",
+          "Push": "Play the alert again",
+          "Touch": "Thank them in chat",
+          "LongTouch": "Thank them in chat"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/key-eventsdial",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.musicplayer.streamhelper.readdial",
+      "Name": "Read Aloud Dial",
+      "Tooltip": "Turn: the volume of what's read aloud. Press: skip it. Hold the screen: stop all reading.",
+      "Icon": "imgs/action-readdial",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Volume",
+          "Push": "Skip it",
+          "Touch": "Skip it",
+          "LongTouch": "Stop all reading"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/key-readdial",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

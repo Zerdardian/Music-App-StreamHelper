@@ -2,7 +2,9 @@
 Stream together, Discord (discordpage.py), Microphone (micpage.py) and League of Legends."""
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
+
+from . import streamdeck
 
 from .leaguepage import LeaguePage
 from .rewardpage import ForAll
@@ -72,6 +74,52 @@ class AllSettings:
         self._ticks(right, self.plugin.alert_list, ALERTS)
         pages._head(right, "THE LIST OF EVENTS", 20)
         self._ticks(right, self.plugin.event_log, EVENTS)
+        pages._head(right, "STREAM DECK", 20)
+        row = ttk.Frame(right)
+        row.pack(anchor="w", fill="x")
+        self.deck_btn = ttk.Button(row, style="Accent.TButton", takefocus=0, command=self._install_deck)
+        self.deck_text = ttk.Label(row, wraplength=HALF - 110, justify="left")
+        self.deck_text.pack(side="left")
+        pages._note(right, "Keys and dials for your stream: your commands, Shield, ads, markers, rewards and timers on or off, alerts "
+                           "again, your chat on stream. They come with Stream helper. Settings › Controls › “Allow Stream Deck control” "
+                           "has to be on, as for the music keys.", width=HALF).pack_configure(pady=(6, 0))
+        self._deck_opened = False
+        self._update_deck()
+
+    def _update_deck(self):
+        """Runs while Settings is open: the plugin in the Stream Deck app, and the one that comes with Stream helper."""
+        if not self.deck_text.winfo_exists():
+            return
+        here, new = streamdeck.installed(), streamdeck.included()
+        can = new is not None and (here is None or here < new)
+        if here is None:
+            text = "The plugin for the Stream Deck isn't installed."
+        elif can:
+            text = f"Version {streamdeck.show(here)} is installed; {streamdeck.show(new)} is ready."
+        else:
+            text = f"✓ Installed: {streamdeck.show(here)}, up to date."
+        if new is None:
+            text += " Its file is missing: download Stream helper again."
+        elif can and not streamdeck.has_app():
+            can, text = False, "To use a Stream Deck, install Elgato's Stream Deck app first."
+        elif can and self._deck_opened:
+            text = "The Stream Deck app takes it from here." + (" Your keys stay as they are." if here else "")
+        if not can:
+            self._deck_opened = False
+        self.deck_text.configure(text=text)
+        self.deck_btn.configure(text="Install" if here is None else "Update")
+        if can:
+            self.deck_btn.pack(side="right", before=self.deck_text)
+        else:
+            self.deck_btn.pack_forget()
+        self.win.after(1000, self._update_deck)
+
+    def _install_deck(self):
+        try:
+            streamdeck.install()
+            self._deck_opened = True
+        except OSError as exc:
+            messagebox.showerror("Can't open the plugin", str(exc), parent=self.win)
 
     def _shared(self, page):
         pages = self.pages

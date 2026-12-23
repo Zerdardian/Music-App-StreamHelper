@@ -42,10 +42,11 @@ from .ads import Ads
 from .alerts import Alerts
 from .events import Events
 from .commands import Commands
+from .deck import Deck
 from .obscard import needs_obs
 from .keywords import Keywords
 from .league import League
-from .moderation import SHIELD, Moderation
+from .moderation import Moderation
 from .modtool import ModTool
 from .ours import OurCommands
 from .readaloud import ReadAloud
@@ -135,6 +136,7 @@ class StreamHelper:
         self.counters = Counters(self)
         self.variables = Variables(self)
         self.event_log = Events(self)
+        self.deck = Deck(self)
         self.alert_list = Alerts(self)
         self.standard = Standard(self)
         self.stream_commands, self.quotes = StreamCommands(self), Quotes(self)
@@ -333,7 +335,7 @@ class StreamHelper:
         self.standard.worked(word, rest, message, values)
 
     def needs(self):
-        return self.ours.needs() | self.alert_list.needs() | self.moderation.needs() | self.chat_log.needs() | self.polls.needs() | self.ads.needs()
+        return self.ours.needs() | self.alert_list.needs() | self.moderation.needs() | self.chat_log.needs() | self.polls.needs() | self.ads.needs() | self.deck.needs()
 
     def alerts(self):
         return [*dict.fromkeys((*self.alert_list.wanted(), *self.moderation.wanted(), *self.chat_log.wanted(), *self.polls.wanted()))]
@@ -486,54 +488,15 @@ class StreamHelper:
         if self.moderation.tool is not None:
             self.moderation.tool.show(name)
 
-    # ------------------------------------------------------------ the Stream Deck
+    # ------------------------------------------------------------ the Stream Deck (see deck.py)
     def remote_state(self):
-        now, left = self.read_aloud.now, self.ads.left()
-        return {"shield": bool(self.moderation.shield), "held": len(self.moderation.held), "keys": True, "paused": bool(self.settings["paused"]),
-                "reading": {"user": now["user"] if now else "", "waiting": len(self.read_aloud.waiting), "on": now is not None},
-                "ad": int(left) if left is not None else None}
+        return self.deck.state()
 
     def remote_read(self, params):
-        """For the Stream Deck's key “Plugin action”: what it can do."""
-        keys = [{"id": "cmd:" + name, "name": name, "group": "Commands"} for name in sorted(dict.fromkeys(
-            [one["name"] for one in self.settings["commands"] if one.get("name")] + self.ours.words()), key=str.casefold)]
-        keys += [{"id": key, "name": name, "group": "Stream helper"} for key, name in REMOTE_KEYS.items()]
-        return {"keys": keys}
+        return self.deck.read(params)
 
     def remote_act(self, params):
-        do = params.get("do")
-        if do == "key":
-            return self._key(str(params.get("key") or ""))
-        if do in REMOTE_KEYS:
-            return self._key(do)
-        if do != "shield":
-            return {"ok": False, "error": "do: key, shield, " + ", ".join(REMOTE_KEYS)}
-        if not self.connected or not self.moderation.can(SHIELD):
-            return {"ok": False, "error": "Twitch has to allow it first"}
-        self.moderation.toggle_shield("the Stream Deck")
-        return {"ok": True}
-
-    def _key(self, key):
-        if key.startswith("cmd:"):
-            if not self.connected:
-                return {"ok": False, "error": "Not connected with Twitch"}
-            name, twitch, streamer = key[4:].split()[0].casefold() if key[4:].split() else "", self.twitch, self.streamer
-            message = {"id": "", "user": streamer, "user_id": "", "login": streamer.casefold(), "roles": {"broadcaster"}, "mod": True,
-                       "blocked": False, "reply": None, "text": name, "answer": lambda text, way="": twitch.say(text, streamer, "announce" if way == "announce" else "message")}
-            self.command_typed(name, "", message)        # (as if you typed it in chat)
-        elif key == "skipread":
-            self.read_aloud.skip()
-        elif key == "stopread":
-            self.read_aloud.stop_all()
-        elif key == "pause":
-            self.change(paused=not self.settings["paused"])
-        elif key == "snooze":
-            self.ads.snooze(lambda text: self.api.log(f"snooze, from the Stream Deck: {text}"))
-        elif key == "shield":
-            return self.remote_act({"do": "shield"})
-        else:
-            return {"ok": False, "error": "that isn't something it can do"}
-        return {"ok": True}
+        return self.deck.act(params)
 
     def close(self):
         if not self._closing:           # (without us nothing would make them cheaper again)
@@ -553,8 +516,6 @@ class StreamHelper:
 
 
 _plugin = None
-REMOTE_KEYS = {"skipread": "Skip what is read", "stopread": "Stop all reading", "pause": "Pause everything (commands, timers, rewards)",
-               "snooze": "Snooze the next ad", "shield": "Shield"}
 
 
 def activate(api):

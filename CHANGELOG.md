@@ -2,6 +2,17 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.6.0** (2026-12-24)
+- A plugin for the Stream Deck of its own, “Stream helper”, next to the music keys of Music Player. Settings › General installs
+  it (and updates it: it comes with Stream helper). Keys: Command (one of your commands, with text after it if you like),
+  Shield, Pause everything, Skip what is read (hold: stop all reading), Ads (when the next one comes; press to snooze it, or
+  to run an ad of 30 seconds to 3 minutes), Stream marker, Reward on/off, Timer on/off, Replay alert (the last one, or the
+  last of one kind), Chat in OBS (show or hide it), Break and Starting soon.
+- Dials for the Stream Deck +: Chat (turn through the latest messages; press to show one on stream), Events (press: its alert
+  again; tap: thank them in chat, with your own text) and Read aloud (the volume; press to skip).
+- Ads and markers need a new permission of Twitch the first time (the plugin Twitch 1.10.3 asks for it); running an ad needs
+  “channel:edit:commercial”. Starting soon needs Music Player 1.22.0.
+
 **1.5.0** (2026-12-24)
 - League of Legends while you play it: the game on this PC tells what happens (no key needed). Alerts › When in League has
   alerts for a game that starts, a kill, a double to quadra kill, a pentakill, dying, first blood, a dragon, Baron or the
