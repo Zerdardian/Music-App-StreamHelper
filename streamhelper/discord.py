@@ -17,7 +17,8 @@ RULES = {"live": True, "mention": "everyone", "text": "{channel} is live! {title
 PICTURE = 256                   # pixels of the webhook's picture
 MENTIONS = {"": "Nobody", "everyone": "@everyone", "here": "@here"}
 ENDS = {"change": "Change it to “was live”", "new": "Post a new message", "leave": "Leave it as it is"}
-WORDS = [("channel", "your channel's name"), ("title", "the title of the stream"), ("game", "what you play"), ("link", "the link to your stream")]
+WORDS = [("channel", "your channel's name"), ("title", "the title of the stream"), ("game", "what you play"), ("link", "the link to your stream"),
+         ("schedule.next", "your next stream"), ("schedule.week", "your streams of the coming 7 days")]
 DROP = 300                      # seconds that the stream is off before it's over: a short drop doesn't count
 PURPLE = 0x9B7FE0
 PREVIEW = "https://static-cdn.jtvnw.net/previews-ttv/live_user_{}-1280x720.jpg?t={}"
@@ -99,7 +100,8 @@ class Discord:
         twitch, name = self.plugin.twitch, self.plugin.streamer
         login = (getattr(twitch, "login", "") or name).casefold().replace(" ", "")
         return {"channel": webhook.plain(name), "title": webhook.plain(title) or "Live on Twitch", "game": webhook.plain(game) or "something",
-                "link": f"https://twitch.tv/{login}"}, login
+                "link": f"https://twitch.tv/{login}",
+                **{f"schedule.{key}": (lambda key=key: webhook.plain(self.plugin.schedule.word("schedule." + key))) for key in ("next", "when", "week", "back")}}, login
 
     def body(self, title, game, live=True, mention=True):
         """The message, as Discord takes it."""

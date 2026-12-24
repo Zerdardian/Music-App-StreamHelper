@@ -53,7 +53,7 @@ class StreamCommands:
                      "quote": lambda *asked: plugin.quotes.typed(*asked), "ask": lambda *asked: plugin.questions.typed(*asked),
                      "poll": lambda *asked: plugin.polls.typed_poll(*asked), "endpoll": lambda *asked: plugin.polls.typed_end(*asked),
                      "predict": lambda *asked: plugin.polls.typed_predict(*asked),
-                     "credits": lambda rest, message, reply: reply("off") if plugin.credits.roll() else reply("", True)}
+                     "credits": lambda rest, message, reply: reply("off") if plugin.credits.roll() else reply("", True), "schedule": self._schedule}
 
     @property
     def channel(self):
@@ -223,6 +223,24 @@ class StreamCommands:
             reply("done", True, uptime=uptime(stream["began"]), game=stream["game"] or "something")
         else:
             reply("offline")
+
+    def _schedule(self, rest, message, reply):
+        schedule = self.plugin.schedule
+
+        def answer():
+            if not schedule.read_at:
+                reply("failed")
+            elif schedule.away():
+                reply("vacation", True, back=schedule.word("schedule.back"), next=schedule.word("schedule.next"))
+            elif not schedule.coming():
+                reply("none", True)
+            else:
+                reply("done", True, next=schedule.word("schedule.next"), when=schedule.word("schedule.when"), later=schedule.later(),
+                      week=schedule.word("schedule.week"))
+        if time.time() - schedule.read_at > 120:
+            schedule.read(answer)
+        else:
+            answer()
 
     # ------------------------------------------------------------ about viewers
     def _about(self, rest, message, reply, follows):

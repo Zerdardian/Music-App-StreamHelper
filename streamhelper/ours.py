@@ -36,7 +36,8 @@ STREAM = {"clip": ("!clip", "Makes a clip of your stream", "Make a clip", 30, Fa
           "dice": ("!dice", "Throws a dice", "Throw a dice", 10, True),
           "ball": ("!8ball", "Answers a question", "Answer a question", 10, True),
           "quote": ("!quote", "Says something funny from before", "Say a quote", 10, False),
-          "ask": ("!ask", "Puts a question in your list", "Ask you something", 5, True)}
+          "ask": ("!ask", "Puts a question in your list", "Ask you something", 5, True),
+          "schedule": ("!schedule", "Tells when you stream next", "When you stream next", 10, False)}
 SHOUT = {"so": ("!so", "Sends viewers to another streamer", "Give a shoutout", 0, False)}
 MUSIC = {"pause": ("!pause", "Pauses the music", "Pause the music", 0, False),
          "play": ("!play", "Plays the music again", "Play the music again", 0, False),
@@ -151,6 +152,10 @@ TEXTS = {
     "game_allow": ALLOW,
     "uptime_done": ("You're live", "Live for {uptime}, playing {game}.", ("uptime", "game", "user")),
     "uptime_offline": ("The stream isn't live", "The stream isn't live now.", ("user",)),
+    "schedule_done": ("Your next streams", "Next: {next}. {later}", ("next", "when", "later", "week", "user")),
+    "schedule_vacation": ("You're on vacation", "On vacation, back on {back}!", ("back", "next", "user")),
+    "schedule_none": ("Nothing planned", "There's no stream planned yet. Follow to see when I'm live!", ("user",)),
+    "schedule_failed": FAILED,
     "followage_done": ("They follow", "{target} has followed for {time}, since {date}.", ("target", "time", "date", "user")),
     "followage_none": ("They don't follow", "{target} doesn't follow the channel yet.", ("target", "user")),
     "followage_own": ("It's you", "{target} is the one who's streaming!", ("target", "user")),
@@ -193,7 +198,9 @@ ABOUT = {"command": "the command that they typed", "user": "who typed it", "why"
          "position": "such as “, mid”, or nothing", "level": "their mastery with them", "points": "their mastery points",
          "champions": "such as “Ahri (12) and Zed (7)”", "kda": "kills, deaths and assists",
          "volume": "how loud, such as 40", "most": "the most they can set", "quote": "what was said", "by": "who added it", "song": "what's playing",
-         "answers": "such as “1 Yes, 2 No”"}
+         "answers": "such as “1 Yes, 2 No”", "next": "such as “Wednesday 20:00 – League of Legends”", "when": "such as “in 2 days”",
+         "later": "such as “Then Sunday 15:00 – Music. Friday is off this week.”", "week": "the streams of the coming 7 days",
+         "back": "when your vacation ends, such as “6 January”"}
 ABOUT_OF = {"quote_done": {"number": "its number", "game": "the game that was on"}, "quote_added": {"number": "its number"}, "quote_deleted": {"number": "its number"},
             "ask_done": {"number": "its place in the list", "text": "the question"}, "so_done": {"game": "what they streamed last", "link": "the link of their channel"},
             "so_nogame": {"link": "the link of their channel"},
@@ -204,7 +211,9 @@ EXAMPLE = {"command": "!socials", "why": "!sr is a command already: requests a s
            "title": "Chill evening with music", "game": "Minecraft", "text": "will we win?", "uptime": "2 hours and 5 minutes",
            "time": "2 years and 3 months", "date": "5 March 2024", "number": "4", "dice": "1d6", "target": "Ann", "player": "PixelFox#EUW", "rank": "Gold II", "lp": "64", "wins": "41",
            "losses": "38", "server": "Europe West", "champion": "Ahri", "position": ", mid", "level": "12", "points": "148,320",
-           "champions": "Ahri (12), Thresh (9) and Zed (7)", "kda": "7 / 2 / 11", "volume": "40", "most": "70", "quote": "Who put a wall there?", "by": "Zed", "song": "Gourmet Race by Jun Ishikawa", "answers": "1 Yes!, 2 Never"}
+           "champions": "Ahri (12), Thresh (9) and Zed (7)", "kda": "7 / 2 / 11", "volume": "40", "most": "70", "quote": "Who put a wall there?", "by": "Zed", "song": "Gourmet Race by Jun Ishikawa", "answers": "1 Yes!, 2 Never",
+           "next": "Wednesday 20:00 – League of Legends", "when": "in 2 days", "later": "Then Sunday 15:00 – Music. Friday is off this week.",
+           "week": "Wed 20:00 League of Legends · Sun 15:00 Music", "back": "6 January"}
 EXAMPLES = {"quote_done": {"number": "25", "game": "Mario Kart World", "date": "14 December"}, "quote_added": {"number": "27"}, "quote_deleted": {"number": "27"},
             "quote_missing": {"text": "“mouse”"}, "ask_done": {"number": "3"}, "so_done": {"link": "twitch.tv/ann", "game": "Celeste"}, "so_nogame": {"link": "twitch.tv/ann"},
             "mastery_which": {"text": "Zedd"}, **{f"{key}_wrong": {"why": "Type two answers or more."} for key in ("poll", "predict")},

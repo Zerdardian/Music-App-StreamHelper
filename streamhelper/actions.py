@@ -179,6 +179,7 @@ class Run:
             **{str(n): words[n - 1] if n <= len(words) else "" for n in range(1, 10)},
             "obs.scene": self._scene, "obs.live": lambda: "yes" if plugin.live else "no", "var.*": plugin.variables.get,
             "last.*": plugin.alert_list.last, "lol.*": plugin.league.word,
+            **{f"schedule.{key}": (lambda key=key: plugin.schedule.word("schedule." + key)) for key in ("next", "when", "week", "back")},
             "did": lambda: "yes" if self.did else "no",
             **(values or {})}
 

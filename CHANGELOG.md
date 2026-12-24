@@ -2,6 +2,18 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.8.0** (2026-12-25)
+- Your stream schedule: Settings › Schedule shows your week as Twitch has it, and changes it there: Add a stream…, Change…,
+  Not this week (skips the next one of a weekly stream, with Undo) and Remove, and a vacation from one day to another. Twitch
+  allows weekly streams for everybody; one that isn't weekly, and moving a stream to another time, only for partners and
+  affiliates, so a weekly stream that gets another day or time is taken off and put back. Times are in your own time zone.
+  Changing it needs one more permission of Twitch (Allow… on the page); reading it doesn't. Needs the plugin Twitch 1.11.0.
+- !schedule tells chat when you stream next (and what's off this week, or that you're on vacation), with its own texts under
+  Commands. {schedule.next}, {schedule.when}, {schedule.week} and {schedule.back} work in every text, also in timers and the live
+  message on Discord.
+- The week on Discord: once a week, on the day and time you choose, a message with your streams of the coming 7 days. With the
+  webhook of the live message, or another one (such as for a #schedule channel), with the same name and picture if you like.
+
 **1.7.0** (2026-12-24)
 - Emote wall: the combo goes in a corner (Chat › Emote wall › Where: bottom left as standard), and with “Count up while more
   join” it stays while viewers keep using the emote: each one adds one, and it ends when nobody joined for your “Within”

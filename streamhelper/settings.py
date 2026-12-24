@@ -187,6 +187,8 @@ class SettingsPages:
                 self.twitch.shown(TWITCH.index(index))
             if index in (LEAGUE_PAGE, PARTS.index("Settings › League in OBS")):
                 self.all.shown()
+            elif index == PARTS.index("Settings › Schedule"):
+                self.all.schedule_shown()
             elif index == READ_PAGE:
                 self.chat.reading_shown()
             elif index == MOD_PAGE:

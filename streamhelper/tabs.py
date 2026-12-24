@@ -10,7 +10,7 @@ SONGS = ("Requests", "History", "On stream", "Rules", "Who can request", "Blocke
 PARTS = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Credits", *(f"Chat › {name}" for name in CHAT_TABS), "Moderation",
          *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
          "Settings › Discord", "Settings › Microphone", "Settings › League of Legends", "Settings › League in OBS",
-         "Settings › League alerts")
+         "Settings › League alerts", "Settings › Schedule")
 # Each page: its tabs, each with its parts (one page with one tab has no tabs on top).
 GROUPS = (
     ("Overview", (("Overview", ("Overview",)),)),
@@ -23,7 +23,7 @@ GROUPS = (
                ("Rules", ("Songs › Rules", "Songs › Who can request", "Songs › Blocked")), ("Texts", ("Songs › Questions", "Songs › Messages")))),
     ("League", (("Account", ("Settings › League of Legends",)), ("In OBS", ("Settings › League in OBS",)), ("Alerts", ("Settings › League alerts",)))),
     ("Settings", (("General", ("Settings › General", "Settings › Stream together")), ("Connection", ("Settings › Connection",)),
-                  ("Discord", ("Settings › Discord",)), ("Microphone", ("Settings › Microphone",)))),
+                  ("Discord", ("Settings › Discord",)), ("Microphone", ("Settings › Microphone",)), ("Schedule", ("Settings › Schedule",)))),
 )
 PAGES = tuple(name for name, _ in GROUPS)
 WHERE = {PARTS.index(part): (group, tab) for group, (_, tabs) in enumerate(GROUPS) for tab, parts in tabs for part in parts}

@@ -9,7 +9,7 @@ from . import streamdeck
 from .leaguepage import LeaguePage
 from .rewardpage import ForAll
 
-TABS = ("General", "Stream together", "Discord", "Microphone", "League of Legends", "League in OBS")
+TABS = ("General", "Stream together", "Discord", "Microphone", "League of Legends", "League in OBS", "Schedule")
 APART = (2, 3, 5, 10, 15, 20, 30)
 HALF = 290                      # pixels of text in a column
 ALERTS = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…”, for after it"),
@@ -32,6 +32,8 @@ class AllSettings:
         self.discord = DiscordPage(pages, self.frames["Discord"])
         from .micpage import MicPage
         self.micpage = MicPage(pages, self.frames["Microphone"])
+        from .schedulepage import SchedulePage
+        self.schedule = SchedulePage(pages, self.frames["Schedule"])
 
     def show(self, name):
         """Go to one of its pages."""
@@ -40,6 +42,9 @@ class AllSettings:
     def shown(self):
         """The page League of Legends is shown."""
         self.league.shown()
+
+    def schedule_shown(self):
+        self.schedule.shown()
 
     # ------------------------------------------------------------ General
     def _general(self, page):

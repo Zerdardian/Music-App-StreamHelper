@@ -8,7 +8,9 @@ LONGEST = 450                   # of one text: Twitch takes 500 characters
 MOST = 50                       # texts of which one is picked
 ALWAYS = [("count", "the counter"), ("random", "1 to 100, or {random:1-6}, {random:yes|no}"), ("song", "what's playing"),
           ("game", "the game of your stream"), ("uptime", "how long you've been live"), ("request", "how to request a song, such as !sr"),
-          ("quote", "one of your quotes")]
+          ("quote", "one of your quotes"), ("schedule.next", "your next stream, such as “Wednesday 20:00 – League of Legends”"),
+          ("schedule.when", "when your next stream is, such as “in 2 days”"), ("schedule.week", "your streams of the coming 7 days"),
+          ("schedule.back", "when your vacation ends, or nothing")]
 VIEWER = [("user", "who typed it"), ("target", "the name after it, or who typed it"), ("text", "all they typed after it"),
           ("1", "the 1st word after it; {2} the 2nd, and so on"), ("their_game", "what {target} streamed last"),
           ("their_link", "the channel of {target}")]
