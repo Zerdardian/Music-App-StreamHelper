@@ -189,6 +189,8 @@ class SettingsPages:
                 self.all.shown()
             elif index == PARTS.index("Settings › Schedule"):
                 self.all.schedule_shown()
+            elif index == PARTS.index("Settings › Patch notes"):
+                self.all.patch_notes_shown()
             elif index == READ_PAGE:
                 self.chat.reading_shown()
             elif index == MOD_PAGE:

@@ -1,5 +1,5 @@
 """The pages of Settings (under Settings in the sidebar): General (what's about all commands, timers, alerts and events together),
-Stream together, Discord (discordpage.py), Microphone (micpage.py) and League of Legends."""
+Stream together, Discord (discordpage.py), Patch notes (patchnotespage.py), Microphone (micpage.py) and League of Legends."""
 
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -9,7 +9,7 @@ from . import streamdeck
 from .leaguepage import LeaguePage
 from .rewardpage import ForAll
 
-TABS = ("General", "Stream together", "Discord", "Microphone", "League of Legends", "League in OBS", "Schedule")
+TABS = ("General", "Stream together", "Discord", "Microphone", "League of Legends", "League in OBS", "Schedule", "Patch notes")
 APART = (2, 3, 5, 10, 15, 20, 30)
 HALF = 290                      # pixels of text in a column
 ALERTS = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…”, for after it"),
@@ -34,6 +34,8 @@ class AllSettings:
         self.micpage = MicPage(pages, self.frames["Microphone"])
         from .schedulepage import SchedulePage
         self.schedule = SchedulePage(pages, self.frames["Schedule"])
+        from .patchnotespage import PatchNotesPage
+        self.patch_notes = PatchNotesPage(pages, self.frames["Patch notes"])
 
     def show(self, name):
         """Go to one of its pages."""
@@ -45,6 +47,9 @@ class AllSettings:
 
     def schedule_shown(self):
         self.schedule.shown()
+
+    def patch_notes_shown(self):
+        self.patch_notes.shown()
 
     # ------------------------------------------------------------ General
     def _general(self, page):

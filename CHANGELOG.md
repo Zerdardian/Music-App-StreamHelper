@@ -2,6 +2,16 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.9.0** (2026-12-25)
+- Patch notes on Discord (Settings › Patch notes): new, removed and changed sounds (of Sound effects), chat commands, and rewards
+  and Power-ups collect in a list by themselves. Nothing is posted until you press “Post patch notes”; then it goes to Discord as
+  one message, in parts for sounds, commands and rewards, and the list starts again.
+- Changes are combined, not counted one by one: one that's added and removed again before you post isn't in it, two renames are
+  one line, and what you changed back is left out. Change the words of a line (✎), leave one out (✕), or add lines of your own.
+- It has a webhook of its own, so it can go to another channel than the live message; kept encrypted on this PC, like that one.
+  Choose its title ({date}, {channel}) and what's collected.
+- “Post patch notes” is also a key for the Stream Deck (Plugin Action).
+
 **1.8.0** (2026-12-25)
 - Your stream schedule: Settings › Schedule shows your week as Twitch has it, and changes it there: Add a stream…, Change…,
   Not this week (skips the next one of a weekly stream, with Undo) and Remove, and a vacation from one day to another. Twitch

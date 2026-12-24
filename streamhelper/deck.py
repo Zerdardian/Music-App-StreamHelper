@@ -16,7 +16,7 @@ from .moderation import SHIELD
 ACTS = ("key", "command", "shield", "skipread", "stopread", "pause", "snooze", "ad", "marker", "reward", "timer", "replay",
         "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "requests", "here")
 REMOTE_KEYS = {"skipread": "Skip what is read", "stopread": "Stop all reading", "pause": "Pause everything (commands, timers, rewards)",
-               "snooze": "Snooze the next ad", "shield": "Shield"}
+               "snooze": "Snooze the next ad", "shield": "Shield", "patchnotes": "Post patch notes"}
 HERE = 15 * 60          # seconds: a key the Stream Deck showed this long ago still counts (see wants())
 CHAT, EVENTS = 40, 30   # how many the dials can turn through
 AD_SECONDS = (30, 60, 90, 120, 150, 180)
@@ -146,6 +146,10 @@ class Deck:
             return self._ad({"how": "snooze"})
         elif key == "shield":
             return self._shield({})
+        elif key == "patchnotes":
+            plugin.patch_notes.post(lambda problem, count: setattr(self, "told", (
+                "Nothing new" if problem.startswith("There's nothing") else "No webhook" if problem.startswith("Paste") else
+                "Not posted" if problem else f"Posted {count}", time.time() + 4)))
         else:
             return {"ok": False, "error": "that isn't something it can do"}
         return {"ok": True}

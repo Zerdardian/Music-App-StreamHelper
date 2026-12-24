@@ -52,6 +52,7 @@ from .ours import OurCommands
 from .readaloud import ReadAloud
 from .discord import Discord
 from .schedule import Schedule
+from .patchnotes import PatchNotes
 from .songplay import SongPlayer
 from .streamlog import StreamLog
 from .credits import Credits
@@ -117,6 +118,7 @@ DEFAULTS = {
     "wall": {},                 # the emote wall: what's different from RULES in wall.py
     "discord": {},              # live on Discord: what's different from RULES in discord.py
     "schedule": {},             # the stream schedule: what's different from RULES in schedule.py
+    "patch_notes": {},          # what changed, for Discord: see patchnotes.py
     "duck": {},                 # the music softer while you talk: what's different from RULES in duck.py
     "count_viewers": True,      # see viewers.py
     "quotes": [],               # see quotes.py
@@ -138,7 +140,7 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
-                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "schedule": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "schedule": {}, "patch_notes": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -155,6 +157,7 @@ class StreamHelper:
         self.wall = Wall(self)
         self.discord = Discord(self)
         self.schedule = Schedule(self)
+        self.patch_notes = PatchNotes(self)
         self.song_player = SongPlayer(self)
         self.stream_log = StreamLog(self)
         self.credits = Credits(self)
@@ -558,6 +561,8 @@ def activate(api):
     api.add_tool("Polls", _plugin.make_polls, key="polls")
     api.add_tool("Moderator", _plugin.make_tool)
     _plugin.questions.changed()
+    for wait in (5000, 30000):          # (where the patch notes start: once Sound effects and Twitch are there)
+        api.after(wait, _plugin.patch_notes.check)
     api.share("rising", _plugin.rewards_list.rising)
     api.add_remote(read=_plugin.remote_read, act=_plugin.remote_act, state=_plugin.remote_state)
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)
