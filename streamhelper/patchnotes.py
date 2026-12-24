@@ -7,7 +7,8 @@ changed back isn't there any more. The user can change the words of a line or le
 then, "text" or "off"}}: forgotten when that line's words aren't the same any more) and add lines of their own ("own").
 
 The settings are in "patch_notes": base ({part: {id: what it was}}, a part only once it could be read), since (when that was), edits,
-own, title, collect ({"sounds", "commands", "rewards"}: True/False), last ({"at", "count"} of the last post).
+own, title, collect ({"sounds", "commands", "rewards"}: True/False), last ({"at", "count"} of the last post), name (put on the webhook).
+The picture put on the webhook is kept as patchnotes_picture.png, only to show it.
 """
 
 import hashlib
@@ -68,6 +69,62 @@ class PatchNotes:
             self._link = link
             secret.save(self._file, link, self.api.log)
         return ""
+
+    # ------------------------------------------------------------ the webhook's own name and picture (Discord shows them with every post)
+    @property
+    def picture(self):
+        path = os.path.join(self.api.data_dir, "patchnotes_picture.png")
+        return path if os.path.exists(path) else ""
+
+    def set_look(self, name, picture, told):
+        """A name and (a file) a picture of its own. told(problem or "")."""
+        from .discord import _square_png
+        name = " ".join(name.split())[:80]
+        try:
+            png = _square_png(picture) if picture else b""
+        except OSError:
+            told("That picture can't be read.")
+            return
+        self._look(name, png, told)
+
+    def same_look(self, told):
+        """The name and picture of the live message (Settings › Discord)."""
+        discord = self.plugin.discord
+        png = b""
+        if discord.picture:
+            try:
+                with open(discord.picture, "rb") as f:
+                    png = f.read()
+            except OSError:
+                pass
+        name = discord.rule("name")
+        if not name and not png:
+            told("The live message has no name or picture of its own yet (Settings › Discord).")
+            return
+        self._look(name, png, told)
+
+    def _look(self, name, png, told):
+        link = self.link
+        if not link:
+            told(NOT_YET)
+            return
+        if not name and not png:
+            told("Type a name or choose a picture first.")
+            return
+
+        def work():
+            webhook.look(link, name, png)
+            if png:
+                os.makedirs(self.api.data_dir, exist_ok=True)
+                with open(os.path.join(self.api.data_dir, "patchnotes_picture.png"), "wb") as f:
+                    f.write(png)
+
+        def over(answer, error):
+            if error is None and name:
+                self.saved["name"] = name
+                self.plugin.save()
+            told(str(error) if error else "")
+        self.api.run_in_background(work, over)
 
     # ------------------------------------------------------------ how everything is now
     def now(self):

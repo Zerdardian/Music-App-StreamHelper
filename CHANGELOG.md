@@ -10,6 +10,7 @@ What's new in the Stream helper plugin for Music Player, newest first.
   one line, and what you changed back is left out. Change the words of a line (✎), leave one out (✕), or add lines of your own.
 - It has a webhook of its own, so it can go to another channel than the live message; kept encrypted on this PC, like that one.
   Choose its title ({date}, {channel}) and what's collected.
+- Its name and picture on Discord: choose your own, or “Same as the live message” to use those of Settings › Discord.
 - “Post patch notes” is also a key for the Stream Deck (Plugin Action).
 
 **1.8.0** (2026-12-25)
