@@ -2,6 +2,17 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.14.0** (2026-12-25)
+- A hype train (Alerts › A hype train, needs Twitch 1.12.0 and OBS overlay 1.12.0): tabs for when it begins, each new level, the
+  end and a new record, each with its own alert (text, sound, variation) and chat texts (one at random or all; a level can have its
+  own text). A bar at the top of your alert source while it runs: the level, how far to the next one, the time left and the top
+  two; at the end what it reached and who helped. The music goes up 10% while it runs (back afterwards, unless you changed it).
+- Your record: Twitch's all-time high when a train begins, or kept from the trains Stream helper sees (Set it myself…, Reset…);
+  “NEW RECORD!” when a train passes it, and 🏆 record on the bar.
+- Words {hype.level} {hype.percent} {hype.time} {hype.top} {hype.people} {hype.bits} {hype.subs} {hype.record} {hype.record_date}
+  {hype.is_record}. Each moment is a line in the event list (Replay works). “Try a hype train” plays a made-up one up to the level
+  you pick, without chat and without touching the record: for before you're an affiliate.
+
 **1.13.0** (2026-12-25)
 - Ready to go live? Before a stream, one check shows what isn't ready, with a button to fix each: OBS connected (and its scene),
   the sources of OBS overlay that were open last stream, the Twitch login and its permissions, the title and game (marked when

@@ -336,6 +336,12 @@ class Alerts:
         run.league = True
         run.start()
 
+    def queue_own(self, about):
+        """An alert that isn't one of KINDS (a hype train, see hype.py): it waits for its turn like the others."""
+        if len(self.waiting) < MOST_WAITING:
+            self.waiting.append(about)
+        self._next()
+
     def again(self, about):
         """From the list of events: once more, also if it's off."""
         if len(self.waiting) < MOST_WAITING:
@@ -376,9 +382,16 @@ class Alerts:
         if self.rule("hold_break") and (self.api.on_break is not None or self.api.starting_soon is not None):
             return                      # (look_again tries again)
         if self.rule("one_by_one"):
-            self.waiting.sort(key=lambda a: (BIGGEST_FIRST[a["kind"]], a.get(AMOUNT.get(key_of(a), ""), 0)), reverse=True)
+            self.waiting.sort(key=lambda a: (BIGGEST_FIRST.get(a["kind"], 6), a.get(AMOUNT.get(key_of(a), ""), 0)), reverse=True)
         about = self.waiting.pop(0)
         self._busy = self.rule("one_by_one")
+        if about["kind"] == "hype":
+            seconds = self.plugin.hype.show(about)
+            if self._busy:
+                self.api.after(int((seconds + GAP) * 1000), self._done)
+            else:
+                self._next()
+            return
         self.show(about, self.get(key_of(about)), queued=self._busy)
         if not self.rule("one_by_one"):
             self._next()

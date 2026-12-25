@@ -52,6 +52,7 @@ class AlertsPage:
         self.rows = {}
         for n, kind in enumerate((kind for kind in KINDS if kind not in LOL), 1):
             self.rows[kind] = self._row(table, n, kind)
+        self._hype_row(table, len(self.rows) + 1)
         # League of Legends: a page of its own (Settings › League alerts), with a source of its own in OBS
         self.lol = lol_page
         self._source_box(lol_page, lambda: self.plugin.obs_league_alerts,
@@ -117,6 +118,35 @@ class AlertsPage:
         sound.grid(row=n, column=4, padx=(0, 8))
         ttk.Button(table, text="Try", takefocus=0, width=5, command=lambda: self.try_it(kind)).grid(row=n, column=5)
         return {"on": on, "under": under, "look": look, "text": text, "sound": sound, "stripe": stripe}
+
+    def _hype_row(self, table, n):
+        """A hype train: its own window (hypepage.py)."""
+        c, hype = self.colors, self.plugin.hype
+        self.hype_on = tk.BooleanVar(self.win, hype.rule("on"))
+        self.hype_stripe = tk.Frame(table, bg=YELLOW, width=3)
+        self.hype_stripe.grid(row=n, column=0, sticky="nsw", pady=3)
+        ttk.Checkbutton(table, variable=self.hype_on, takefocus=0, command=lambda: hype.change(on=self.hype_on.get())).grid(
+            row=n, column=0, padx=(10, 4))
+        name = tk.Frame(table, bg=c["BG"], cursor="hand2")
+        name.grid(row=n, column=1, sticky="w", padx=(0, 12))
+        title = tk.Label(name, text="A hype train", bg=c["BG"], fg=c["FG"], font=("Segoe UI", 10), cursor="hand2")
+        title.pack(anchor="w")
+        self.hype_under = tk.Label(name, bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 8), cursor="hand2")
+        self.hype_under.pack(anchor="w")
+        label = tk.Label(table, text="Begins, each level, the end and your record, with the bar in OBS. Click its name.", bg=c["BG"],
+                         fg=c["MUTED"], font=("Segoe UI", 9), cursor="hand2")
+        label.grid(row=n, column=2, columnspan=3, sticky="w")
+        for widget in (name, title, self.hype_under, label):
+            widget.bind("<Button-1>", lambda e: self.open_hype())
+        ttk.Button(table, text="Try", takefocus=0, width=5, command=self.try_hype).grid(row=n, column=5)
+
+    def open_hype(self):
+        from .hypepage import HypeWindow
+        HypeWindow(self.plugin)
+
+    def try_hype(self):
+        self.told.configure(text="")
+        self.plugin.hype.try_it(told=lambda text: self.told.configure(text=text))
 
     @staticmethod
     def _unknown_sound(value):
@@ -206,6 +236,11 @@ class AlertsPage:
             self.needs.pack(fill="x", pady=(0, 10), before=self.needs.master.winfo_children()[1])
         else:
             self.needs.pack_forget()
+        hype = self.plugin.hype
+        self.hype_on.set(hype.rule("on"))
+        self.hype_stripe.configure(bg=YELLOW if hype.rule("on") else self.colors["PANEL"])
+        best = hype.best["level"]
+        self.hype_under.configure(text=(hype.missing() if hype.rule("on") else "") or ("🏆 record: level " + str(best) if best else "no record yet"))
         focused = self.win.focus_get()
         for kind, row in self.rows.items():
             one = alerts.get(kind)

@@ -31,8 +31,9 @@ FIRST = [("days", "how many days they were away")]     # (a first-time chatter, 
 LOL = ("player", "rank", "lp", "champion", "kda", "mastery", "time", "wins", "losses", "match", "kills", "deaths", "assists", "victim", "killer",
        "streak", "objective", "result")        # {lol.…}: see league.py
 LAST = ("follower", "sub", "gift", "raid", "bits_amount", "bits")      # {last.…}: see alerts.py
-FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30}|last\.(?:%s)|lol\.(?:%s))\}" % ("|".join(
-    re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS + ALERT + MODERATION + POLL + ADS[1:] + LIVE + FIRST), "|".join(LAST), "|".join(LOL)), re.I)
+HYPE = ("level", "percent", "time", "top", "people", "bits", "subs", "record_date", "record", "is_record")     # {hype.…}: see hype.py
+FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30}|last\.(?:%s)|lol\.(?:%s)|hype\.(?:%s))\}" % ("|".join(
+    re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS + ALERT + MODERATION + POLL + ADS[1:] + LIVE + FIRST), "|".join(LAST), "|".join(LOL), "|".join(HYPE)), re.I)
 ABOUT_THEM = ("{their_game}", "{their_link}")       # Twitch has to be asked for these
 
 

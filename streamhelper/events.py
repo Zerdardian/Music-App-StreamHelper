@@ -9,9 +9,9 @@ import time
 
 KEEP = 500
 LABELS = {"follow": "Follow", "sub": "Sub", "gift": "Gift", "raid": "Raid", "bits": "Bits", "goal": "Goal", "reward": "Reward",
-          "sound": "Sound", "command": "Command", "lol": "League"}
+          "sound": "Sound", "command": "Command", "lol": "League", "hype": "Hype"}
 COLORS = {"follow": "#57c98a", "sub": "#f2b84b", "gift": "#b07cff", "raid": "#ff8a5b", "bits": "#5bc8ff", "goal": "#f2b84b",
-          "reward": "#5b9bff", "sound": "#ff6ba9", "command": "#9aa3b2", "lol": "#c8a040"}
+          "reward": "#5b9bff", "sound": "#ff6ba9", "command": "#9aa3b2", "lol": "#c8a040", "hype": "#ff7a45"}
 RULES = {"keep": True, "rewards": True, "commands": False, "obs_most": 5, "obs_look": "list", "obs_title": "Events"}
 OBS_MOST = (3, 5, 10)
 
