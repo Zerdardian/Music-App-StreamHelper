@@ -39,6 +39,18 @@ class CommandListPage:
         self.title.bind("<Return>", lambda e: self._keep_title())
         row = ttk.Frame(page)
         row.pack(fill="x", pady=(8, 0))
+        ttk.Label(row, text="Invite", width=10).pack(side="left")
+        self.invite = entry(c, row, self.list.rule("invite"), 30)
+        self.invite.pack(side="left", ipady=3)
+        self.invite.bind("<FocusOut>", lambda e: self._keep_invite())
+        self.invite.bind("<Return>", lambda e: self._keep_invite())
+        ttk.Label(page, style="Muted.TLabel", wraplength=WIDE, justify="left",
+                  text="Your invite link, for {link} in the answer of !commands: everybody can open it, also who isn't on your "
+                       "Discord yet. Make one that never expires (Invite People › Edit invite link). Without one, {link} is the "
+                       "link to the list, which only works for who's on your Discord already; {message} is always that one.").pack(
+            anchor="w", padx=(82, 0), pady=(4, 0))
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(8, 0))
         ttk.Label(row, text="Webhook", width=10).pack(side="left")
         self.hook = Choice(row, {False: "Same as the live message", True: "Another webhook…"}, self.list.rule("own_hook"), 24, self._hook_chosen)
         self.hook.pack(side="left")
@@ -107,6 +119,11 @@ class CommandListPage:
         if not self.alive():
             return
         posted = self.list.posted()
+        focus = self.win.focus_get()
+        for box, rule in ((self.title, "title"), (self.invite, "invite")):
+            if box is not focus and box.get() != self.list.rule(rule):
+                box.delete(0, "end")
+                box.insert(0, self.list.rule(rule))
         self.post_button.configure(text="Change it now" if posted else "Post it")
         for button in (self.again_button, self.open_button):
             button.pack_forget()
@@ -166,6 +183,13 @@ class CommandListPage:
         if title != self.list.rule("title"):
             self.list.change_rule("title", title)
 
+    def _keep_invite(self):
+        problem = self.list.set_invite(self.invite.get())
+        if not problem:
+            self.invite.delete(0, "end")
+            self.invite.insert(0, self.list.rule("invite"))
+        self.told.configure(text=problem or self._state())
+
     def _hook_chosen(self, keep=True):
         if keep:
             self.list.change_rule("own_hook", self.hook.value)
@@ -188,6 +212,7 @@ class CommandListPage:
 
     def _post(self, again):
         self._keep_title()
+        self._keep_invite()
         if self.hook.value:
             self._keep_link()
         self.told.configure(text="Sending…")

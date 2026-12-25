@@ -7,8 +7,9 @@ What's new in the Stream helper plugin for Music Player, newest first.
   League, and if you like those for mods), in one message, posted with the webhook of the live message or one of its own. When
   commands change, that same message changes by itself, so the channel doesn't fill up. A long list goes on in more messages;
   in a forum channel it starts a thread. Untick a command to leave it out.
-- !commands answers in chat with the link to that message. It's a new standard command (tab Stream), off until the list is on
-  Discord; if you made a !commands yourself, yours stays.
+- !commands answers in chat with your Discord invite link ({link}; paste it once on the tab, as a webhook can't make one), or,
+  without one, the link to the message ({message}, which only works for who's on your Discord already). It's a new standard
+  command (tab Stream), off until the list is on Discord; if you made a !commands yourself, yours stays.
 
 **1.11.1** (2026-12-25)
 - Right-click a command, timer or reward in its list: Turn off (or on), Change…, and Remove… (for your own). The sounds of Sound

@@ -3,7 +3,8 @@ message (or a few, if it's long) that the webhook posts once and then changes wh
 message. !commands sends viewers there (see streamcommands.py).
 
 settings["command_list"]: what's different from RULES: own_hook (its own webhook instead of the live message's), auto (change it on
-Discord by itself), mods (also the commands for mods), left_out (ids of commands that aren't in it), title, posted (see _posted).
+Discord by itself), mods (also the commands for mods), left_out (ids of commands that aren't in it), title, posted (see posted()),
+invite (the user's own invite link to their Discord: {link} of !commands, as a webhook can't make one).
 """
 
 import hashlib
@@ -15,7 +16,7 @@ from . import secret, webhook
 from .actions import texts
 from .commands import games
 
-RULES = {"own_hook": False, "auto": True, "mods": False, "left_out": [], "title": "Commands", "posted": {}}
+RULES = {"own_hook": False, "auto": True, "mods": False, "left_out": [], "title": "Commands", "posted": {}, "invite": ""}
 STEP = 30 * 1000                # ms between two looks: has the list changed?
 CARDS, CARD, MESSAGE = 10, 3800, 5800       # (Discord: 10 cards a message, 4096 characters in one, 6000 in a message)
 COLORS = {"own": 0x5B9BFF, "twitch": 0x57C98A, "soundeffects": 0xFF6BA9, "stream": 0x9B7FE0, "league": 0xC8A24B, "mods": 0xE0A030}
@@ -25,6 +26,7 @@ ORDER = tuple(NAMES)
 FOR_MODS = ("mods", "me")
 WHO = {"subs": "subs, VIPs and mods", "vips": "VIPs and mods"}
 WORD = re.compile(r"\{[^{}]*\}")
+INVITE = re.compile(r"(?:https?://)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/[\w-]+/?", re.I)
 
 
 def about_own(item):
@@ -70,6 +72,22 @@ class CommandList:
             self._link = link
             secret.save(self._file, link, self.api.log)
         return ""
+
+    def set_invite(self, link):
+        """Returns why it can't be this one, or ""."""
+        link = link.strip()
+        if link and not INVITE.fullmatch(link):
+            return "That's not an invite link: make one in Discord (Invite People › Edit invite link: Never expire), such as discord.gg/abc."
+        if link and not link.lower().startswith("http"):
+            link = "https://" + link
+        if link != self.rule("invite"):
+            self.change_rule("invite", link)
+        return ""
+
+    def words(self):
+        """For !commands: link (the invite, or else the message) and message (the list itself)."""
+        message = self.posted().get("link", "")
+        return {"link": self.rule("invite") or message, "message": message}
 
     def link(self):
         """The webhook that the list is posted with."""

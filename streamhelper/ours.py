@@ -158,7 +158,7 @@ TEXTS = {
     "schedule_vacation": ("You're on vacation", "On vacation, back on {back}!", ("back", "next", "user")),
     "schedule_none": ("Nothing planned", "There's no stream planned yet. Follow to see when I'm live!", ("user",)),
     "schedule_failed": FAILED,
-    "commands_done": ("The list", "All commands are on Discord: {link}", ("link", "user")),
+    "commands_done": ("The list", "All commands are on our Discord: {link}", ("link", "message", "user")),
     "commands_none": ("There's no list yet", "There's no list of commands yet.", ("user",)),
     "followage_done": ("They follow", "{target} has followed for {time}, since {date}.", ("target", "time", "date", "user")),
     "followage_none": ("They don't follow", "{target} doesn't follow the channel yet.", ("target", "user")),

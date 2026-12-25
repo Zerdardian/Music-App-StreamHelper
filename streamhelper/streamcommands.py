@@ -226,9 +226,9 @@ class StreamCommands:
             reply("offline")
 
     def _commands(self, rest, message, reply):
-        link = self.plugin.command_list.posted().get("link", "")
-        if link:
-            reply("done", True, link=link)
+        words = self.plugin.command_list.words()
+        if words["message"]:
+            reply("done", True, **words)
         else:
             reply("none", True)
 
