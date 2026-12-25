@@ -65,16 +65,20 @@ def _ask(link, body, method, kind="application/json"):
         with urllib.request.urlopen(asked, timeout=15) as answer:
             data = answer.read(1_000_000)
     except urllib.error.HTTPError as exc:
-        if exc.code == 400 and method == "POST":
+        said = {}
+        if exc.code == 400:
             try:
                 said = json.loads(exc.read(10_000) or b"{}")
             except (OSError, ValueError):
                 said = {}
-            if said.get("code") == 220001 or "thread_name" in str(said.get("message", "")):
+            if method == "POST" and (said.get("code") == 220001 or "thread_name" in str(said.get("message", ""))):
                 raise Forum("That webhook is in a forum channel: a post there starts a thread.") from None
+        why = f": {said.get('message')}" + (f" ({said.get('code')})" if said.get("code") else "") if isinstance(said, dict) and said.get("message") else ""
+        more = json.dumps(said.get("errors"))[:300] if isinstance(said, dict) and said.get("errors") else ""
         raise OSError("That webhook isn't there any more: make a new one." if exc.code in (401, 403) else
                       "That message isn't there any more." if exc.code == 404 and method == "PATCH" else
-                      "That webhook isn't there any more: make a new one." if exc.code == 404 else f"It didn't work (error {exc.code}).") from None
+                      "That webhook isn't there any more: make a new one." if exc.code == 404 else
+                      f"It didn't work (error {exc.code}{why})" + (f" {more}" if more else "") + ".") from None
     except ValueError:
         raise OSError("That link doesn't work.") from None
     except OSError:

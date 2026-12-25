@@ -46,6 +46,7 @@ class CommandList:
         self._file = os.path.join(self.api.data_dir, "command_list_webhook.bin")
         self._link = None
         self._busy = False
+        self._failed = ""               # (the list that couldn't be changed by itself: not again until it's another one)
         self.api.after(STEP, self._step)
 
     # ------------------------------------------------------------ the settings
@@ -163,6 +164,10 @@ class CommandList:
         posted = self.posted()
         return bool(posted) and posted.get("hash") != self._hash(self.bodies())
 
+    def failed(self):
+        """Did changing this list by itself not work? (Then it isn't tried again until the list is another one.)"""
+        return bool(self._failed) and self._failed == self._hash(self.bodies())
+
     def post(self, told, again=False):
         """Post the list, or change the one that's there. again: post a new one (the old one stays). told(problem or "")."""
         link = self.link()
@@ -181,6 +186,7 @@ class CommandList:
         def over(posted, error):
             self._busy = False
             if error is None:
+                self._failed = ""
                 first = not self.posted()
                 self.change_rule("posted", {**posted, "hash": self._hash(bodies), "hook": self._hash([link])})
                 self.api.log(f"the commands on Discord: {'posted' if not before else 'changed'}")
@@ -205,7 +211,9 @@ class CommandList:
                     kept.append(ids[n])
                     continue
                 except OSError as exc:
-                    if "isn't there any more" not in str(exc) or "webhook" in str(exc):
+                    gone = "isn't there any more" in str(exc) and "webhook" not in str(exc) or \
+                        any(code in str(exc) for code in ("(10003)", "(10008)"))     # (its thread, or the message, was taken away)
+                    if not gone:
                         raise
                     if n == 0:          # (the first was taken away on Discord: all of it anew)
                         return CommandList._send(link, bodies, {}, title)
@@ -235,8 +243,14 @@ class CommandList:
 
     def _step(self):
         self.api.after(STEP, self._step)
-        if self.rule("auto") and not self._busy and self.link() and self.changed_since():
-            self.post(lambda problem: problem and self.api.log(f"the commands on Discord weren't changed: {problem}"))
+        if self.rule("auto") and not self._busy and self.link() and self.changed_since() and self._hash(self.bodies()) != self._failed:
+            now = self._hash(self.bodies())
+
+            def told(problem):
+                if problem:
+                    self._failed = now
+                    self.api.log(f"the commands on Discord weren't changed: {problem}")
+            self.post(told)
 
     def same_look(self, told):
         """Put the name and picture of the live message (Settings › Discord) on the own webhook too."""

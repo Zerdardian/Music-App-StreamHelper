@@ -141,6 +141,8 @@ class CommandListPage:
             return "Paste the link of a webhook first (here, or in Settings › Discord)."
         if not posted:
             return "Not on Discord yet."
+        if self.list.changed_since() and self.list.failed():
+            return "On Discord, but it couldn't be changed by itself (see the log): press Change it now to try again."
         if self.list.changed_since():
             return "On Discord, but the commands changed since: " + ("it's changed within a minute." if self.list.rule("auto")
                                                                        else "press Change it now.")
