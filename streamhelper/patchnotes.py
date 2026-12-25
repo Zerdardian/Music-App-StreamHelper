@@ -29,12 +29,14 @@ TITLE = "Patch notes · {date}"
 PURPLE = 0x9B7FE0
 LONGEST = 3900                  # characters in one card (Discord takes 4096)
 NOT_YET = "Paste the link of a Discord webhook first."
-MARKS = re.compile(r"([\\*_~`|>])")
+MARKS = re.compile(r"([\\*_~`|])")
+CHANNEL = re.compile(r"(<#\d+>)")      # a link to a channel: Discord shows it as #name, and nobody is called
 
 
 def md(text):
-    """A name as it is, not as Discord's bold or strikethrough, and not calling anybody."""
-    return webhook.plain(MARKS.sub(r"\\\1", str(text)))
+    """A name as it is, not as Discord's bold or strikethrough or a quote, and not calling anybody. <#channel> stays a link."""
+    text = "".join(part if CHANNEL.fullmatch(part) else MARKS.sub(r"\\\1", part) for part in CHANNEL.split(str(text)))
+    return webhook.plain(re.sub(r"(?m)^(\s*)>", r"\1\\>", text))
 
 
 def price_of(one):
