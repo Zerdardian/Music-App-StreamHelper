@@ -58,8 +58,9 @@ def _with(link, path="", **query):
 
 
 def _ask(link, body, method, kind="application/json"):
-    data = body if isinstance(body, bytes) else json.dumps(body).encode()
-    asked = urllib.request.Request(link, data, {"Content-Type": kind, "User-Agent": "MusicPlayer/1"}, method=method)
+    data = None if body is None or body == b"" else body if isinstance(body, bytes) else json.dumps(body).encode()
+    asked = urllib.request.Request(link, data, {"Content-Type": kind, "User-Agent": "MusicPlayer/1"} if data is not None else
+                                   {"User-Agent": "MusicPlayer/1"}, method=method)
     try:
         with urllib.request.urlopen(asked, timeout=15) as answer:
             data = answer.read(1_000_000)
@@ -128,3 +129,13 @@ def in_thread(link, thread):
 def edit(link, message, body):
     """(In the background.) Change a message that this webhook sent."""
     _ask(_with(link, f"/messages/{message}"), body, "PATCH")
+
+
+def remove(link, message):
+    """(In the background.) Take away a message that this webhook sent."""
+    _ask(_with(link, f"/messages/{message}"), b"", "DELETE")
+
+
+def about(link):
+    """(In the background.) The webhook as Discord has it: {"guild_id", "channel_id", "name", …}."""
+    return _ask(link.partition("?")[0], None, "GET")

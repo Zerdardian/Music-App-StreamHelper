@@ -53,7 +53,8 @@ class StreamCommands:
                      "quote": lambda *asked: plugin.quotes.typed(*asked), "ask": lambda *asked: plugin.questions.typed(*asked),
                      "poll": lambda *asked: plugin.polls.typed_poll(*asked), "endpoll": lambda *asked: plugin.polls.typed_end(*asked),
                      "predict": lambda *asked: plugin.polls.typed_predict(*asked),
-                     "credits": lambda rest, message, reply: reply("off") if plugin.credits.roll() else reply("", True), "schedule": self._schedule}
+                     "credits": lambda rest, message, reply: reply("off") if plugin.credits.roll() else reply("", True), "schedule": self._schedule,
+                     "commands": self._commands}
 
     @property
     def channel(self):
@@ -223,6 +224,13 @@ class StreamCommands:
             reply("done", True, uptime=uptime(stream["began"]), game=stream["game"] or "something")
         else:
             reply("offline")
+
+    def _commands(self, rest, message, reply):
+        link = self.plugin.command_list.posted().get("link", "")
+        if link:
+            reply("done", True, link=link)
+        else:
+            reply("none", True)
 
     def _schedule(self, rest, message, reply):
         schedule = self.plugin.schedule

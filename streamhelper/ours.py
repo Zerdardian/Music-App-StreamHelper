@@ -37,7 +37,8 @@ STREAM = {"clip": ("!clip", "Makes a clip of your stream", "Make a clip", 30, Fa
           "ball": ("!8ball", "Answers a question", "Answer a question", 10, True),
           "quote": ("!quote", "Says something funny from before", "Say a quote", 10, False),
           "ask": ("!ask", "Puts a question in your list", "Ask you something", 5, True),
-          "schedule": ("!schedule", "Tells when you stream next", "When you stream next", 10, False)}
+          "schedule": ("!schedule", "Tells when you stream next", "When you stream next", 10, False),
+          "commands": ("!commands", "Sends viewers to the list on Discord", "The list of commands", 15, False)}
 SHOUT = {"so": ("!so", "Sends viewers to another streamer", "Give a shoutout", 0, False)}
 MUSIC = {"pause": ("!pause", "Pauses the music", "Pause the music", 0, False),
          "play": ("!play", "Plays the music again", "Play the music again", 0, False),
@@ -49,6 +50,7 @@ LEAGUE = {"rank": ("!rank", "League: a player's rank", "Tell the rank", 5, True)
           "today": ("!today", "League: wins this stream", "Tell what was won and lost", 10, False)}
 ALL = {**MOD, **SHOUT, **STREAM, **MUSIC, **LEAGUE}
 AT_FIRST = {key: "mods" for key in (*SHOUT, *MUSIC)}       # who can use it, if that isn't everyone
+OFF_AT_FIRST = {"commands"}                                 # (on once its list is on Discord: see first_list())
 MOST_VOLUME = 70                        # what mods can set at most
 FIRST_ALSO = {"rank": ["!elo"]}         # other names that they have at first
 # key: {a setting: (its text, its value at first)}
@@ -156,6 +158,8 @@ TEXTS = {
     "schedule_vacation": ("You're on vacation", "On vacation, back on {back}!", ("back", "next", "user")),
     "schedule_none": ("Nothing planned", "There's no stream planned yet. Follow to see when I'm live!", ("user",)),
     "schedule_failed": FAILED,
+    "commands_done": ("The list", "All commands are on Discord: {link}", ("link", "user")),
+    "commands_none": ("There's no list yet", "There's no list of commands yet.", ("user",)),
     "followage_done": ("They follow", "{target} has followed for {time}, since {date}.", ("target", "time", "date", "user")),
     "followage_none": ("They don't follow", "{target} doesn't follow the channel yet.", ("target", "user")),
     "followage_own": ("It's you", "{target} is the one who's streaming!", ("target", "user")),
@@ -250,7 +254,12 @@ class OurCommands:
         return self._kept(key).get("name") or ALL[key][0]
 
     def is_on(self, key):
-        return self._kept(key).get("on", True)
+        return self._kept(key).get("on", key not in OFF_AT_FIRST)
+
+    def first_list(self):
+        """The list of commands is on Discord for the first time: !commands goes on, unless it was turned off or on before."""
+        if "on" not in self._kept("commands"):
+            self.change_standard("commands", on=True)
 
     def setting(self, key, name):
         return self._kept(key).get(name, TICKS.get(key, {}).get(name, ("", ""))[1])

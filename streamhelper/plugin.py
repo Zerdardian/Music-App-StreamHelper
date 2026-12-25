@@ -29,6 +29,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     rewardpage.py that last one, and the block with rewards that wait for the user
     screenshots.py  the screenshots that commands, rewards and the Stream Deck take in OBS: kept, posted, and the page Screenshots
                   (screenshotpage.py); cheese.py has the ready-made reward “Say cheese!”
+    commandlist.py  the list of commands on Discord, for !commands: the tab Commands › On Discord (commandlistpage.py)
     editor.py     the window to change a command or timer
     rewardeditor.py  and that for a reward
     table.py      the lists on those pages
@@ -56,6 +57,7 @@ from .discord import Discord
 from .schedule import Schedule
 from .screenshots import Screenshots
 from .patchnotes import PatchNotes
+from .commandlist import CommandList
 from .songplay import SongPlayer
 from .streamlog import StreamLog
 from .credits import Credits
@@ -164,6 +166,7 @@ class StreamHelper:
         self._slides = None             # OBS overlay's slideshow, as last told (see slides_changed)
         self.schedule = Schedule(self)
         self.patch_notes = PatchNotes(self)
+        self.command_list = CommandList(self)
         self.song_player = SongPlayer(self)
         self.stream_log = StreamLog(self)
         self.credits = Credits(self)
