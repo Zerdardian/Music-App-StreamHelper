@@ -10,6 +10,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
   newest first, with the tabs All, Follows, Subs, Bits, Raids and Rewards. Shoutout for a raid; Thank for a sub, gift or Bits says
   “Thank you {user}!” in chat (or your own text, “Thank text…”), then Thanked ✓; Done ✓ ticks off a reward (and back); ↻ shows its
   alert again.
+- Show ▾ in that dock hides kinds of events there (Follows, Subs and gifts, Bits, Raids, Rewards, Sounds, Commands, Hype trains,
+  Goals, League); the page Events keeps them all. Remembered (dock_hide).
 
 **1.15.0** (2026-12-25)
 - A command, reward or Power-up of Sound effects shows what it says in chat in its own window: the texts of its way (a chat

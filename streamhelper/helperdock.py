@@ -4,7 +4,8 @@ The page asks the player's remote control (as the Stream Deck does) and the play
 remote_act, with dock=helper):
   read(params)     the events as the page Events has them (events.shown, the newest first), each with its buttons; the thank
                    text. v: the version the dock has; the same: only {"same": True}.
-  act(params)      a button on event id: do=again (its alert once more), shoutout (a raid), thank (a sub, gift or Bits: the thank
+                   kinds: [kind, name, shown] for Show ▾.
+  act(params)      do=hide (kind, on: 1 hides it) for Show ▾. Or a button on event id: do=again (its alert once more), shoutout (a raid), thank (a sub, gift or Bits: the thank
                    text in chat), done (a reward: ticked off here, again to untick); do=thanktext (text) changes the thank text.
 """
 
@@ -18,6 +19,10 @@ from .eventpage import TAB_OF
 ROWS = 60                       # the newest ones that the dock gets
 THANK = "Thank you {user}!"
 THANKS = ("sub", "gift", "bits")
+KINDS = (("follow", "Follows"), ("sub", "Subs and gifts"), ("bits", "Bits"), ("raid", "Raids"), ("reward", "Rewards"),
+         ("sound", "Sounds (Sound effects)"), ("command", "Commands"), ("hype", "Hype trains"), ("goal", "Goals"),
+         ("lol", "League"))          # for Show ▾: what the dock hides is in the settings ("dock_hide"), the page Events keeps all
+SAME_AS = {"gift": "sub"}
 TOLD_FOR = 6                    # seconds that what happened stays in the dock
 
 
@@ -54,9 +59,16 @@ class HelperDock:
                 found[mark] = True
         return found
 
+    @property
+    def hidden(self):
+        return set(self.plugin.settings.get("dock_hide") or ())
+
     def read(self, params):
         told, at = self._told
-        found = {"connected": bool(self.plugin.connected), "events": [self._row(one) for one in self.events.shown[:ROWS]],
+        hidden = self.hidden
+        shown = [one for one in self.events.shown if SAME_AS.get(one["kind"], one["kind"]) not in hidden]
+        found = {"connected": bool(self.plugin.connected), "events": [self._row(one) for one in shown[:ROWS]],
+                 "kinds": [[kind, name, kind not in hidden] for kind, name in KINDS],
                  "thank": self.thank_text, "told": told if time.time() - at < TOLD_FOR else ""}
         version = f"{zlib.crc32(json.dumps(found, sort_keys=True).encode()):08x}"
         if params.get("v") == version:
@@ -69,6 +81,15 @@ class HelperDock:
             text = " ".join(str(params.get("text") or "").split())[:400]
             plugin.settings["dock_thank"] = "" if text == THANK else text
             plugin.save_soon()
+            return {"ok": True}
+        if do == "hide":
+            kind = str(params.get("kind") or "")
+            if kind not in dict(KINDS):
+                return {"ok": False, "error": "no such kind of event"}
+            hidden = self.hidden
+            (hidden.add if str(params.get("on")) in ("1", "true") else hidden.discard)(kind)
+            self.plugin.settings["dock_hide"] = sorted(hidden)
+            self.plugin.save_soon()
             return {"ok": True}
         one = next((one for one in self.events.all if str(one["id"]) == str(params.get("id"))), None)
         if one is None:
