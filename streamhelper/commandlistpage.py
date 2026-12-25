@@ -1,12 +1,13 @@
 """The tab Commands › On Discord: the list of commands on Discord (see commandlist.py): which webhook, its title, posting it, and
-which commands are in it."""
+which commands are in it. With "In a list of their own, with another webhook" the commands for mods get a second box (self.for_mods):
+its webhook, its title, posting it."""
 
 import time
 import tkinter as tk
 import webbrowser
 from tkinter import ttk
 
-from .commandlist import NAMES, ORDER
+from .commandlist import LIST, MODS, NAMES, ORDER
 from .editor import Choice
 from .textbox import entry
 
@@ -71,6 +72,39 @@ class CommandListPage:
         self.after_hook.pack(fill="x")
         self.auto = self._tick(self.after_hook, "Change it on Discord by itself when commands change (within a minute)", "auto")
         self.mods = self._tick(self.after_hook, "Also the commands for mods, in a group of their own", "mods")
+        self.apart_box = ttk.Frame(self.after_hook)
+        self.apart_box.pack(fill="x", padx=(22, 0))
+        self.apart = self._tick(self.apart_box, "In a list of their own, with another webhook (such as a channel only mods see)", "mods_hook")
+        self.for_mods = ttk.Frame(self.after_hook)
+        ttk.Label(self.for_mods, text="THE LIST FOR MODS", style="Section.TLabel").pack(anchor="w", pady=(16, 0))
+        line = ttk.Frame(self.for_mods)
+        line.pack(fill="x", pady=(8, 0))
+        ttk.Label(line, text="Title", width=10).pack(side="left")
+        self.mods_title = entry(c, line, self.list.rule("mods_title"), 30)
+        self.mods_title.pack(side="left", ipady=3)
+        self.mods_title.bind("<FocusOut>", lambda e: self._keep_title())
+        self.mods_title.bind("<Return>", lambda e: self._keep_title())
+        line = ttk.Frame(self.for_mods)
+        line.pack(fill="x", pady=(8, 0))
+        ttk.Label(line, text="Webhook", width=10).pack(side="left")
+        self.mods_link = entry(c, line, self.list.mods_link, 34)
+        self.mods_link.configure(show="•")
+        self.mods_link.pack(side="left", ipady=3)
+        self.mods_link.bind("<FocusOut>", lambda e: self._keep_mods_link())
+        self.mods_link.bind("<Return>", lambda e: self._keep_mods_link())
+        ttk.Button(line, text="Same name and picture", takefocus=0, command=lambda: self._same_look(MODS)).pack(side="left", padx=(8, 0))
+        ttk.Label(self.for_mods, style="Muted.TLabel", wraplength=WIDE, justify="left",
+                  text="The link of a webhook in a channel only mods see. Kept encrypted on this PC. The commands for mods are then "
+                       "only in this list, not in the one for everybody; !commands always sends to the one for everybody.").pack(
+            anchor="w", pady=(4, 0))
+        line = ttk.Frame(self.for_mods)
+        line.pack(fill="x", pady=(8, 0))
+        self.mods_post = ttk.Button(line, text="Post it", takefocus=0, command=lambda: self._post(False, MODS))
+        self.mods_post.pack(side="left")
+        self.mods_again = ttk.Button(line, text="Post a new one", takefocus=0, command=lambda: self._post(True, MODS))
+        self.mods_open = ttk.Button(line, text="Open it on Discord ↗", takefocus=0, command=lambda: self._open(MODS))
+        self.mods_told = ttk.Label(self.for_mods, style="Muted.TLabel", wraplength=WIDE, justify="left")
+        self.mods_told.pack(anchor="w", pady=(6, 0))
         row = ttk.Frame(self.after_hook)
         row.pack(fill="x", pady=(10, 0))
         self.post_button = ttk.Button(row, text="Post it", takefocus=0, command=lambda: self._post(False))
@@ -106,8 +140,9 @@ class CommandListPage:
 
     def _tick(self, parent, text, rule):
         var = tk.BooleanVar(self.win, self.list.rule(rule))
-        ttk.Checkbutton(parent, text=text, variable=var, takefocus=0,
-                        command=lambda: (self.list.change_rule(rule, bool(var.get())), self.refresh())).pack(anchor="w", pady=(8, 0))
+        var.widget = ttk.Checkbutton(parent, text=text, variable=var, takefocus=0,
+                                     command=lambda: (self.list.change_rule(rule, bool(var.get())), self.refresh()))
+        var.widget.pack(anchor="w", pady=(8, 0))
         return var
 
     def _wheel(self, event):
@@ -118,39 +153,53 @@ class CommandListPage:
     def refresh(self):
         if not self.alive():
             return
-        posted = self.list.posted()
         focus = self.win.focus_get()
-        for box, rule in ((self.title, "title"), (self.invite, "invite")):
+        for box, rule in ((self.title, "title"), (self.invite, "invite"), (self.mods_title, "mods_title")):
             if box is not focus and box.get() != self.list.rule(rule):
                 box.delete(0, "end")
                 box.insert(0, self.list.rule(rule))
-        self.post_button.configure(text="Change it now" if posted else "Post it")
-        for button in (self.again_button, self.open_button):
-            button.pack_forget()
-        if posted:
-            self.again_button.pack(side="left", padx=(8, 0))
-            if posted.get("link"):
-                self.open_button.pack(side="left", padx=(8, 0))
-        if not self.told.cget("text").endswith("…"):
-            self.told.configure(text=self._state())
+        for part, post, again, opening, told in ((LIST, self.post_button, self.again_button, self.open_button, self.told),
+                                                 (MODS, self.mods_post, self.mods_again, self.mods_open, self.mods_told)):
+            posted = self.list.posted(part)
+            post.configure(text="Change it now" if posted else "Post it")
+            for button in (again, opening):
+                button.pack_forget()
+            if posted:
+                again.pack(side="left", padx=(8, 0))
+                if posted.get("link"):
+                    opening.pack(side="left", padx=(8, 0))
+            if not told.cget("text").endswith("…"):
+                told.configure(text=self._state(part))
+        for var, rule in ((self.auto, "auto"), (self.mods, "mods"), (self.apart, "mods_hook")):
+            if var.get() != bool(self.list.rule(rule)):
+                var.set(bool(self.list.rule(rule)))
+        if self.list.rule("mods"):
+            self.apart_box.pack(fill="x", padx=(22, 0), after=self.mods.widget)
+        else:
+            self.apart_box.pack_forget()
+        if self.list.apart():
+            self.for_mods.pack(fill="x", after=self.told)
+        else:
+            self.for_mods.pack_forget()
         self._fill()
 
-    def _state(self):
-        posted = self.list.posted()
-        if not self.list.link():
-            return "Paste the link of a webhook first (here, or in Settings › Discord)."
+    def _state(self, part=LIST):
+        posted = self.list.posted(part)
+        if not self.list.link(part):
+            return "Paste the link of a webhook first (here, or in Settings › Discord)." if part == LIST else \
+                "Paste the link of a webhook for the mods' list first."
         if not posted:
             return "Not on Discord yet."
-        if self.list.changed_since() and self.list.failed():
+        if self.list.changed_since(part) and self.list.failed(part):
             return "On Discord, but it couldn't be changed by itself (see the log): press Change it now to try again."
-        if self.list.changed_since():
+        if self.list.changed_since(part):
             return "On Discord, but the commands changed since: " + ("it's changed within a minute." if self.list.rule("auto")
                                                                        else "press Change it now.")
         return "On Discord, up to date."
 
     def _fill(self):
         commands, left_out, mods = self.list.commands(), set(self.list.rule("left_out")), self.list.rule("mods")
-        shown = [(one, one[1] not in left_out) for one in commands]
+        shown = [(one, one[1] not in left_out) for one in commands] + [mods, self.list.apart()]
         if shown == self._shown:
             return
         self._shown = shown
@@ -162,7 +211,8 @@ class CommandListPage:
             if not them:
                 continue
             off = group == "mods" and not mods
-            tk.Label(self.inside, text=NAMES[group].upper() + ("  (not in it: see the tick above)" if off else ""), bg=c["BG"],
+            tk.Label(self.inside, text=NAMES[group].upper() + ("  (not in it: see the tick above)" if off else
+                                                             "  (in the list for mods)" if group == "mods" and self.list.apart() else ""), bg=c["BG"],
                      fg=c["MUTED"], font=("Segoe UI Semibold", 8)).pack(anchor="w", pady=(8, 2))
             for _, cid, name, about, note in them:
                 var = tk.BooleanVar(self.win, cid not in left_out)
@@ -178,12 +228,14 @@ class CommandListPage:
         left_out = [one for one in self.list.rule("left_out") if one != cid] + ([] if on else [cid])
         self.list.change_rule("left_out", left_out)
         self.told.configure(text=self._state())
+        self.mods_told.configure(text=self._state(MODS))
 
     # ------------------------------------------------------------ doing things
     def _keep_title(self):
-        title = " ".join(self.title.get().split())[:80]
-        if title != self.list.rule("title"):
-            self.list.change_rule("title", title)
+        for box, rule in ((self.title, "title"), (self.mods_title, "mods_title")):
+            title = " ".join(box.get().split())[:80]
+            if title != self.list.rule(rule):
+                self.list.change_rule(rule, title)
 
     def _keep_invite(self):
         problem = self.list.set_invite(self.invite.get())
@@ -207,26 +259,39 @@ class CommandListPage:
         problem = self.list.set_own_link(self.own_link.get())
         self.told.configure(text=problem or self._state())
 
-    def _same_look(self):
-        self._keep_link()
-        self.told.configure(text="Sending…")
-        self.list.same_look(lambda problem: self.alive() and self.told.configure(text=problem or "Done: the same name and picture."))
+    def _keep_mods_link(self):
+        problem = self.list.set_own_link(self.mods_link.get(), MODS)
+        self.mods_told.configure(text=problem or self._state(MODS))
+        return problem
 
-    def _post(self, again):
+    def _same_look(self, part=LIST):
+        label = self.mods_told if part == MODS else self.told
+        if part == MODS:
+            if self._keep_mods_link():
+                return
+        else:
+            self._keep_link()
+        label.configure(text="Sending…")
+        self.list.same_look(lambda problem: self.alive() and label.configure(text=problem or "Done: the same name and picture."), part)
+
+    def _post(self, again, part=LIST):
+        label = self.mods_told if part == MODS else self.told
         self._keep_title()
         self._keep_invite()
         if self.hook.value:
             self._keep_link()
-        self.told.configure(text="Sending…")
+        if part == MODS and self._keep_mods_link():
+            return
+        label.configure(text="Sending…")
 
         def told(problem):
             if self.alive():
-                self.told.configure(text=problem or ("Posted." if again else "Done: it's on Discord."))
+                label.configure(text=problem or ("Posted." if again else "Done: it's on Discord."))
                 self.refresh()
-                self.win.after(4000, lambda: self.alive() and self.told.configure(text=self._state()))
-        self.list.post(told, again)
+                self.win.after(4000, lambda: self.alive() and label.configure(text=self._state(part)))
+        self.list.post(told, again, part)
 
-    def _open(self):
-        link = self.list.posted().get("link", "")
+    def _open(self, part=LIST):
+        link = self.list.posted(part).get("link", "")
         if link:
             webbrowser.open(link)

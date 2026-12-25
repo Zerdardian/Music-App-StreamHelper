@@ -620,6 +620,7 @@ def activate(api):
                                  ("schedule_webhook.bin", "Discord: the webhook of the schedule", "Settings › Schedule"),
                                  ("patchnotes_webhook.bin", "Discord: the webhook of the patch notes", "Settings › Patch notes"),
                                  ("command_list_webhook.bin", "Discord: the webhook of the list of commands", "Commands › On Discord"),
+                                 ("command_list_mods_webhook.bin", "Discord: the webhook of the list of commands for mods", "Commands › On Discord"),
                                  ("riot.key", "Riot key (League of Legends)", "Settings › League of Legends")):
             api.add_secret(file, name, to(part))
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)

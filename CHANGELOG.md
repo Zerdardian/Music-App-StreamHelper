@@ -24,6 +24,9 @@ What's new in the Stream helper plugin for Music Player, newest first.
   one of their clips (most viewed, one of the 10 most viewed, newest, featured or of the game they played last; or only the
   clip). Cut off after 15 to 60 seconds if you like, waits for other alerts, the music softer. Also with a raid's shoutout
   and the Shoutout button in Events, each if you like; Try it with any channel's name.
+- The commands for mods can be a list of their own on Discord, with another webhook (Commands › On Discord › “In a list of their
+  own”), such as in a channel only mods see: its own title, kept up to date by itself like the other, and the mod commands are
+  then left out of the list for everybody. Its webhook link is kept encrypted and never in a backup.
 
 **1.13.0** (2026-12-25)
 - Ready to go live? Before a stream, one check shows what isn't ready, with a button to fix each: OBS connected (and its scene),
