@@ -2,7 +2,7 @@
 
 import time
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from .textbox import entry
 
@@ -22,7 +22,8 @@ class PatchNotesPage:
         self._last = None               # what the list showed the last time
         self._layout = []               # [(section, [line])] shown
         self._drag = self._target = None        # what's being dragged ("line" or "section", it), and where it would go
-        self._typing = self._entry = None       # the key of the line whose note is being typed, and its box
+        self._typing = self._entry = None       # what's being typed in the list: (what, key), see _type(); and its box
+        self._typing_y = 0
         self._bottom = 0
         self.chosen = ""                # a picture file chosen, not yet on the webhook
         self._face = None               # (the PhotoImage shown)
@@ -165,29 +166,43 @@ class PatchNotesPage:
         if width <= 10:
             return
         self._rows, y = [], 0
+        typing = self._typing or ("", None)
         most = max(10, (width - 150) // 7)
         cut = lambda text, n=most: text if len(text) <= n else text[:n - 1] + "…"
         right = lambda x, y, text, tag, key, size=10: c.create_text(x, y, text=text, anchor="center", fill=colors["MUTED"],
                                                                      font=("Segoe UI", size), tags=(tag, key))
+        hint = lambda y: c.create_text(width - 10, y, text="Enter: keep  ·  Esc: not", anchor="e", fill=colors["MUTED"], font=("Segoe UI", 8))
         anything = any(lines for _, lines in self._layout)
+        if typing[0] == "new_section":
+            middle = y + HEAD // 2 + 2
+            c.create_rectangle(0, y, width, y + HEAD, fill=colors["PANEL"], outline="")
+            self._box(30, middle, width - 30 - 150, HEAD - 4, "")
+            hint(middle)
+            self._rows.append((y, HEAD, "typing", None))
+            y += HEAD
         for section, lines in self._layout:
             mine = bool(section.get("mine"))
-            if not lines and not (mine and anything):
+            adding = typing[0] == "new_own" and section["id"] == "own"
+            if not lines and not adding and not (mine and anything):
                 continue
             middle = y + HEAD // 2 + 2
             c.create_rectangle(0, y, width, y + HEAD, fill=colors["PANEL"], outline="")
             c.create_text(8, middle, text="⋮⋮", anchor="w", fill=colors["MUTED"], font=("Segoe UI", 8))
-            name = self.notes.name_of(section)
-            if not mine and not section.get("name"):
-                name = name.split(" ", 1)[1]
-            c.create_text(30, middle, text=cut(name.upper(), most - 10), anchor="w", fill=colors["MUTED"], font=("Segoe UI Semibold", 8))
-            if mine:
-                c.create_text(width - 62, middle, text="your section", anchor="e", fill=colors["MUTED"], font=("Segoe UI", 8))
-                right(width - 16, middle, "✕", "drop", section["id"])
-            right(width - 40, middle, "✎", "rename", section["id"])
+            if typing == ("name", section["id"]):
+                self._box(30, middle, width - 30 - 150, HEAD - 4, self.notes.name_of(section))
+                hint(middle)
+            else:
+                name = self.notes.name_of(section)
+                if not mine and not section.get("name"):
+                    name = name.split(" ", 1)[1]
+                c.create_text(30, middle, text=cut(name.upper(), most - 10), anchor="w", fill=colors["MUTED"], font=("Segoe UI Semibold", 8))
+                if mine:
+                    c.create_text(width - 62, middle, text="your section", anchor="e", fill=colors["MUTED"], font=("Segoe UI", 8))
+                    right(width - 16, middle, "✕", "drop", section["id"])
+                right(width - 40, middle, "✎", "rename", section["id"])
             self._rows.append((y, HEAD, "section", section))
             y += HEAD
-            if not lines:
+            if not lines and not adding:
                 c.create_text(44, y + ROW // 2, text="Drag lines here", anchor="w", fill=colors["MUTED"], font=("Segoe UI", 9, "italic"))
                 self._rows.append((y, ROW, "empty", section))
                 y += ROW
@@ -201,27 +216,27 @@ class PatchNotesPage:
                 c.create_text(8, middle, text="⋮⋮", anchor="w", fill=colors["MUTED"], font=("Segoe UI", 8))
                 c.create_text(26, middle, text=mark, anchor="w", fill=colors["MUTED"] if off else color or colors["FG"],
                               font=("Segoe UI Semibold", 10))
-                c.create_text(44, middle, text=cut(text), anchor="w", fill=fg,
-                              font=("Segoe UI", 9, "overstrike") if off else ("Segoe UI", 9))
-                if not line["note"] and self._typing != key:
-                    right(width - 76, middle, "＋ Note", "note", key, 8)
-                if line["mine"] or line["sign"] == "own":
-                    c.create_text(width - 104, middle, text="your words" if line["mine"] else "your own", anchor="e",
-                                  fill=colors["MUTED"], font=("Segoe UI", 8))
-                right(width - 40, middle, "✎", "edit", key)
-                right(width - 16, middle, "↺" if off else "✕", "off", key)
+                if typing == ("words", key):
+                    self._box(44, middle, width - 44 - 150, ROW - 4, text)
+                    hint(middle)
+                else:
+                    c.create_text(44, middle, text=cut(text), anchor="w", fill=fg,
+                                  font=("Segoe UI", 9, "overstrike") if off else ("Segoe UI", 9))
+                    if not line["note"] and typing != ("note", key):
+                        right(width - 76, middle, "＋ Note", "note", key, 8)
+                    if line["mine"] or line["sign"] == "own":
+                        c.create_text(width - 104, middle, text="your words" if line["mine"] else "your own", anchor="e",
+                                      fill=colors["MUTED"], font=("Segoe UI", 8))
+                    right(width - 40, middle, "✎", "edit", key)
+                    right(width - 16, middle, "↺" if off else "✕", "off", key)
                 self._rows.append((y, ROW, "line", line))
                 y += ROW
-                if line["note"] or self._typing == key:
+                if line["note"] or typing == ("note", key):
                     middle = y + NOTE // 2
                     c.create_text(48, middle, text="↳", anchor="w", fill=colors["MUTED"], font=("Segoe UI", 9))
-                    if self._typing == key:
-                        self._entry = box = entry(self.colors, c, line["note"], 40)
-                        box.bind("<Return>", lambda e, k=key: self._noted(k))
-                        box.bind("<Escape>", lambda e: self._noted(None))
-                        box.bind("<FocusOut>", lambda e, k=key: self._noted(k))
-                        c.create_window(64, middle, window=box, anchor="w", width=width - 64 - 60, height=NOTE - 2)
-                        box.focus_set()
+                    if typing == ("note", key):
+                        self._box(64, middle, width - 64 - 150, NOTE - 2, line["note"])
+                        hint(middle)
                     else:
                         c.create_text(64, middle, text=cut(line["note"], most - 4), anchor="w", fill=colors["MUTED"],
                                       font=("Segoe UI", 9, "italic"))
@@ -229,12 +244,66 @@ class PatchNotesPage:
                         right(width - 16, middle, "✕", "unnote", key)
                     self._rows.append((y, NOTE, "note", line))
                     y += NOTE
-        if not anything:
+            if adding:
+                middle = y + ROW // 2
+                c.create_line(0, y, width, y, fill=colors["TRACK_BG"])
+                c.create_text(26, middle, text="•", anchor="w", fill=colors["FG"], font=("Segoe UI Semibold", 10))
+                self._box(44, middle, width - 44 - 150, ROW - 4, "")
+                hint(middle)
+                self._rows.append((y, ROW, "typing", None))
+                y += ROW
+        if not anything and typing[0] not in ("new_own", "new_section"):
             c.create_text(width // 2, y + 40, text="Nothing has changed since you last posted.\nNew, removed and changed sounds, commands and "
                           "rewards come here by themselves.", justify="center", fill=colors["MUTED"], font=("Segoe UI", 9))
             y += 80
         self._bottom = y
         c.configure(scrollregion=(0, 0, width, max(c.winfo_height(), y)))
+        if self._entry is not None:             # (where it's typed in is in sight)
+            top, bottom = self._typing_y - 30, self._typing_y + 30
+            shown = c.canvasy(0), c.canvasy(c.winfo_height())
+            if top < shown[0] or bottom > shown[1]:
+                c.yview_moveto(max(0, top) / max(1, y))
+
+    def _box(self, x, y, width, height, text):
+        """The box where it's typed, in the list (what for: self._typing)."""
+        self._entry = box = entry(self.colors, self.canvas, text, 40)
+        box.bind("<Return>", lambda e: self._typed(box, True))
+        box.bind("<KP_Enter>", lambda e: self._typed(box, True))
+        box.bind("<Escape>", lambda e: self._typed(box, False))
+        box.bind("<FocusOut>", lambda e: self._typed(box, True))
+        self.canvas.create_window(x, y, window=box, anchor="w", width=max(80, width), height=height)
+        self._typing_y = y
+        box.icursor("end")
+        box.focus_set()
+
+    def _type(self, what, key=None):
+        """Start typing: "note", "words" (of a line), "name" (of a section), "new_own" or "new_section"."""
+        if self._typing is not None and self._entry is not None:
+            self._typed(self._entry, True, redraw=False)
+        self._typing = (what, key)
+        self._draw()
+
+    def _typed(self, box, keep, redraw=True):
+        """Typing in that box is done: keep what's typed, or not."""
+        if self._typing is None or box is not self._entry:
+            return
+        (what, key), text = self._typing, box.get()
+        self._typing = None
+        if keep:
+            if what == "note":
+                self.notes.note(key, text)
+            elif what == "words" and key.startswith("own:"):
+                self.notes.change_own(key, text)
+            elif what == "words":
+                self.notes.edit(key, text=text)
+            elif what == "name":
+                self.notes.rename_section(key, text)
+            elif what == "new_own":
+                self.notes.add_own(text)
+            elif what == "new_section":
+                self.notes.add_section(text)
+        if redraw:
+            self.refresh()
 
     def _at(self, event):
         """(what's under the mouse: "drag", "edit", "off", "note", "unnote", "rename", "drop" or "", the row) or None."""
@@ -243,7 +312,10 @@ class PatchNotesPage:
         if row is None:
             return None
         width, kind = self.canvas.winfo_width(), row[2]
-        if kind == "empty":
+        if kind in ("empty", "typing"):
+            return "", row
+        if self._typing is not None and (self._typing[1] == (row[3]["id"] if kind == "section" else row[3]["key"])) and \
+                (kind, self._typing[0]) in (("section", "name"), ("line", "words"), ("note", "note")):
             return "", row
         if x < 22 and kind in ("line", "section"):
             return "drag", row
@@ -261,6 +333,9 @@ class PatchNotesPage:
 
     def _click(self, event):
         found = self._at(event)
+        if self._typing is not None and self._entry is not None:        # (a click elsewhere in the list: what's typed is kept)
+            self._typed(self._entry, True)
+            found = self._at(event)
         if not found or not found[0]:
             return
         what, (_y, _h, kind, data) = found
@@ -273,48 +348,24 @@ class PatchNotesPage:
                 if messagebox.askyesno("Remove the section", f"Remove “{self.notes.name_of(data)}”? Its lines go back to their own "
                                        "sections.", parent=self.win):
                     self.notes.remove_section(data["id"])
-            else:
-                mine = data.get("mine")
-                text = simpledialog.askstring("The section's name", "Its name, with an emoji if you like" +
-                                              ("" if mine else " (empty: as it was)") + ":", initialvalue=self.notes.name_of(data),
-                                              parent=self.win)
-                if text is not None:
-                    self.notes.rename_section(data["id"], text)
-            self.refresh()
-            return
-        key = data["key"]
-        if what in ("note", "unnote"):
-            if what == "unnote":
-                self.notes.note(key, "")
                 self.refresh()
             else:
-                self._typing = key
-                self._draw()
+                self._type("name", data["id"])
             return
-        if key.startswith("own:"):
-            if what == "off":
+        key = data["key"]
+        if what == "unnote":
+            self.notes.note(key, "")
+        elif what == "note":
+            self._type("note", key)
+            return
+        elif what == "off":
+            if key.startswith("own:"):
                 self.notes.change_own(key, "")
             else:
-                text = simpledialog.askstring("Your line", "Your own line (empty: remove it):", initialvalue=data["words"], parent=self.win)
-                if text is not None:
-                    self.notes.change_own(key, text)
-        elif what == "off":
-            self.notes.edit(key, off=not data["off"])
+                self.notes.edit(key, off=not data["off"])
         else:
-            plain = data["words"].replace("\\", "").replace("**", "")
-            text = simpledialog.askstring("Other words", "The words of this line (empty: as it was made):", initialvalue=plain, parent=self.win)
-            if text is not None:
-                self.notes.edit(key, text=text)
-        self.refresh()
-
-    def _noted(self, key):
-        """The note being typed is done (key None: not kept)."""
-        if self._typing is None:
+            self._type("words", key)
             return
-        typing, box = self._typing, self._entry
-        self._typing = None
-        if key is not None and box is not None and box.winfo_exists():
-            self.notes.note(typing, box.get())
         self.refresh()
 
     # ------------------------------------------------------------ moving lines and sections
@@ -332,7 +383,7 @@ class PatchNotesPage:
                 places.append((y + height, section["id"], 0))
             elif what == "line":
                 n += 1
-                bottom = y + height + (NOTE if data["note"] or self._typing == data["key"] else 0)
+                bottom = y + height + (NOTE if data["note"] or self._typing == ("note", data["key"]) else 0)
                 places.append((bottom, section["id"], n))
         if kind == "section":
             places.append((self._bottom, None, n))
@@ -387,16 +438,10 @@ class PatchNotesPage:
 
     # ------------------------------------------------------------ the buttons
     def _add_own(self):
-        text = simpledialog.askstring("A line of your own", "Such as a thank-you, or what's coming next:", parent=self.win)
-        if text:
-            self.notes.add_own(text)
-            self.refresh()
+        self._type("new_own")
 
     def _add_section(self):
-        text = simpledialog.askstring("A section of your own", "Its name, with an emoji if you like (such as 🆕 New this week). "
-                                      "Then drag lines into it.", parent=self.win)
-        if text and self.notes.add_section(text):
-            self.refresh()
+        self._type("new_section")
 
     def _standard(self):
         self.notes.standard_order()

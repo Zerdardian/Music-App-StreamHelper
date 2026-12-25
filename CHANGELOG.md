@@ -9,6 +9,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - What changes later goes in its own section, at the bottom, never into yours. A line that goes away takes its note with it;
   one that gets other words stays where you put it, with its note. Empty sections aren't posted, and your sections stay for
   the next list.
+- Everything is typed right in the list, without other windows: a line's words (✎), a note, a line of your own, and a
+  section's name, new or changed. Enter keeps it, Esc doesn't, and a click elsewhere in the list keeps it too.
 - A webhook of a forum channel works too: each post starts a thread of its own, named after the title, and a long list
   goes on in that thread.
 
