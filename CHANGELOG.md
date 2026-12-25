@@ -12,6 +12,10 @@ What's new in the Stream helper plugin for Music Player, newest first.
   alert again.
 - Show ▾ in that dock hides kinds of events there (Follows, Subs and gifts, Bits, Raids, Rewards, Sounds, Commands, Hype trains,
   Goals, League); the page Events keeps them all. Remembered (dock_hide).
+- The dock's tab Quick: buttons of your choice, as the keys of the Stream Deck do them: an ad (0:30 to 3:00), Snooze the ad, Marker,
+  Shield mode, Pause everything, Chat in OBS, skip or stop reading, the last alert again, the credits, song requests, a screenshot,
+  the virtual camera, “Ready to go live?”, the next clip, patch notes, your commands, and rewards and timers to turn on or off.
+  Change… sets which and in what order. Twitch is asked for what its ad and marker buttons need.
 
 **1.15.0** (2026-12-25)
 - A command, reward or Power-up of Sound effects shows what it says in chat in its own window: the texts of its way (a chat

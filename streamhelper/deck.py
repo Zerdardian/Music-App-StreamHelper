@@ -43,11 +43,13 @@ class Deck:
     def needs(self):
         """Permissions of Twitch for the keys that are there."""
         found = set()
-        if self.wants("ads") or self.wants("ads:run"):
+        quick = self.plugin.settings.get("dock_quick") or ()     # (the tab Quick of the Stream helper dock in OBS, helperdock.py)
+        run = self.wants("ads:run") or any(key.startswith("ad:") for key in quick)
+        if self.wants("ads") or run or "snooze" in quick:
             found |= {ADS, SNOOZE}
-        if self.wants("ads:run"):
+        if run:
             found.add(COMMERCIAL)
-        if self.wants("marker"):
+        if self.wants("marker") or "marker" in quick:
             found.add(TITLE)
         return found
 

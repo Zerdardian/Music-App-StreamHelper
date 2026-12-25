@@ -5,7 +5,10 @@ remote_act, with dock=helper):
   read(params)     the events as the page Events has them (events.shown, the newest first), each with its buttons; the thank
                    text. v: the version the dock has; the same: only {"same": True}.
                    kinds: [kind, name, shown] for Show ▾.
-  act(params)      do=hide (kind, on: 1 hides it) for Show ▾. Or a button on event id: do=again (its alert once more), shoutout (a raid), thank (a sub, gift or Bits: the thank
+                   quick: the tab Quick, [{id, name, on (None: not something that's on or off)}], and all: what can be on it, by
+                   group, for its “Change…”.
+  act(params)      do=hide (kind, on: 1 hides it) for Show ▾. do=quick (id): a quick button, as the key of the Stream Deck does it
+                   (deck.py); do=quickset (ids, with commas): which quick buttons, in this order. Or a button on event id: do=again (its alert once more), shoutout (a raid), thank (a sub, gift or Bits: the thank
                    text in chat), done (a reward: ticked off here, again to untick); do=thanktext (text) changes the thank text.
 """
 
@@ -13,6 +16,7 @@ import json
 import time
 import zlib
 
+from .deck import AD_SECONDS
 from .events import COLORS, label_of
 from .eventpage import TAB_OF
 
@@ -23,6 +27,12 @@ KINDS = (("follow", "Follows"), ("sub", "Subs and gifts"), ("bits", "Bits"), ("r
          ("sound", "Sounds (Sound effects)"), ("command", "Commands"), ("hype", "Hype trains"), ("goal", "Goals"),
          ("lol", "League"))          # for Show ▾: what the dock hides is in the settings ("dock_hide"), the page Events keeps all
 SAME_AS = {"gift": "sub"}
+QUICK = ["ad:90", "snooze", "marker", "shield", "pause", "chatobs"]       # the first time
+STREAM_HELPER = [("snooze", "Snooze the ad"), ("marker", "Marker"), ("shield", "Shield mode"), ("pause", "Pause everything"),
+                 ("chatobs", "Chat in OBS"), ("skipread", "Skip what's read"), ("stopread", "Stop all reading"),
+                 ("replay", "Last alert again"), ("credits", "Roll the credits"), ("requests", "Song requests"),
+                 ("screenshot", "Screenshot"), ("vcam", "Virtual camera"), ("ready", "Ready to go live?"), ("nextclip", "Next clip"),
+                 ("patchnotes", "Post patch notes")]
 TOLD_FOR = 6                    # seconds that what happened stays in the dock
 
 
@@ -63,6 +73,63 @@ class HelperDock:
     def hidden(self):
         return set(self.plugin.settings.get("dock_hide") or ())
 
+    # ------------------------------------------------------------ the tab Quick
+    @property
+    def quick_ids(self):
+        settings = self.plugin.settings
+        if settings.get("dock_quick") is None:          # (from now on deck.needs() asks Twitch for what these need)
+            settings["dock_quick"] = list(QUICK)
+            self.plugin.save_soon()
+            self.plugin.changed()
+        return settings["dock_quick"]
+
+    def _all(self):
+        """{id: (group, name)} of everything that can be a quick button."""
+        plugin, deck = self.plugin, self.plugin.deck
+        found = {f"ad:{seconds}": ("Ads", f"Ad {seconds // 60}:{seconds % 60:02d}") for seconds in AD_SECONDS}
+        found.update({key: ("Stream helper", name) for key, name in STREAM_HELPER})
+        commands = dict.fromkeys([one["name"] for one in plugin.settings["commands"] if one.get("name")] + plugin.ours.words())
+        found.update({"cmd:" + name: ("Commands", name) for name in sorted(commands, key=str.casefold)})
+        found.update({"reward:" + one["id"]: ("Rewards", one["name"]) for one in deck._rewards()})
+        found.update({"timer:" + one["id"]: ("Timers", one["name"]) for one in plugin.settings["timers"] if one.get("name")})
+        return found
+
+    def _on(self, key, state):
+        """Is it on (True or False), or isn't it something that's on or off (None)?"""
+        kind, _, rest = key.partition(":")
+        if kind == "reward":
+            return (state["rewards"].get(rest) or [None])[0]
+        if kind == "timer":
+            return (state["timers"].get(rest) or [None])[0]
+        return {"shield": state["shield"], "pause": state["paused"], "chatobs": state["chat_shown"],
+                "requests": state["requests"], "vcam": state["vcam"]}.get(key)
+
+    def _quick(self, state):
+        known = self._all()
+        quick = [{"id": key, "name": known[key][1], "on": self._on(key, state)} for key in self.quick_ids if key in known]
+        groups = {}
+        for key, (group, name) in known.items():
+            groups.setdefault(group, []).append([key, name])
+        return quick, [[group, keys] for group, keys in groups.items()]
+
+    def _press(self, key):
+        deck, kind = self.plugin.deck, key.partition(":")[0]
+        if key not in self.quick_ids or key not in self._all():
+            return {"ok": False, "error": "That button isn't there any more."}
+        if kind == "ad":
+            answer = deck.act({"do": "ad", "how": "run", "seconds": key[3:]})
+        elif kind in ("reward", "timer"):
+            answer = deck.act({"do": kind, "id": key.partition(":")[2]})
+        elif key == "snooze":
+            answer = deck.act({"do": "ad", "how": "snooze"})
+        elif key in ("marker", "credits", "requests", "replay", "chatobs"):
+            answer = deck.act({"do": key})
+            if key == "marker" and answer.get("ok"):
+                self._tell("Marker made.")
+        else:
+            answer = deck.act({"do": "key", "key": key})
+        return answer
+
     def read(self, params):
         told, at = self._told
         hidden = self.hidden
@@ -70,6 +137,10 @@ class HelperDock:
         found = {"connected": bool(self.plugin.connected), "events": [self._row(one) for one in shown[:ROWS]],
                  "kinds": [[kind, name, kind not in hidden] for kind, name in KINDS],
                  "thank": self.thank_text, "told": told if time.time() - at < TOLD_FOR else ""}
+        state = self.plugin.deck.state()
+        found["quick"], found["all"] = self._quick(state)
+        if state["told"] and not found["told"]:         # (what went wrong later, such as an ad that didn't run)
+            found["told"] = state["told"]
         version = f"{zlib.crc32(json.dumps(found, sort_keys=True).encode()):08x}"
         if params.get("v") == version:
             return {"same": True, "v": version}
@@ -90,6 +161,15 @@ class HelperDock:
             (hidden.add if str(params.get("on")) in ("1", "true") else hidden.discard)(kind)
             self.plugin.settings["dock_hide"] = sorted(hidden)
             self.plugin.save_soon()
+            return {"ok": True}
+        if do == "quick":
+            return self._press(str(params.get("id") or ""))
+        if do == "quickset":
+            known = self._all()
+            ids = [key for key in dict.fromkeys(str(params.get("ids") or "").split(",")) if key in known]
+            self.plugin.settings["dock_quick"] = ids
+            self.plugin.save_soon()
+            self.plugin.changed()           # (what Twitch has to allow can change)
             return {"ok": True}
         one = next((one for one in self.events.all if str(one["id"]) == str(params.get("id"))), None)
         if one is None:
