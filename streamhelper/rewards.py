@@ -103,7 +103,7 @@ class Rewards:
 
     def change(self, one, now):
         """One of another plugin, or made on Twitch. now: what was chosen in its window."""
-        do, plays = now.pop("do"), now.get("plays")
+        do, plays, shown = now.pop("do"), now.get("plays"), one        # shown: as it was when its window opened
         if one["owner"] != "linked":
             one = self.get(one["id"]) or one        # (it can have become more expensive while the window was open)
             now["price"] = self.rising.choose(one, now["price"], now.pop("rise", None))
@@ -111,7 +111,8 @@ class Rewards:
             if self.player is not None and plays is not None and plays != one["plays"]:
                 self.player.link(one["key"], plays)
         else:
-            now = {key: value for key, value in now.items() if value != one.get(key)}
+            now = {key: value for key, value in now.items() if value != one.get(key) and (key == "price" or value != shown.get(key))}
+            # (only what was changed in the window: what Sound effects changed while it was open stays)
             if now:
                 self.owner(one["owner"]).change_reward(one["key"], **now)
         if do or one["id"] in self.after:

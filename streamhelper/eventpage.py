@@ -91,12 +91,12 @@ class EventsPage:
 
     def fill(self):
         c = self.colors
-        rows = [(TAB_OF.get(one["kind"], ""), label_of(one), {"cells": [one["user"], one["text"]], "one": one}) for one in self.events.all]
+        rows = [(TAB_OF.get(one["kind"], ""), label_of(one), {"cells": [one["user"], one["text"]], "one": one}) for one in self.events.shown]
         shown = self.filter.rows(rows)
         for child in self.inside.winfo_children():
             child.destroy()
         if not shown:
-            tk.Label(self.inside, text="Nothing here yet." if not self.events.all else "Nothing found.", bg=c["BG"], fg=c["MUTED"],
+            tk.Label(self.inside, text="Nothing here yet." if not self.events.shown else "Nothing found.", bg=c["BG"], fg=c["MUTED"],
                      font=("Segoe UI", 10)).pack(anchor="w", pady=10)
         for row in shown[:MOST_ROWS]:
             self._row(row["one"])
@@ -196,7 +196,7 @@ class EventsBlock:
 
     def draw(self):
         frame, c, fonts = self.block.frame, self.plugin.api.colors(), self.plugin.api.fonts()
-        wide, high, them = frame.winfo_width(), frame.winfo_height(), self.plugin.event_log.all
+        wide, high, them = frame.winfo_width(), frame.winfo_height(), self.plugin.event_log.shown
         if wide < 40 or high < 10:
             return
         now = (wide, high, self.block.bg, c["FG"], [(one["id"], ago(time.time() - one["at"])) for one in them[:30]])

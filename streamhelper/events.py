@@ -14,6 +14,7 @@ COLORS = {"follow": "#57c98a", "sub": "#f2b84b", "gift": "#b07cff", "raid": "#ff
           "reward": "#5b9bff", "sound": "#ff6ba9", "command": "#9aa3b2", "lol": "#c8a040", "hype": "#ff7a45"}
 RULES = {"keep": True, "rewards": True, "commands": False, "obs_most": 5, "obs_look": "list", "obs_title": "Events"}
 OBS_MOST = (3, 5, 10)
+LOL = {"kill": "lol_kill", "died": "lol_death"}         # a League event ("short") -> its alert: shown only while that's on
 
 
 def label_of(one):
@@ -49,6 +50,7 @@ class Events:
         self.all = settings["events"] if self.rule("keep") else []
         self._number = max((one["id"] for one in self.all), default=0)
         self._shown = None              # what OBS has
+        self._lol = None                # (the alerts aren't there yet)
 
     def rule(self, name):
         return self.plugin.settings["event_rules"][name]
@@ -58,6 +60,26 @@ class Events:
         if name == "keep":
             self.plugin.settings["events"] = self.all if value else []
         self.changed()
+
+    # ------------------------------------------------------------ what's shown
+    def _lol_on(self):
+        alerts = getattr(self.plugin, "alert_list", None)
+        return {short: bool(alerts.get(kind)["on"]) for short, kind in LOL.items()} if alerts is not None else {}
+
+    @property
+    def shown(self):
+        """All, but a League event only while its alert is on (they're kept: turned on again, they're back)."""
+        if self._lol is None:
+            self._lol = self._lol_on()
+        lol = self._lol
+        return [one for one in self.all if one["kind"] != "lol" or lol.get(one["short"], True)]
+
+    def look_again(self):
+        """After a change in the settings: was a League alert turned on or off?"""
+        now = self._lol_on()
+        if now != self._lol:
+            self._lol = now
+            self.changed()
 
     # ------------------------------------------------------------ what happened
     def add(self, kind, user, text, short="", user_id="", alert=None):
@@ -136,7 +158,7 @@ class Events:
             return
         most = self.rule("obs_most")
         rows = [{"id": one["id"], "kind": one["kind"], "label": label_of(one), "user": one["user"], "text": one["short"]}
-                for one in self.all if one["kind"] != "command"][:most]
+                for one in self.shown if one["kind"] != "command"][:most]
         look, title = self.rule("obs_look"), self.rule("obs_title")
         now = (id(obs), most, look, title, [row["id"] for row in rows])
         if now != self._shown:

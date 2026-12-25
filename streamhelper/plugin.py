@@ -226,10 +226,16 @@ class StreamHelper:
 
     def changed(self):
         self.save()
+        self.event_log.look_again()
         needs = self.needs()
         if needs != self._needs:        # (a command with a timeout, for example)
             self._needs = needs
             self.needs_changed()
+        if self.page is not None:
+            self.page.refresh()
+
+    def others_changed(self):
+        """Sound effects changed one of its rewards or Power-ups (in the window of a sound, for example): our list shows it now."""
         if self.page is not None:
             self.page.refresh()
 
@@ -617,6 +623,7 @@ def activate(api):
     for wait in (5000, 30000):          # (where the patch notes start: once Sound effects and Twitch are there)
         api.after(wait, _plugin.patch_notes.check)
     api.share("rising", _plugin.rewards_list.rising)
+    api.share("rewards_changed", _plugin.others_changed)
     api.add_remote(read=_plugin.remote_read, act=_plugin.remote_act, state=_plugin.remote_state)
     if hasattr(api, "add_secret"):      # (confidential: never in a backup; after restoring, the player asks to fill them in again)
         from .tabs import PARTS
