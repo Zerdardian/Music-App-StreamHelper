@@ -12,6 +12,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
   day; or only when something is wrong): Settings › General › Ready to go live?, with what it checks and Check now.
 - A new Stream Deck key “Ready?” (Stream Deck plugin 1.4): green, yellow or red, press it to open the check. With OBS overlay
   1.12.0 for the sources and the microphone.
+- Its webhook links and the Riot key are never in a backup of the player (1.26.0): after restoring one on another computer,
+  the player lists them to fill in again, each with a button to its tab.
 
 **1.12.0** (2026-12-25)
 - Your commands on Discord (Commands › On Discord): every command that's on, by group (yours, music, sound effects, stream,

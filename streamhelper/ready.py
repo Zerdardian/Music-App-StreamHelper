@@ -253,14 +253,14 @@ class Ready:
             return self._set(number, "riot", "skip", "Not checked: your game isn't League")
         if not league.key:
             return self._set(number, "riot", "skip" if game is None else "bad", "No key from Riot yet",
-                             ("Fill in…", lambda: self.plugin.open_part(self._part("League › Account"))))
+                             ("Fill in…", lambda: self.plugin.open_part(self._part("Settings › League of Legends"))))
 
         def done(_, error):
             if error is None:
                 self._set(number, "riot", "ok", "Riot accepts the key")
             else:
                 self._set(number, "riot", "bad", "Riot doesn't accept the key (a key of 24 hours runs out)",
-                          ("Fill in…", lambda: self.plugin.open_part(self._part("League › Account"))))
+                          ("Fill in…", lambda: self.plugin.open_part(self._part("Settings › League of Legends"))))
         self.api.run_in_background(lambda: league.riot.level("-"), done)
 
     @staticmethod

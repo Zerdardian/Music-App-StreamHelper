@@ -592,6 +592,15 @@ def activate(api):
         api.after(wait, _plugin.patch_notes.check)
     api.share("rising", _plugin.rewards_list.rising)
     api.add_remote(read=_plugin.remote_read, act=_plugin.remote_act, state=_plugin.remote_state)
+    if hasattr(api, "add_secret"):      # (confidential: never in a backup; after restoring, the player asks to fill them in again)
+        from .tabs import PARTS
+        to = lambda part: (lambda: _plugin.open_part(PARTS.index(part)))
+        for file, name, part in (("discord_webhook.bin", "Discord: the webhook of the live message", "Settings › Discord"),
+                                 ("schedule_webhook.bin", "Discord: the webhook of the schedule", "Settings › Schedule"),
+                                 ("patchnotes_webhook.bin", "Discord: the webhook of the patch notes", "Settings › Patch notes"),
+                                 ("command_list_webhook.bin", "Discord: the webhook of the list of commands", "Commands › On Discord"),
+                                 ("riot.key", "Riot key (League of Legends)", "Settings › League of Legends")):
+            api.add_secret(file, name, to(part))
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)
     api.add_block("events", "Events", lambda block: EventsBlock(_plugin, block), place="side", height=160)
     api.add_block("chat", "Chat", lambda block: ChatBlock(_plugin, block), place="side", height=260)
