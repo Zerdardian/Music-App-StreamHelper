@@ -166,7 +166,7 @@ class StreamHelper:
         self.variables = Variables(self)
         self.event_log = Events(self)
         self.deck = Deck(self)
-        self._chat_dock = None
+        self._chat_dock = self._helper_dock = None
         self.alert_list = Alerts(self)
         self.standard = Standard(self)
         self.stream_commands, self.quotes = StreamCommands(self), Quotes(self)
@@ -582,10 +582,23 @@ class StreamHelper:
         return self.deck.state()
 
     def remote_read(self, params):
-        return self.chat_dock.read(params) if params.get("dock") == "chat" else self.deck.read(params)
+        return self._dock(params).read(params)
 
     def remote_act(self, params):
-        return self.chat_dock.act(params) if params.get("dock") == "chat" else self.deck.act(params)
+        return self._dock(params).act(params)
+
+    @property
+    def helper_dock(self):
+        """The Stream helper dock in OBS (see helperdock.py): made when it first asks."""
+        if self._helper_dock is None:
+            from .helperdock import HelperDock
+            self._helper_dock = HelperDock(self)
+        return self._helper_dock
+
+    def _dock(self, params):
+        """Who answers the remote control: a dock in OBS (dock=chat or helper), or else the Stream Deck."""
+        dock = params.get("dock")
+        return self.chat_dock if dock == "chat" else self.helper_dock if dock == "helper" else self.deck
 
     @property
     def chat_dock(self):

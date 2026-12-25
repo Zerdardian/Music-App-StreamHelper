@@ -6,6 +6,10 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - The Chat dock: your chat inside OBS, with OBS overlay 1.13.0 (its page Docks, link /dock/chat). The same messages as the tool
   Chat, with reply, delete, a timeout and on stream; send a message or an announcement; and on top the ad that's coming
   (Snooze), what's read aloud (Skip, Stop all) and the message on stream. Show ▾ chooses what's in it, the same as in the tool.
+- The Stream helper dock in OBS (OBS overlay 1.13.0, link /dock/helper), its tab Events: the same events as the page Events,
+  newest first, with the tabs All, Follows, Subs, Bits, Raids and Rewards. Shoutout for a raid; Thank for a sub, gift or Bits says
+  “Thank you {user}!” in chat (or your own text, “Thank text…”), then Thanked ✓; Done ✓ ticks off a reward (and back); ↻ shows its
+  alert again.
 
 **1.15.0** (2026-12-25)
 - A command, reward or Power-up of Sound effects shows what it says in chat in its own window: the texts of its way (a chat
