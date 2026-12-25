@@ -36,8 +36,9 @@ EVERY = (5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120)
 AFTER = (0, 5, 10, 15, 20, 30, 50, 100)
 PAUSES = (1, 2, 3, 5, 10, 20, 30, 60)
 OFF_LOOKS = {"card": "Card"}    # of the alert, while the OBS overlay is off
+ALERT_PICTURES = {"": "As usual", "just": "The screenshot just taken", "last": "The last screenshot"}
 MENU = (("say", "discord"), ("sound", "read"), ("alert",), ("next", "play_song"), ("count", "set", "wait"))
-OBS_MENU = (("effect",), ("source", "filter", "scene", "media", "text", "mute"), ("replay", "marker"))
+OBS_MENU = (("effect",), ("source", "filter", "strength", "scene", "media", "text", "picture", "place", "mute"), ("screenshot", "replay", "marker"))
 MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "mod_followers", "mod_subs", "mod_emotes"), ("mod_shield",))
 CHAT_MENU = (("chat_mark", "chat_one", "chat_show"), ("wall",))
 POLL_MENU = (("poll_start", "predict_start"),)
@@ -88,6 +89,10 @@ class Choice(ttk.Combobox):
     @property
     def value(self):
         return self.choices[self.current()]
+
+    def set_value(self, value):
+        if value in self.choices:
+            self.current(self.choices.index(value))
 
     def refill(self, choices):
         """Other choices; the first, if what was chosen isn't one."""
@@ -184,10 +189,16 @@ class Card(ObsCard, ModCard, ChatCard, PollCard):
             label.pack(side="left")
             boxes.append(self._entry(row, action[key]))
             boxes[-1].pack(side="left", fill="x", expand=True, ipady=3)
+        row = self._row()
+        label = self._label(row, "Picture")
+        label.configure(width=8, anchor="w")
+        label.pack(side="left")
+        picture = Choice(row, ALERT_PICTURES, action.get("picture", ""), 30)
+        picture.pack(side="left")
         if alerts is None:
             self._label(self.page, "Turn on the plugin OBS overlay to see alerts on your stream.").pack(anchor="w", pady=(4, 0))
         self.box, self.get = boxes[0], lambda: {"do": "alert", "look": look.value, "title": " ".join(boxes[0].get().split()),
-                                                "text": " ".join(boxes[1].get().split())}
+                                                "text": " ".join(boxes[1].get().split()), "picture": picture.value}
 
     def _count(self):
         row = self._row("{count} goes up by")

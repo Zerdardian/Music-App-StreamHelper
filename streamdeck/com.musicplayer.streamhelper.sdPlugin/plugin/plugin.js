@@ -15,7 +15,7 @@ const TEXT_FONT = '"Segoe UI", system-ui, sans-serif';
 const G = {
   command: "\uE945", shield: "\uEA18", pause: "\uF8AE", skipread: "\uE8BD", ads: "\uE916", marker: "\uE7C1",
   reward: "\uF133", timer: "\uE72C", replay: "\uEA8F", chatobs: "\uE8F2", break: "\uEC32", soon: "\uE93E", credits: "\uE714", requests: "\uE8D6",
-  volume: "\uE995", mute: "\uE74F", check: "\uE73E",
+  volume: "\uE995", mute: "\uE74F", check: "\uE73E", screenshot: "\uE722", vcam: "\uE8B8",
 };
 const KINDS = { follow: "Follow", sub: "Sub", gift: "Gift", bits: "Bits", raid: "Raid", reward: "Reward", sound: "Sound",
                 command: "Command", hype: "Hype train", goal: "Goal", first: "First message" };
@@ -208,6 +208,8 @@ function keyDown(context, a) {
     case "replay": return helper(context, { do: "replay", kind: s.kind || "any" });
     case "chatobs": return helper(context, { do: "chatobs" });
     case "credits": return helper(context, { do: "credits" });
+    case "screenshot": return helper(context, { do: "screenshot" });
+    case "vcam": return helper(context, { do: "vcam" });
     case "requests": return helper(context, { do: "requests" });
     case "break": {
       const minutes = s.minutes || "last";
@@ -471,6 +473,19 @@ const DRAW = {
   credits: (ctx, a) => {
     const now = sh(), off = now && now.credits === false;
     key(ctx, a, { glyph: G.credits, color: off ? DIM : FG, label: off ? "OBS overlay off" : "Credits" });
+  },
+
+  screenshot: (ctx, a) => {
+    const now = sh(), shots = now && now.shots;
+    key(ctx, a, { glyph: G.screenshot, color: now && now.vcam === null ? DIM : FG,
+                  label: now && now.vcam === null ? "No OBS" : shots ? `Screenshot · ${shots}` : "Screenshot" });
+  },
+
+  vcam: (ctx, a) => {
+    const now = sh(), on = now && now.vcam;
+    if (now && now.vcam == null) return key(ctx, a, { glyph: G.vcam, color: DIM, label: "No OBS" });
+    key(ctx, a, { glyph: G.vcam, color: on ? GREEN : FG, ring: on ? GREEN : null, label: on ? "Virtual cam on" : "Virtual cam off",
+                  labelColor: on ? GREEN : MUTED });
   },
 
   requests: (ctx, a) => {

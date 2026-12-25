@@ -19,6 +19,7 @@ from .ours import LEAGUE as OF_LEAGUE
 from .quotepage import QuotesPart
 from .rewardpage import RewardsPage
 from .creditspage import CreditsPage
+from .screenshotpage import ScreenshotsPage
 from .streamlogpage import StreamLogPage
 from .rewards import ago
 from .words import var_name
@@ -33,6 +34,7 @@ CHAT_PAGE = PARTS.index("Chat › Chat")          # the first page of Chat
 MOD_PAGE, READ_PAGE, LEAGUE_PAGE = PARTS.index("Moderation"), PARTS.index("Chat › Read aloud"), PARTS.index("Settings › League of Legends")
 LOG_PAGE, CREDITS_PAGE = PARTS.index("Songs › On stream"), PARTS.index("Credits")
 LOL_ALERTS_PAGE = PARTS.index("Settings › League alerts")
+SHOTS_PAGE = PARTS.index("Screenshots")
 # The pages of the plugin Twitch, in its order: where each one is here. Its Commands, Channel points and Power-ups are in our lists.
 TWITCH = tuple(PARTS.index(name) for name in ("Songs › Requests", "Songs › History", "Settings › Connection", "Commands", "Songs › Rules",
                                               "Songs › Who can request", "Songs › Blocked", "Songs › Questions", "Songs › Messages", "Rewards",
@@ -134,11 +136,12 @@ class SettingsPages:
         self.moderation = Later(lambda: ModerationPage(self, frames[MOD_PAGE]))
         self.song_log = Later(lambda: StreamLogPage(self, frames[LOG_PAGE]))
         self.credits = Later(lambda: CreditsPage(self, frames[CREDITS_PAGE]))
+        self.screenshots = Later(lambda: ScreenshotsPage(self, frames[SHOTS_PAGE]))
         self.all = Later(lambda: AllSettings(self, {name: frames[PARTS.index(f"Settings › {name}")] for name in SETTINGS_TABS}))
         self.twitch = Later(self._twitch_pages)
         self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, LOL_ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events,
                        **{CHAT_PAGE + n: self.chat for n in range(len(CHAT_TABS))}, MOD_PAGE: self.moderation,
-                       LOG_PAGE: self.song_log, CREDITS_PAGE: self.credits,
+                       LOG_PAGE: self.song_log, CREDITS_PAGE: self.credits, SHOTS_PAGE: self.screenshots,
                        **{PARTS.index(f"Settings › {name}"): self.all for name in SETTINGS_TABS}, **{n: self.twitch for n in TWITCH_PAGES}}
         self._making = None
         self.refresh()

@@ -27,6 +27,8 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     viewers.py    what the player keeps about viewers, and a note of the user; viewercard.py shows it in the tool Moderator
     sounds.py     the short sounds for the user
     rewardpage.py that last one, and the block with rewards that wait for the user
+    screenshots.py  the screenshots that commands, rewards and the Stream Deck take in OBS: kept, posted, and the page Screenshots
+                  (screenshotpage.py); cheese.py has the ready-made reward “Say cheese!”
     editor.py     the window to change a command or timer
     rewardeditor.py  and that for a reward
     table.py      the lists on those pages
@@ -52,6 +54,7 @@ from .ours import OurCommands
 from .readaloud import ReadAloud
 from .discord import Discord
 from .schedule import Schedule
+from .screenshots import Screenshots
 from .patchnotes import PatchNotes
 from .songplay import SongPlayer
 from .streamlog import StreamLog
@@ -127,6 +130,7 @@ DEFAULTS = {
     "polls": [],                # the saved ones, see polls.py
     "poll_rules": {},
     "poll_items": {},
+    "screenshots": {},          # what's different from RULES in screenshots.py
 }
 
 
@@ -156,6 +160,8 @@ class StreamHelper:
         self.chat_log, self.pictures = ChatLog(self), Pictures(api)
         self.wall = Wall(self)
         self.discord = Discord(self)
+        self.screenshots = Screenshots(self)
+        self._slides = None             # OBS overlay's slideshow, as last told (see slides_changed)
         self.schedule = Schedule(self)
         self.patch_notes = PatchNotes(self)
         self.song_player = SongPlayer(self)
@@ -262,6 +268,8 @@ class StreamHelper:
         self.moderation.look()
         self.chat_log.look()
         self.discord.look()
+        if self.api.shared("obs", "slides") is not self._slides:
+            self.slides_changed()
         self.duck.look()
         self.lol_game.look()
         self.polls.look()
@@ -323,6 +331,16 @@ class StreamHelper:
         for one in self._softer.values():
             level *= one
         self.api.set_level(level, seconds)
+
+    def slides_changed(self):
+        """Tell OBS overlay's slideshow which screenshots it shows: those of this stream, or else the last 30."""
+        slides = self._slides = self.api.shared("obs", "slides")
+        if not hasattr(slides, "set"):
+            return
+        shots = self.screenshots
+        found = shots.of_stream() or shots.there()[:30]
+        slides.set([{"path": shots.path(one), "caption": f"{one['who']} · {time.strftime('%H:%M', time.localtime(one['at']))}"} for one in found],
+                   seconds=shots.rule("slide_seconds"), on_break=shots.rule("slides"), with_credits=shots.rule("slides_end"))
 
     def uses_obs(self):
         return self.duck.wanted or self.chat_log.rule("scenes_on") or any(needs_obs(action) for item in self.doers for action in every(item.get("do", ())))
@@ -449,6 +467,7 @@ class StreamHelper:
         live = self.live
         if live != self._live:
             self._live = live
+            self.api.after(2000, self.slides_changed)           # (live or not: other screenshots)
             # (The player can start, or connect again, in the middle of a stream.)
             new = live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED
             self.questions.live_changed(live, new)

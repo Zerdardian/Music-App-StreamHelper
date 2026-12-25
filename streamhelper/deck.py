@@ -14,9 +14,10 @@ import time
 from .moderation import SHIELD
 
 ACTS = ("key", "command", "shield", "skipread", "stopread", "pause", "snooze", "ad", "marker", "reward", "timer", "replay",
-        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "requests", "here")
+        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "requests", "here", "screenshot", "vcam")
 REMOTE_KEYS = {"skipread": "Skip what is read", "stopread": "Stop all reading", "pause": "Pause everything (commands, timers, rewards)",
-               "snooze": "Snooze the next ad", "shield": "Shield", "patchnotes": "Post patch notes"}
+               "snooze": "Snooze the next ad", "shield": "Shield", "patchnotes": "Post patch notes", "screenshot": "Take a screenshot",
+              "vcam": "Virtual camera on or off"}
 HERE = 15 * 60          # seconds: a key the Stream Deck showed this long ago still counts (see wants())
 CHAT, EVENTS = 40, 30   # how many the dials can turn through
 AD_SECONDS = (30, 60, 90, 120, 150, 180)
@@ -85,7 +86,13 @@ class Deck:
             "chat_shown": not log.rule("hidden"), "chat_why": log.why_hidden(),
             "told": told if time.time() < until else "", "credits": plugin.credits.obs is not None,
             "requests": bool(self._twitch().settings.get("requests")) if self._twitch() is not None else None,
+            "vcam": self._vcam(), "shots": plugin.screenshots.count(),
         }
+
+    def _vcam(self):
+        """Is the virtual camera of OBS on? None: not known (OBS isn't connected)."""
+        effects = self.plugin.effects
+        return getattr(effects, "vcam_on", None) if effects is not None and effects.connected else None
 
     def _rewards(self):
         rewards = self.plugin.rewards_list
@@ -146,6 +153,10 @@ class Deck:
             return self._ad({"how": "snooze"})
         elif key == "shield":
             return self._shield({})
+        elif key == "screenshot":
+            return self._screenshot({})
+        elif key == "vcam":
+            return self._vcam_key({})
         elif key == "patchnotes":
             plugin.patch_notes.post(lambda problem, count: setattr(self, "told", (
                 "Nothing new" if problem.startswith("There's nothing") else "No webhook" if problem.startswith("Paste") else
@@ -169,6 +180,23 @@ class Deck:
                    "blocked": False, "reply": None, "text": (word + " " + rest).strip(),
                    "answer": lambda text, way="": twitch.say(text, streamer, "announce" if way == "announce" else "message")}
         plugin.command_typed(word, rest, message)
+        return {"ok": True}
+
+    def _screenshot(self, params):
+        """As the action “OBS: a screenshot”, by the streamer: kept in Screenshots."""
+        def taken(one, problem):
+            if one is None:                     # (once it's taken, the key counts it)
+                self.api.log(f"screenshot from the Stream Deck: {problem}")
+                self.told = ("Not taken", time.time() + 4)
+        self.plugin.screenshots.take("", self.plugin.streamer, "Stream Deck", taken)
+        return {"ok": True}
+
+    def _vcam_key(self, params):
+        effects = self.plugin.effects
+        if effects is None or not hasattr(effects, "vcam") or not effects.connected:
+            return self._no("OBS isn't connected", "No OBS")
+        how = params.get("how") if params.get("how") in ("on", "off") else "toggle"
+        effects.vcam(how, lambda problem: problem and setattr(self, "told", ("Didn't work", time.time() + 4)))
         return {"ok": True}
 
     def _shield(self, params):

@@ -2,6 +2,23 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.11.0** (2026-12-25)
+- More in OBS (with OBS overlay 1.11.0), for commands, timers, rewards and alerts (In OBS in Add…):
+  - **A screenshot** of the scene that's on, or of one source. Each is kept in Screenshots (a tab of Alerts), with who took it, with
+    what and in which scene; it can be posted on Discord and said in chat ({shot.number}, {shot.who}). The page shows them by
+    stream, to open, copy, post or remove, and how many are kept (the last 500, …) and in which folder.
+  - **Change a picture** (an image source) to a picture, a random one of a folder, the screenshot just taken, the last one, or a
+    random one of this stream; it comes back after a while.
+  - **Move a source** to a spot and size: pick a corner or drag it on a small map of the screen, gliding or at once, and back.
+  - **A filter's strength**: one of its numbers (the list shows what OBS has) goes to another value, step by step if you like, and back.
+- An alert can show the screenshot just taken, or the last one, as its picture.
+- If knows {obs.recording} and {obs.muted.Mic} (any source by its name): OBS is asked when the command starts.
+- “Say cheese!”, a ready-made reward (Rewards › Add a reward): a screenshot, a white flash, and the photo on stream in a white
+  frame, a bit tilted, for 10 seconds, with a camera sound if Sound effects has one. It can add its three sources to OBS.
+- A slideshow of the screenshots of this stream in OBS during “Break…” (and while the credits roll, if chosen): a source of its own.
+- Stream Deck plugin 1.3: the keys “Screenshot” (shows how many) and “Virtual Camera” (on or off).
+- “OBS: go to a scene” works again: it gave an error instead of going to the scene.
+
 **1.10.1** (2026-12-25)
 - The window of a command, a reward's list and a stream of the schedule only make the window they're opened from wait: the
   player's other windows go on taking clicks (with player 1.24.1; before that as it was).

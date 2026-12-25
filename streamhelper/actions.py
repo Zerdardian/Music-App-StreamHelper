@@ -20,6 +20,12 @@ In OBS, done by OBS overlay (see its effects.py; scene "" is the scene that's on
     mute        source, seconds
     replay      (save the replay buffer)
     marker      text (a chapter in the recording)
+    picture     source (an image source), to: file, folder (one at random), just (the screenshot taken before it), last (the
+                newest screenshot) or random (one of this stream); file, folder, seconds
+    place       scene, source, x, y (where its middle goes, 0 to 1), size (1: as it is), glide (or at once), seconds (0: it stays)
+    strength    source, filter, setting (one of its numbers), value, over (seconds to get there), seconds (0: it stays)
+    screenshot  source ("": the scene that's on), discord (also post it there, with discord_text), say (say say_text in chat);
+                what comes after it waits for it (see screenshots.py)
 On Twitch (see moderation.py; seconds: how long, before it goes back):
     mod_timeout who (a text with {words}), seconds, reason, all (also VIPs and subs), tell (say why it can't)
     mod_end     who, tell (a timeout or a ban is over)
@@ -46,6 +52,7 @@ What has them (an "item") is a dict in the settings with "id", "on", "do" (the l
 that one's. See new_item.
 """
 
+import os
 import random
 import re
 import uuid
@@ -58,7 +65,8 @@ KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show
          "count": "Count up", "set": "Set the counter", "wait": "Wait",
          "effect": "OBS: an effect", "source": "OBS: show or hide a source", "filter": "OBS: turn a filter on or off",
          "scene": "OBS: go to a scene", "media": "OBS: play a video", "text": "OBS: change a text", "mute": "OBS: mute a microphone",
-         "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "if": "If", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
+         "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "picture": "OBS: change a picture",
+         "place": "OBS: move a source", "strength": "OBS: a filter's strength", "screenshot": "OBS: a screenshot", "if": "If", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
          "mod_warn": "Warn", "mod_slow": "Slow mode", "mod_followers": "Only followers", "mod_subs": "Only subs", "mod_emotes": "Only emotes",
          "mod_shield": "Shield", "chat_mark": "Highlight a message", "chat_one": "One message, large", "chat_show": "Show or hide the chat", "wall": "Emotes over the screen",
          "chat_ask": "Put it in the question list (!ask)", "poll_start": "Start a poll", "predict_start": "Start a prediction",
@@ -78,12 +86,17 @@ ANY = "any"
 
 def new_action(kind):
     return {"do": kind, **{"say": {"texts": [], "way": "message"}, "sound": {"what": "all", "name": ""},
-                           "alert": {"look": "card", "title": "", "text": ""}, "count": {"by": 1}, "set": {"to": "{text}"},
+                           "alert": {"look": "card", "title": "", "text": "", "picture": ""}, "count": {"by": 1}, "set": {"to": "{text}"},
                            "wait": {"seconds": 2}, "effect": {"look": "shake", "scene": "", "source": "", "seconds": 5},
                            "source": {"scene": "", "source": "", "show": True, "seconds": 5},
                            "filter": {"source": "", "filter": "", "on": True, "seconds": 5}, "scene": {"scene": "", "seconds": 10},
                            "media": {"scene": "", "source": ""}, "text": {"source": "", "text": "{user}", "seconds": 0},
                            "mute": {"source": "", "seconds": 5}, "marker": {"text": "{user}"},
+                           "picture": {"source": "", "to": "file", "file": "", "folder": "", "seconds": 30},
+                           "place": {"scene": "", "source": "", "x": 0.5, "y": 0.5, "size": 2.0, "glide": True, "seconds": 20},
+                           "strength": {"source": "", "filter": "", "setting": "", "value": 0, "over": 2, "seconds": 15},
+                           "screenshot": {"source": "", "discord": False, "discord_text": "📸 {user} took a screenshot of {obs.scene}",
+                                          "say": False, "say_text": "Got it! Screenshot #{shot.number} 📸"},
                            "if": {"tests": [{"left": "{text}", "test": "is", "right": ""}], "then": [], "else": []},
                            "var": {"name": "", "how": "set", "to": "{text}"},
                            "mod_timeout": {"who": "{target}", "seconds": 60, "reason": "", "all": True, "tell": True},
@@ -167,6 +180,7 @@ class Run:
         self.reply = None               # the message theirs answers: {"id", "user", "text"} (set by commands.py)
         self.mid = self.user_id = ""    # the message that started it, and who typed it (set by commands.py)
         self.in_chat = False            # is what they typed in the chat already, so Twitch let it through?
+        self.shot = None                # the screenshot it took (see screenshots.py)
         self.trial = plugin.counters.read(item)     # the counter while testing
         twitch = plugin.twitch
         self.values = {
@@ -177,15 +191,27 @@ class Run:
             "their_game": lambda: self.about and self.about["game"] or "something nice",
             "their_link": lambda: self.about["link"] if self.about else "twitch.tv/" + self.target,
             **{str(n): words[n - 1] if n <= len(words) else "" for n in range(1, 10)},
-            "obs.scene": self._scene, "obs.live": lambda: "yes" if plugin.live else "no", "var.*": plugin.variables.get,
+            "obs.scene": self._scene_now, "obs.live": lambda: "yes" if plugin.live else "no", "obs.recording": self._recording,
+            "obs.muted.*": self._muted, "shot.number": lambda: plugin.screenshots.words(self.shot or plugin.screenshots.last())["shot.number"],
+            "shot.who": lambda: plugin.screenshots.words(self.shot or plugin.screenshots.last())["shot.who"], "var.*": plugin.variables.get,
             "last.*": plugin.alert_list.last, "lol.*": plugin.league.word,
             **{f"schedule.{key}": (lambda key=key: plugin.schedule.word("schedule." + key)) for key in ("next", "when", "week", "back")},
             "did": lambda: "yes" if self.did else "no",
             **(values or {})}
 
-    def _scene(self):
+    # (Not _scene: _ and the kind of an action is what does it, see _go.)
+    def _scene_now(self):
         effects = self.plugin.effects
         return effects.plugin.scenes.now or "" if effects is not None and effects.connected else ""
+
+    def _recording(self):
+        effects = self.plugin.effects
+        return "yes" if effects is not None and effects.connected and getattr(effects, "recording", None) else "no"
+
+    def _muted(self, name):
+        """{obs.muted.Mic}: yes or no."""
+        effects = self.plugin.effects
+        return "yes" if effects is not None and effects.connected and effects.mutes.get(name.partition(".")[2].partition(".")[2]) else "no"
 
     def _song(self):
         song = self.api.current_song()
@@ -212,7 +238,12 @@ class Run:
                            *(test.get(side, "") for test in action.get("tests", ()) for side in ("left", "right"))))
         self._looks = "{did}" in whole.casefold()
         league = self.plugin.league.wanted(whole)
-        if league:
+        effects = self.plugin.effects
+        if effects is not None and effects.connected and hasattr(effects, "states") and re.search(r"\{obs\.(muted\.|recording\})", whole, re.I):
+            names = list(dict.fromkeys(found[1] for found in re.finditer(r"\{obs\.muted\.([^{}]+)\}", whole, re.I)))
+            then = (lambda: self.plugin.league.look_up(league, lambda: self._start(whole))) if league else lambda: self._start(whole)
+            effects.states(names, then)         # (what OBS says now)
+        elif league:
             self.plugin.league.look_up(league, lambda: self._start(whole))
         else:
             self._start(whole)
@@ -249,6 +280,9 @@ class Run:
                 return
             if action["do"].startswith(("mod_", "chat_", "poll_", "predict_")) or action["do"] == "read":
                 self._ask_first(action, lambda: self._go(actions, place + 1, then))
+                return
+            if action["do"] == "screenshot":
+                self._screenshot(action, lambda: self._go(actions, place + 1, then))
                 return
             getattr(self, "_" + action["do"], self._obs)(action)
         then()
@@ -384,9 +418,16 @@ class Run:
         if self.test and not alerts.watched:
             self.told("The alert isn't seen: its source isn't in the scene that's open in OBS.")
         look = action["look"] if action["look"] != ANY else random.choice(list(alerts.variations))
+        picture = None
+        if action.get("picture"):
+            shots = self.plugin.screenshots
+            one = self.shot if action["picture"] == "just" else shots.last()
+            picture = shots.small(one) if one is not None else None
+            if picture is None:
+                self.told("The alert has its usual picture: " + ("no screenshot was taken before it." if action["picture"] == "just" else "there are no screenshots yet."))
         # ({user} stays in the line under it: the alert gives the name its own colour.)
         alerts.show(fill(action["title"], self.values)[:100], fill(action["text"], {**self.values, "user": "{user}"})[:150],
-                    self.who, "!", seconds=ALERT_SECONDS, variation=look)
+                    self.who, "!", seconds=ALERT_SECONDS, variation=look, **({"picture": picture} if picture else {}))
 
     def _obs(self, action):
         effects = self.plugin.effects
@@ -400,6 +441,44 @@ class Run:
                 self.api.log(f"{kind}: {problem}")
             self.told(f"In OBS: {problem}" if problem else f"In OBS: {kind}.")
         effects.do({**action, **{key: fill(action[key], self.values)[:500] for key in ("text",) if key in action}}, done)
+
+    def _screenshot(self, action, then):
+        """What comes after it waits for it (it can use it)."""
+        shots = self.plugin.screenshots
+        if self.test:
+            self.told("In OBS: a screenshot (while testing it's taken too, and kept).")
+        how = self.item.get("name") or self.item.get("title") or "a timer"
+
+        def taken(one, problem):
+            if one is None:
+                self.api.log(f"screenshot: {problem}")
+                self.told(f"No screenshot: {problem}")
+                then()
+                return
+            self.shot = one
+            self.told(f"In OBS: a screenshot, {one['file']}.")
+            if action.get("discord"):
+                text = fill(action.get("discord_text", ""), {**self.values, **shots.words(one)}).strip()
+                shots.post(one, text, lambda problem: problem and self.told(f"Not on Discord: {problem}"))
+            if action.get("say") and action.get("say_text"):
+                self._say_one({"way": "message"}, fill(action["say_text"], {**self.values, **shots.words(one)}))
+            then()
+        shots.take(action.get("source", ""), self.who or ("Timer" if not self.test else self.plugin.streamer), how, taken)
+
+    def _picture(self, action):
+        shots, to = self.plugin.screenshots, action.get("to", "file")
+        if to == "file":
+            path = action.get("file", "")
+        elif to == "folder":
+            path = shots.from_folder(action.get("folder", ""))
+        else:
+            one = self.shot if to == "just" else shots.last() if to == "last" else shots.random_of_stream()
+            path = shots.path(one) if one is not None else ""
+        if not path:
+            self.told("The picture stays: " + {"just": "no screenshot was taken before it.", "folder": "there are no pictures in that folder.",
+                                                "file": "no picture was chosen."}.get(to, "there are no screenshots yet."))
+            return
+        self._obs({"do": "picture", "source": action["source"], "file": os.path.abspath(path), "seconds": action["seconds"]})
 
     def _next(self, action):
         self.api.next_song()

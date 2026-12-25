@@ -13,6 +13,7 @@ BG, ACCENT, FG, LIST_GREY = "#181a20", "#9b6bff", "#ffffff", "#d8d8d8"
 # The same as G in plugin/plugin.js.
 GLYPHS = {"command": "\uE945", "shield": "\uEA18", "pause": "\uF8AE", "skipread": "\uE8BD", "ads": "\uE916", "marker": "\uE7C1",
           "reward": "\uF133", "timer": "\uE72C", "replay": "\uEA8F", "chatobs": "\uE8F2", "break": "\uEC32", "soon": "\uE93E", "credits": "\uE714", "requests": "\uE8D6",
+          "screenshot": "\uE722", "vcam": "\uE8B8",
           "chatdial": "\uE8F2", "eventsdial": "\uEA8F", "readdial": "\uE995"}
 
 

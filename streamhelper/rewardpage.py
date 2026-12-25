@@ -112,7 +112,25 @@ class RewardsPage:
         menu.add_separator()
         menu.add_command(label="A sound, with channel points", state=state, command=lambda: self.add_sound(False))
         menu.add_command(label="A sound, with Bits", state=state, command=lambda: self.add_sound(True))
+        menu.add_separator()
+        menu.add_command(label="Say cheese! (a screenshot, shown on stream)", command=self.add_cheese)
         menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
+
+    def add_cheese(self):
+        """The ready-made reward Say cheese!, and (if the user wants) its sources in OBS."""
+        from tkinter import messagebox
+        from . import cheese
+        one = cheese.reward(self.plugin)
+        effects = self.plugin.effects
+        if effects is not None and effects.connected and hasattr(effects, "add_source"):
+            if messagebox.askyesno("Say cheese!", f"It needs three sources in OBS: “{cheese.FLASH}”, “{cheese.PHOTO}” and “{cheese.FRAME}”.\n\n"
+                                   "Add them to the scene that's on in OBS now? (They stay hidden until the reward is used. You can move "
+                                   "them to another scene in OBS, or make them bigger.)", parent=self.win):
+                def done(problems):
+                    if problems and self.win.winfo_exists():
+                        messagebox.showwarning("Say cheese!", "Not everything was added:\n" + "\n".join(problems), parent=self.win)
+                cheese.add_sources(self.plugin, done)
+        RewardEditor(self.plugin, self.win, one)
 
     def add_sound(self, bits):
         one = self.rewards.get("soundeffects:" + self.rewards.player.add_reward(bits))

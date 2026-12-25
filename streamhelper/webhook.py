@@ -57,8 +57,9 @@ def _with(link, path="", **query):
     return base.rstrip("/") + path + ("?" + asked if asked else "")
 
 
-def _ask(link, body, method):
-    asked = urllib.request.Request(link, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "MusicPlayer/1"}, method=method)
+def _ask(link, body, method, kind="application/json"):
+    data = body if isinstance(body, bytes) else json.dumps(body).encode()
+    asked = urllib.request.Request(link, data, {"Content-Type": kind, "User-Agent": "MusicPlayer/1"}, method=method)
     try:
         with urllib.request.urlopen(asked, timeout=15) as answer:
             data = answer.read(1_000_000)
@@ -105,6 +106,18 @@ def answer(link, body):
 def post(link, body):
     """(In the background.) Like answer(), but returns only its id."""
     return str(answer(link, body).get("id") or "")
+
+
+def post_file(link, body, name, data):
+    """(In the background.) A message with a file (such as a PNG) on Discord. Returns its id; Forum as answer()."""
+    import uuid
+    edge = uuid.uuid4().hex
+    parts = (f"--{edge}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n".encode()
+             + json.dumps({**body, "attachments": [{"id": 0, "filename": name}]}).encode()
+             + f"\r\n--{edge}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{name}\"\r\n"
+               f"Content-Type: {'image/png' if name.endswith('.png') else 'application/octet-stream'}\r\n\r\n".encode()
+             + data + f"\r\n--{edge}--\r\n".encode())
+    return str(_ask(_with(link, wait="true"), parts, "POST", f"multipart/form-data; boundary={edge}").get("id") or "")
 
 
 def in_thread(link, thread):

@@ -14,7 +14,9 @@ ALWAYS = [("count", "the counter"), ("random", "1 to 100, or {random:1-6}, {rand
 VIEWER = [("user", "who typed it"), ("target", "the name after it, or who typed it"), ("text", "all they typed after it"),
           ("1", "the 1st word after it; {2} the 2nd, and so on"), ("their_game", "what {target} streamed last"),
           ("their_link", "the channel of {target}")]
-OBS = [("obs.scene", "the scene that's on now in OBS"), ("obs.live", "yes or no: are you streaming")]
+OBS = [("obs.scene", "the scene that's on now in OBS"), ("obs.live", "yes or no: are you streaming"), ("obs.recording", "yes or no: is OBS recording"),
+       ("obs.muted.Mic", "yes or no: is the source Mic muted (any source, by its name)"),
+       ("shot.number", "which screenshot of the stream it is (see OBS: a screenshot)"), ("shot.who", "who took the last screenshot")]
 REWARD = [("reward", "the name of the reward"), ("price", "what it cost, such as “100 Bits”")]
 SOUND = [("sound", "the sound that played")]
 ALERT = [("months", "how many months"), ("plan", "Prime, Tier 1, Tier 2 or Tier 3"), ("tier", "1, 2 or 3"), ("number", "how many"), ("bits", "how many Bits"), ("message", "what they wrote"),
@@ -72,6 +74,9 @@ def fill(text, values):
             value = get(var_name(name)) if get is not None else match[0]
         elif name.casefold().startswith("last."):
             get = values.get("last.*")
+            value = get(name) if get is not None else match[0]
+        elif name.casefold().startswith("obs.muted."):
+            get = values.get("obs.muted.*")
             value = get(name) if get is not None else match[0]
         elif name.casefold().startswith("lol."):
             get = values.get("lol.*")

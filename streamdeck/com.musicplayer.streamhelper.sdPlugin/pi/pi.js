@@ -23,6 +23,9 @@ const HELP = {
             "What's in Up next already still plays.",
   credits: "Rolls the credits in OBS: the songs of this stream, and who followed, subbed, raided and gave Bits. " +
            "Choose what's in them on the page Credits of Stream helper.",
+  screenshot: "Takes a screenshot of the scene that's on in OBS. It's kept in Stream helper › Alerts › Screenshots, " +
+              "and the key counts those of this stream.",
+  vcam: "Turns the virtual camera of OBS on or off. Green while it's on, also when you turn it on in OBS itself.",
   chatdial: "Turn through the latest chat messages. Press or tap: show it on stream (press again to take it off). Hold the screen: take it off.",
   eventsdial: "Turn through follows, subs, Bits and raids. Press: play its alert again. Tap the screen: thank them in chat.",
   readdial: "Turn: the volume of what's read aloud. Press or tap: skip it. Hold the screen: stop all reading.",
