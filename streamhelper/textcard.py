@@ -15,7 +15,7 @@ COLOR = {"twitch": "#57c98a", "soundeffects": "#ff6ba9", "streamhelper": "#9b7fe
 
 
 class TextCard:
-    def __init__(self, editor, command, owner):
+    def __init__(self, editor, command, owner, number="1"):
         self.editor, self.owner = editor, owner
         c = self.colors = editor.colors
         self.frame = tk.Frame(editor.inside, bg=c["PANEL"])
@@ -24,14 +24,14 @@ class TextCard:
         page.pack(side="left", fill="both", expand=True, padx=12, pady=(7, 10))
         head = tk.Frame(page, bg=c["PANEL"])
         head.pack(fill="x")
-        tk.Label(head, text="1", bg=c["PANEL"], fg=c["MUTED"], font=FONT).pack(side="left")
+        tk.Label(head, text=number, bg=c["PANEL"], fg=c["MUTED"], font=FONT).pack(side="left")
         tk.Label(head, text=command["title"], bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 10, "bold")).pack(side="left", padx=8)
         self.groups = owner.text_groups(command["key"]) if hasattr(owner, "text_groups") else []
         self.now = {}                   # id -> its text as it is in the window
         self.before = {tid: owner.text(tid) for _, them in self.groups for tid, _ in them}
         self.editing = None
         if self.groups:
-            tk.Label(head, text=f"{len(self.before)} texts", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9)).pack(side="right")
+            tk.Label(head, text=f"{len(self.before)} text{'s' * (len(self.before) != 1)}", bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9)).pack(side="right")
             self.now = {tid: dict(text) for tid, text in self.before.items()}
             self._make()
 
@@ -70,7 +70,7 @@ class TextCard:
         row = self.bottom = tk.Frame(page, bg=c["PANEL"])
         row.pack(fill="x")
         self.ways = ["", *self.owner.ways]
-        self.way = self._choice(row, ["The same as the rest", *self.owner.ways.values()], 19, self._chose)
+        self.way = self._choice(row, [getattr(self.owner, "same_way", "The same as the rest"), *self.owner.ways.values()], 19, self._chose)
         self.all = self._choice(row, ["Pick one", "Send all"], 8, self._chose)
         self.standard = ttk.Button(row, text="Standard text", takefocus=0, command=self._standard)
         self.standard.pack(side="right")
@@ -148,7 +148,7 @@ class TextCard:
         now = self.now[self.editing]
         now["text"] = self.box.get("1.0", "end-1c")
         more = len([line for line in now["text"].split("\n") if line.strip()]) > 1
-        if more and not now["part"]:
+        if more and not now["part"] and not getattr(self.owner, "picks_one", False):     # (Sound effects picks one, 1.15.0)
             self.all.current(1 if now["all"] else 0)
             self.all.pack(side="left", padx=6)
         else:

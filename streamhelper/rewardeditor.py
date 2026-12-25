@@ -49,7 +49,7 @@ class RewardEditor(Editor):
         self.rewards, self.owner, self.fresh = plugin.rewards_list, one.get("owner", ""), fresh
         self.texts = self.plays = None
         if self.owner:
-            self.BEGIN, self.NUMBER = (), 2
+            self.BEGIN, self.NUMBER = (), 3 if self._says_texts() else 2
             self.MENU = tuple(kinds for kinds in ACTIONS if "count" not in kinds) + (("wait",),)
         super().__init__(plugin, over, one)
 
@@ -243,10 +243,17 @@ class RewardEditor(Editor):
         elif self.owner:
             self.plays = PlaysCard(self, self.item)
             self.plays.frame.pack(fill="x", pady=(0, 6))
+            if self._says_texts():          # (what's said in chat, for channel points and Bits apart: Sound effects 1.6.0)
+                key = "linked:" + self.item["key"] if self.owner == "linked" else self.item["key"]
+                self.texts = TextCard(self, {**self.item, "key": key, "owner": "soundeffects", "title": "Says in chat"}, self.rewards.player, "2")
+                self.texts.frame.pack(fill="x", pady=(0, 6))
         else:
             low = tk.Frame(self.inside, bg=self.colors["BG"])
             low.pack(side="bottom", fill="x")
             self._words_list(low)
+
+    def _says_texts(self):
+        return self.owner in ("soundeffects", "linked") and hasattr(self.rewards.player, "text_groups")
 
     def _others(self):
         command = self.plugin.standard.get("twitch:" + self.item["same"])

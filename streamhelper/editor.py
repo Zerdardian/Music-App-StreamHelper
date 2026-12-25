@@ -1109,7 +1109,7 @@ class StandardEditor(Editor):
             Run(self.plugin, new_item(id=self.item["id"], do=do), self.plugin.streamer, "", test=True, told=say).start()
         if not told:
             say("Done: only what you added." if do else "Nothing is added yet." + (
-                " “Send a test” says one of its texts." if self.item["owner"] != "soundeffects" else ""))
+                " “Send a test” says one of its texts." if self.item["owner"] != "soundeffects" or self.texts.groups else ""))
 
     def save(self):
         """Returns True if it's saved."""

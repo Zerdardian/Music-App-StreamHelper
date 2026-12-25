@@ -2,6 +2,10 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.15.0** (2026-12-25)
+- A command, reward or Power-up of Sound effects shows what it says in chat in its own window: the texts of its way (a chat
+  command, channel points or Bits), with Said in chat / Not said, an example and “Send a test”. Needs Sound effects 1.6.0.
+
 **1.14.0** (2026-12-25)
 - A hype train (Alerts › A hype train, needs Twitch 1.12.0 and OBS overlay 1.12.0): tabs for when it begins, each new level, the
   end and a new record, each with its own alert (text, sound, variation) and chat texts (one at random or all; a level can have its
