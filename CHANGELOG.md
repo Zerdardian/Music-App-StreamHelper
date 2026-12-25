@@ -5,6 +5,7 @@ What's new in the Stream helper plugin for Music Player, newest first.
 **1.10.1** (2026-12-25)
 - The window of a command, a reward's list and a stream of the schedule only make the window they're opened from wait: the
   player's other windows go on taking clicks (with player 1.24.1; before that as it was).
+- Closing Settings no longer writes an error (“invalid command name … scrollbar”) from the Events page in the log.
 
 **1.10.0** (2026-12-25)
 - Patch notes your own way: a note under any line (＋ Note), shown below it on Discord; drag lines anywhere by their ⋮⋮, also

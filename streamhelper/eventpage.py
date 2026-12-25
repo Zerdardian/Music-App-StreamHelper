@@ -33,7 +33,7 @@ class EventsPage:
         box = ttk.Frame(page)
         box.pack(fill="both", expand=True)
         self.bar = ttk.Scrollbar(box, orient="vertical")
-        self.canvas = tk.Canvas(box, bg=c["BG"], highlightthickness=0, height=200, yscrollincrement=1, yscrollcommand=self.bar.set)
+        self.canvas = tk.Canvas(box, bg=c["BG"], highlightthickness=0, height=200, yscrollincrement=1, yscrollcommand=self._set)
         self.bar.configure(command=self.canvas.yview)
         self.canvas.pack(side="left", fill="both", expand=True)
         self.inside = tk.Frame(self.canvas, bg=c["BG"])
@@ -121,7 +121,13 @@ class EventsPage:
         for widget in (row, inside, *inside.winfo_children()):
             widget.bind("<MouseWheel>", self._wheel, add="+")
 
+    def _set(self, first, last):
+        if self.bar.winfo_exists():           # not while the page is closing
+            self.bar.set(first, last)
+
     def _fit(self):
+        if not self.bar.winfo_exists():
+            return
         self.canvas.itemconfigure(self._inside, width=self.canvas.winfo_width())
         high = self.inside.winfo_reqheight()
         self.canvas.configure(scrollregion=(0, 0, 10, max(high, 1)))
