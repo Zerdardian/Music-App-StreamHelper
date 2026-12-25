@@ -18,6 +18,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
   Change… sets which and in what order. Twitch is asked for what its ad and marker buttons need.
 - Quick buttons are big, at least 2 in a row (3 or 4 in a wider dock). A reward of Sound effects shows the picture of the sound it
   plays (with Sound effects 1.7.0; else its picture on Twitch): in color with “On”, or grey with “Off”.
+- A reward and a Power-up of Sound effects with the same name that play the same are one quick button: it turns both on or off
+  (on while one of them is).
 
 **1.15.0** (2026-12-25)
 - A command, reward or Power-up of Sound effects shows what it says in chat in its own window: the texts of its way (a chat

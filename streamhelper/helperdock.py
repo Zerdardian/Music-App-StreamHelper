@@ -90,6 +90,22 @@ class HelperDock:
             self.plugin.changed()
         return settings["dock_quick"]
 
+    def _twins(self):
+        """{the id of a reward: the ids of it and its twins}: a reward and a Power-up of Sound effects with the same name that play
+        the same are one quick button (the first is its id), that turns them on and off together."""
+        found, of = {}, {}
+        for one in self.plugin.deck._rewards():
+            if one.get("owner") in ("soundeffects", "linked") and one.get("plays"):
+                twins = of.setdefault((one["name"].casefold(), one["plays"]), [])
+                twins.append(one["id"])
+                found[one["id"]] = twins
+        return found
+
+    def _same(self, key, twins):
+        """The id of the quick button that does this (that of the first twin)."""
+        kind, _, rid = key.partition(":")
+        return "reward:" + twins[rid][0] if kind == "reward" and rid in twins else key
+
     def _all(self):
         """{id: (group, name)} of everything that can be a quick button."""
         plugin, deck = self.plugin, self.plugin.deck
@@ -97,7 +113,9 @@ class HelperDock:
         found.update({key: ("Stream helper", name) for key, name in STREAM_HELPER})
         commands = dict.fromkeys([one["name"] for one in plugin.settings["commands"] if one.get("name")] + plugin.ours.words())
         found.update({"cmd:" + name: ("Commands", name) for name in sorted(commands, key=str.casefold)})
-        found.update({"reward:" + one["id"]: ("Rewards", one["name"]) for one in deck._rewards()})
+        twins = self._twins()
+        found.update({"reward:" + one["id"]: ("Rewards", one["name"]) for one in deck._rewards()
+                      if one["id"] not in twins or twins[one["id"]][0] == one["id"]})
         found.update({"timer:" + one["id"]: ("Timers", one["name"]) for one in plugin.settings["timers"] if one.get("name")})
         return found
 
@@ -105,7 +123,9 @@ class HelperDock:
         """Is it on (True or False), or isn't it something that's on or off (None)?"""
         kind, _, rest = key.partition(":")
         if kind == "reward":
-            return (state["rewards"].get(rest) or [None])[0]
+            ons = [(state["rewards"].get(rid) or [None])[0] for rid in self._twins().get(rest, [rest])]
+            ons = [on for on in ons if on is not None]
+            return any(ons) if ons else None
         if kind == "timer":
             return (state["timers"].get(rest) or [None])[0]
         return {"shield": state["shield"], "pause": state["paused"], "chatobs": state["chat_shown"],
@@ -171,9 +191,9 @@ class HelperDock:
         return {"picture": self._pictures[token]}
 
     def _quick(self, state):
-        known = self._all()
-        quick = [self._with_picture({"id": key, "name": known[key][1], "on": self._on(key, state)})
-                 for key in self.quick_ids if key in known]
+        known, twins = self._all(), self._twins()
+        ids = dict.fromkeys(self._same(key, twins) for key in self.quick_ids)
+        quick = [self._with_picture({"id": key, "name": known[key][1], "on": self._on(key, state)}) for key in ids if key in known]
         groups = {}
         for key, (group, name) in known.items():
             groups.setdefault(group, []).append([key, name])
@@ -181,11 +201,17 @@ class HelperDock:
 
     def _press(self, key):
         deck, kind = self.plugin.deck, key.partition(":")[0]
-        if key not in self.quick_ids or key not in self._all():
+        twins = self._twins()
+        if key not in {self._same(one, twins) for one in self.quick_ids} or key not in self._all():
             return {"ok": False, "error": "That button isn't there any more."}
         if kind == "ad":
             answer = deck.act({"do": "ad", "how": "run", "seconds": key[3:]})
-        elif kind in ("reward", "timer"):
+        elif kind == "reward":           # (with its twins: all on, or all off)
+            rid = key.partition(":")[2]
+            on = not self._on(key, deck.state())
+            for one in twins.get(rid, [rid]):
+                answer = deck.act({"do": "reward", "id": one, "on": "1" if on else "0"})
+        elif kind == "timer":
             answer = deck.act({"do": kind, "id": key.partition(":")[2]})
         elif key == "snooze":
             answer = deck.act({"do": "ad", "how": "snooze"})
