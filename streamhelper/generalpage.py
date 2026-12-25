@@ -16,6 +16,8 @@ ALERTS = (("one_by_one", "One after another, the biggest first"), ("hold_break",
           ("together", "A raid or many gifts count as one alert"), ("automod", "Don't show names that AutoMod stops"),
           ("softer", "Make the music softer meanwhile"), ("sounds_here", "Also show the sounds of Sound effects"))
 SHARED = (("everywhere", "My bot's answers are seen in all chats"), ("commands", "Viewers in the other chats can use my commands"))
+READY = (("soon", "When I start “Starting soon”"), ("obs", "When OBS opens"), ("day", "The first time the player starts each day"),
+         ("only_wrong", "Only when something is wrong"))
 EVENTS = (("keep", "Keep the last 500, also when closed"), ("rewards", "Also rewards and sounds"), ("commands", "Also commands in chat"))
 
 
@@ -80,6 +82,7 @@ class AllSettings:
         pages._head(left, "REWARDS", 20)
         pages._note(left, "When they're paused, and when points go back.", width=HALF)
         ttk.Button(left, text="For all rewards…", takefocus=0, command=lambda: ForAll(pages.rewards)).pack(anchor="w", pady=(8, 0))
+        self._ready(left)
         pages._head(right, "ALERTS", 0)
         self._ticks(right, self.plugin.alert_list, ALERTS)
         pages._head(right, "THE LIST OF EVENTS", 20)
@@ -95,6 +98,29 @@ class AllSettings:
                            "has to be on, as for the music keys.", width=HALF).pack_configure(pady=(6, 0))
         self._deck_opened = False
         self._update_deck()
+
+    def _ready(self, left):
+        """“Ready to go live?” (ready.py): when the check shows itself, and what it checks."""
+        from .ready import CHECKS
+        ready = self.plugin.ready
+        self.pages._head(left, "READY TO GO LIVE?", 20)
+        self.pages._note(left, "Show the check:", width=HALF)
+        self._ticks(left, ready, READY)
+        row = ttk.Frame(left)
+        row.pack(anchor="w", pady=(4, 0))
+        button = ttk.Button(row, text="What it checks ▾", takefocus=0)
+        menu = tk.Menu(button, tearoff=False)
+        button.configure(command=lambda: menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height()))
+        self._ready_vars = {}
+        for key, name in CHECKS:
+            var = self._ready_vars[key] = tk.BooleanVar(self.win, key not in ready.rule("off"))
+
+            def turned(key=key, var=var):
+                off = [k for k in ready.rule("off") if k != key] + ([] if var.get() else [key])
+                ready.change_rule("off", off)
+            menu.add_checkbutton(label=name, variable=var, command=turned)
+        button.pack(side="left")
+        ttk.Button(row, text="Check now", takefocus=0, command=ready.show).pack(side="left", padx=8)
 
     def _update_deck(self):
         """Runs while Settings is open: the plugin in the Stream Deck app, and the one that comes with Stream helper."""
@@ -152,6 +178,10 @@ class AllSettings:
             if var.get() != owner.rule(name):
                 var.set(owner.rule(name))
         self.apart.set(f"{self.plugin.settings['apart']} minutes")
+        off = self.plugin.ready.rule("off")
+        for key, var in self._ready_vars.items():
+            if var.get() != (key not in off):
+                var.set(key not in off)
         self.league.refresh()
         self.discord.refresh()
         self.micpage.refresh()

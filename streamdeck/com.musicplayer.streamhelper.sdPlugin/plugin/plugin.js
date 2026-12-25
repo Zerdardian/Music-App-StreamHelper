@@ -15,7 +15,7 @@ const TEXT_FONT = '"Segoe UI", system-ui, sans-serif';
 const G = {
   command: "\uE945", shield: "\uEA18", pause: "\uF8AE", skipread: "\uE8BD", ads: "\uE916", marker: "\uE7C1",
   reward: "\uF133", timer: "\uE72C", replay: "\uEA8F", chatobs: "\uE8F2", break: "\uEC32", soon: "\uE93E", credits: "\uE714", requests: "\uE8D6",
-  volume: "\uE995", mute: "\uE74F", check: "\uE73E", screenshot: "\uE722", vcam: "\uE8B8",
+  volume: "\uE995", mute: "\uE74F", check: "\uE73E", screenshot: "\uE722", vcam: "\uE8B8", ready: "\uE73E",
 };
 const KINDS = { follow: "Follow", sub: "Sub", gift: "Gift", bits: "Bits", raid: "Raid", reward: "Reward", sound: "Sound",
                 command: "Command", hype: "Hype train", goal: "Goal", first: "First message" };
@@ -210,6 +210,7 @@ function keyDown(context, a) {
     case "credits": return helper(context, { do: "credits" });
     case "screenshot": return helper(context, { do: "screenshot" });
     case "vcam": return helper(context, { do: "vcam" });
+    case "ready": return helper(context, { do: "ready" });
     case "requests": return helper(context, { do: "requests" });
     case "break": {
       const minutes = s.minutes || "last";
@@ -486,6 +487,14 @@ const DRAW = {
     if (now && now.vcam == null) return key(ctx, a, { glyph: G.vcam, color: DIM, label: "No OBS" });
     key(ctx, a, { glyph: G.vcam, color: on ? GREEN : FG, ring: on ? GREEN : null, label: on ? "Virtual cam on" : "Virtual cam off",
                   labelColor: on ? GREEN : MUTED });
+  },
+
+  ready: (ctx, a) => {
+    const now = sh(), r = now && now.ready;
+    if (!r) return key(ctx, a, { glyph: G.ready, color: DIM, label: "Ready?" });
+    const color = { ok: GREEN, look: GOLD, bad: RED }[r[0]] || DIM;
+    key(ctx, a, { glyph: r[0] === "bad" ? "\uE711" : r[0] === "look" ? "\uE7BA" : G.ready, color, ring: r[0] === "wait" ? null : color,
+                  label: r[1], labelColor: r[0] === "ok" ? GREEN : r[0] === "wait" ? MUTED : color });
   },
 
   requests: (ctx, a) => {

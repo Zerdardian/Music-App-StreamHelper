@@ -4,7 +4,7 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.3.0.0"
+VERSION = "1.4.0.0"
 PREFIX = "com.musicplayer.streamhelper."
 KEYS = [
     ("command", "Command", "Runs one of your commands, as if you typed it in chat (such as !clip or !so)."),
@@ -23,6 +23,7 @@ KEYS = [
     ("credits", "Roll the Credits", "Rolls the credits of your stream in OBS: the songs, and who followed, subbed and raided."),
     ("screenshot", "Screenshot", "Takes a screenshot of the scene that's on in OBS. Kept in Stream helper › Screenshots."),
     ("vcam", "Virtual Camera", "Turns the virtual camera of OBS on or off. Green while it's on."),
+    ("ready", "Ready?", "Checks if everything is ready to go live. Green: ready; yellow: something to look at; red: a problem. Press: open the check."),
 ]
 DIALS = [
     ("chatdial", "Chat Dial", "Turn through the latest chat messages. Press: show that one on stream. Hold the screen: take it off.",

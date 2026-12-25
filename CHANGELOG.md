@@ -2,6 +2,17 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.13.0** (2026-12-25)
+- Ready to go live? Before a stream, one check shows what isn't ready, with a button to fix each: OBS connected (and its scene),
+  the sources of OBS overlay that were open last stream, the Twitch login and its permissions, the title and game (marked when
+  they're the same as last stream; Change… changes them), the sound output, the microphone (muted in OBS?), song requests open,
+  the webhook of the live message on Discord (only asked, nothing is posted), and the Riot key when you play League. It only
+  reads: it never changes anything by itself and never goes live.
+- It shows itself when you start “Starting soon” (and if you like when OBS opens, or the first time the player starts each
+  day; or only when something is wrong): Settings › General › Ready to go live?, with what it checks and Check now.
+- A new Stream Deck key “Ready?” (Stream Deck plugin 1.4): green, yellow or red, press it to open the check. With OBS overlay
+  1.12.0 for the sources and the microphone.
+
 **1.12.0** (2026-12-25)
 - Your commands on Discord (Commands › On Discord): every command that's on, by group (yours, music, sound effects, stream,
   League, and if you like those for mods), in one message, posted with the webhook of the live message or one of its own. When

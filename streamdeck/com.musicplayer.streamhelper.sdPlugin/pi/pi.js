@@ -26,6 +26,8 @@ const HELP = {
   screenshot: "Takes a screenshot of the scene that's on in OBS. It's kept in Stream helper › Alerts › Screenshots, " +
               "and the key counts those of this stream.",
   vcam: "Turns the virtual camera of OBS on or off. Green while it's on, also when you turn it on in OBS itself.",
+  ready: "Checks if everything is ready to go live: OBS and its sources, Twitch, the title and game, the sound, the microphone and more. " +
+         "Green: ready; yellow: something to look at; red: a problem. Press it to open the check. Choose what it checks in Stream helper › Settings › General.",
   chatdial: "Turn through the latest chat messages. Press or tap: show it on stream (press again to take it off). Hold the screen: take it off.",
   eventsdial: "Turn through follows, subs, Bits and raids. Press: play its alert again. Tap the screen: thank them in chat.",
   readdial: "Turn: the volume of what's read aloud. Press or tap: skip it. Hold the screen: stop all reading.",

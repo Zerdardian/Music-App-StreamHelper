@@ -14,10 +14,10 @@ import time
 from .moderation import SHIELD
 
 ACTS = ("key", "command", "shield", "skipread", "stopread", "pause", "snooze", "ad", "marker", "reward", "timer", "replay",
-        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "requests", "here", "screenshot", "vcam")
+        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "requests", "here", "screenshot", "vcam", "ready")
 REMOTE_KEYS = {"skipread": "Skip what is read", "stopread": "Stop all reading", "pause": "Pause everything (commands, timers, rewards)",
                "snooze": "Snooze the next ad", "shield": "Shield", "patchnotes": "Post patch notes", "screenshot": "Take a screenshot",
-              "vcam": "Virtual camera on or off"}
+              "vcam": "Virtual camera on or off", "ready": "Ready to go live?"}
 HERE = 15 * 60          # seconds: a key the Stream Deck showed this long ago still counts (see wants())
 CHAT, EVENTS = 40, 30   # how many the dials can turn through
 AD_SECONDS = (30, 60, 90, 120, 150, 180)
@@ -87,6 +87,7 @@ class Deck:
             "told": told if time.time() < until else "", "credits": plugin.credits.obs is not None,
             "requests": bool(self._twitch().settings.get("requests")) if self._twitch() is not None else None,
             "vcam": self._vcam(), "shots": plugin.screenshots.count(),
+            "ready": list(plugin.ready.summary()) if plugin.ready.results else None,
         }
 
     def _vcam(self):
@@ -157,6 +158,8 @@ class Deck:
             return self._screenshot({})
         elif key == "vcam":
             return self._vcam_key({})
+        elif key == "ready":
+            return self._ready({})
         elif key == "patchnotes":
             plugin.patch_notes.post(lambda problem, count: setattr(self, "told", (
                 "Nothing new" if problem.startswith("There's nothing") else "No webhook" if problem.startswith("Paste") else
@@ -260,6 +263,11 @@ class Deck:
         """The plugin Twitch itself (Stream helper has its extras), for its song requests."""
         twitch = getattr(self.plugin.twitch, "plugin", None)
         return twitch if hasattr(twitch, "take_requests") else None
+
+    def _ready(self, params):
+        """“Ready to go live?”: open the check (it checks again)."""
+        self.plugin.ready.show()
+        return {"ok": True}
 
     def _requests(self, params):
         """Song requests (!sr) paused or open again, as !requests off and on."""

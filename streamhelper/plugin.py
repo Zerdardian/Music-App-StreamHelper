@@ -30,6 +30,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     screenshots.py  the screenshots that commands, rewards and the Stream Deck take in OBS: kept, posted, and the page Screenshots
                   (screenshotpage.py); cheese.py has the ready-made reward “Say cheese!”
     commandlist.py  the list of commands on Discord, for !commands: the tab Commands › On Discord (commandlistpage.py)
+    ready.py      “Ready to go live?”: the check before a stream, its window, and its choices in Settings › General
     editor.py     the window to change a command or timer
     rewardeditor.py  and that for a reward
     table.py      the lists on those pages
@@ -58,6 +59,7 @@ from .schedule import Schedule
 from .screenshots import Screenshots
 from .patchnotes import PatchNotes
 from .commandlist import CommandList
+from .ready import Ready
 from .songplay import SongPlayer
 from .streamlog import StreamLog
 from .credits import Credits
@@ -133,6 +135,7 @@ DEFAULTS = {
     "poll_rules": {},
     "poll_items": {},
     "screenshots": {},          # what's different from RULES in screenshots.py
+    "ready": {},                # “Ready to go live?”: what's different from RULES in ready.py
 }
 
 
@@ -146,7 +149,7 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
-                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "schedule": {}, "patch_notes": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "schedule": {}, "patch_notes": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {}, "ready": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -167,6 +170,7 @@ class StreamHelper:
         self.schedule = Schedule(self)
         self.patch_notes = PatchNotes(self)
         self.command_list = CommandList(self)
+        self.ready = Ready(self)
         self.song_player = SongPlayer(self)
         self.stream_log = StreamLog(self)
         self.credits = Credits(self)
@@ -277,6 +281,7 @@ class StreamHelper:
         self.lol_game.look()
         self.polls.look()
         self.viewers.look()
+        self.ready.look()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
             self.save_soon()
