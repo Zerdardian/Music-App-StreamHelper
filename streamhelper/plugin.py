@@ -166,6 +166,7 @@ class StreamHelper:
         self.variables = Variables(self)
         self.event_log = Events(self)
         self.deck = Deck(self)
+        self._chat_dock = None
         self.alert_list = Alerts(self)
         self.standard = Standard(self)
         self.stream_commands, self.quotes = StreamCommands(self), Quotes(self)
@@ -581,10 +582,18 @@ class StreamHelper:
         return self.deck.state()
 
     def remote_read(self, params):
-        return self.deck.read(params)
+        return self.chat_dock.read(params) if params.get("dock") == "chat" else self.deck.read(params)
 
     def remote_act(self, params):
-        return self.deck.act(params)
+        return self.chat_dock.act(params) if params.get("dock") == "chat" else self.deck.act(params)
+
+    @property
+    def chat_dock(self):
+        """The Chat dock in OBS (see chatdock.py): made when it first asks."""
+        if self._chat_dock is None:
+            from .chatdock import ChatDock
+            self._chat_dock = ChatDock(self)
+        return self._chat_dock
 
     def close(self):
         if not self._closing:           # (without us nothing would make them cheaper again)
