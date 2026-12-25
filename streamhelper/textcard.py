@@ -173,7 +173,8 @@ class TextCard:
         if wrong:
             said = f"{{{wrong[0]}}} can't be used here: chat would see it just like that."
         elif not line or now["way"] == "none":
-            said = "This part is left out." if now["part"] else "Nothing is said."
+            empty = getattr(self.owner, "empty_said", lambda tid: "")(self.editing) if not line else ""      # (Sound effects 1.6.0)
+            said = empty or ("This part is left out." if now["part"] else "Nothing is said.")
         else:
             said = "In chat:  " + self.owner.example(self.editing, line, now["way"])
         self.example.configure(text=said)

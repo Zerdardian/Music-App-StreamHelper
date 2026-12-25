@@ -5,6 +5,8 @@ What's new in the Stream helper plugin for Music Player, newest first.
 **1.15.0** (2026-12-25)
 - A command, reward or Power-up of Sound effects shows what it says in chat in its own window: the texts of its way (a chat
   command, channel points or Bits), with Said in chat / Not said, an example and “Send a test”. Needs Sound effects 1.6.0.
+- For a reward, Power-up or command of one sound, the card also has “This sound only”: that sound's own texts for that way, the same
+  as in the window of the sound (they go back and forth). Empty: the texts for every sound they choose.
 - Saving the window of a Sound effects reward only changes what you changed there: a cooldown changed in the window of the sound
   while it was open stays. The list on Rewards shows a change made in Sound effects at once (with Sound effects 1.6.0).
 - League kills and deaths on Events (and in the block and in OBS) are only shown while their alert is on. They're kept: turn the
