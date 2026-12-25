@@ -78,6 +78,7 @@ from .questiontool import QuestionTool
 from .quotes import Quotes
 from .rewardpage import WaitingBlock
 from .rewards import Rewards
+from .rewardpics import RewardPictures
 from .settings import CHAT_PAGE, COMMANDS_PAGE, PAGES, QUOTES, TABS, TWITCH, SettingsPages
 from .tabs import GROUPS, WHERE
 from .standard import Standard
@@ -187,6 +188,7 @@ class StreamHelper:
         self.timers = Timers(self)
         self.ads = Ads(self)
         self.rewards_list = Rewards(self)
+        self.reward_pictures = RewardPictures(self)
         self._closing = False           # is the whole player closing?
         self._needs = self.needs()
         api.on("app_closing", lambda: setattr(self, "_closing", True))

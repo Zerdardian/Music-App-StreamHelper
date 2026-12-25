@@ -8,6 +8,7 @@ from .textbox import entry
 from .words import parts
 
 HIGH, GAP = 34, 4               # of a row, and between them
+ICON = 24                       # a reward's picture in front of its name
 TICK, CROSS = 34, 32            # the width of both ends
 FONT, HEAD = ("Segoe UI", 10), ("Segoe UI", 8, "bold")
 
@@ -42,7 +43,8 @@ class Table:
 
     def fill(self, rows):
         """rows: [{"id", "on", "cells"}], also with "color" (of the stripe) and "cross" (False: it can't be removed) and "tick" (False: there's none); a cell is a text, a text and what's under it (a tuple, for high rows), or
-        a list of (name, colour): labels."""
+        a list of (name, colour): labels. "icon": (a tk.PhotoImage or None, the colour behind it, what hovering it says) in front of the
+        first cell."""
         if rows != self.rows:
             self.rows = rows
             self.draw()
@@ -110,10 +112,40 @@ class Table:
             if row["on"] and tick:
                 canvas.create_line(14, middle - 4, 22, middle + 4, width=2, fill=colors["BG"])
                 canvas.create_line(22, middle - 4, 14, middle + 4, width=2, fill=colors["BG"])
-            for (x, width), cell in zip(places, row["cells"]):
+            icon = row.get("icon")
+            for n_cell, ((x, width), cell) in enumerate(zip(places, row["cells"])):
+                if n_cell == 0 and icon is not None:
+                    self._icon(icon, x, middle, n)
+                    x, width = x + ICON + 8, width - ICON - 8
                 self._cell(cell, x, middle, width - 10, row["on"])
             if row.get("cross", True):
                 canvas.create_text(wide - CROSS // 2, middle, text="✕", font=FONT, fill=colors["MUTED"], tags=f"cross{n}")
+
+    def _icon(self, icon, x, y, n):
+        image, color, tip = icon
+        canvas, half = self.canvas, ICON // 2
+        tag = f"icon{n}"
+        canvas.create_rectangle(x, y - half, x + ICON, y + half, width=0, fill=color or self.colors["TRACK_BG"], tags=tag)
+        if image is not None:
+            canvas.create_image(x + half, y, image=image, tags=tag)
+        if tip:
+            canvas.tag_bind(tag, "<Enter>", lambda e: self._tip(tip, e))
+            canvas.tag_bind(tag, "<Leave>", lambda e: self._tip(None, e))
+
+    def _tip(self, text, event):
+        """A small note next to the mouse, or none."""
+        tip = getattr(self, "_tip_win", None)
+        if tip is not None and tip.winfo_exists():
+            tip.destroy()
+        self._tip_win = None
+        if not text:
+            return
+        tip = self._tip_win = tk.Toplevel(self.canvas)
+        tip.wm_overrideredirect(True)
+        tip.attributes("-topmost", True)
+        tk.Label(tip, text=text, bg=self.colors["PANEL"], fg=self.colors["FG"], font=("Segoe UI", 9), padx=8, pady=4,
+                 highlightthickness=1, highlightbackground=self.colors["TRACK_BG"]).pack()
+        tip.geometry(f"+{event.x_root + 14}+{event.y_root + 12}")
 
     def _cell(self, cell, x, y, wide, on):
         canvas, colors, end = self.canvas, self.colors, x + wide

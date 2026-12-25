@@ -52,10 +52,12 @@ class RewardsPage:
         buttons.pack(side="top", fill="x", pady=(10, 0))
         self.add_button = ttk.Button(buttons, text="Add a reward  ▾", style="Accent.TButton", takefocus=0, command=self._choose)
         self.add_button.pack(side="left")
+        ttk.Label(buttons, style="Muted.TLabel", text="Hover an icon: its own picture, or Twitch's standard one.").pack(side="left", padx=12)
         ttk.Button(buttons, text="For all rewards…", takefocus=0, command=lambda: ForAll(self)).pack(side="right")
         self.wrong = ttk.Label(low, foreground=RED, wraplength=WIDTH, justify="left")
         self.filter = Filter(self.colors, page, TABS, self.fill, 14)
-        self.table = Table(self.colors, page, [("NAME ON TWITCH", 142), ("WHAT IT DOES", 0), ("PRICE", 66), ("COOLDOWN", 72), ("FROM, AND ALSO", 136)], 120,
+        self.pictures = self.plugin.reward_pictures
+        self.table = Table(self.colors, page, [("NAME ON TWITCH", 174), ("WHAT IT DOES", 0), ("PRICE", 66), ("COOLDOWN", 72), ("FROM, AND ALSO", 136)], 120,
                            self._toggle, self._open, self._remove, "Nothing here. Add a reward: for channel points or for Bits.")
         self.table.frame.pack(fill="both", expand=True)
 
@@ -68,9 +70,13 @@ class RewardsPage:
             chips = [CHIPS[kind] for kind in dict.fromkeys(action["do"] for action in one["do"]) if kind in CHIPS]
             about = one["about"] if owner else ""       # (of an own one, that's the description)
             rows.append((FROM[owner] if owner else "My own", "bits" if one["bits"] else "points", {
-                "id": one["id"], "on": one["on"], "color": label[1], "cross": owner not in ("twitch", "linked"), "tick": owner != "linked", "cells": [
+                "id": one["id"], "on": one["on"], "color": label[1], "icon": self.pictures.icon(one, self.win, done=self._pictures_came), "cross": owner not in ("twitch", "linked"), "tick": owner != "linked", "cells": [
                     one["name"], about or does(one), f"{'◆' if one['bits'] else '★'} {one['price']}" + " ↑" * (one["id"] in self.rewards.rising.all), short_time(one["cooldown"]), [label, *chips]]}))
         self.table.fill(self.filter.rows(rows))
+
+    def _pictures_came(self):
+        if self.win.winfo_exists():
+            self.fill()
 
     def refresh(self, text, color):
         """text and color: how the connection is."""

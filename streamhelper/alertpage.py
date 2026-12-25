@@ -133,7 +133,7 @@ class AlertsPage:
         title.pack(anchor="w")
         self.hype_under = tk.Label(name, bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 8), cursor="hand2")
         self.hype_under.pack(anchor="w")
-        label = tk.Label(table, text="Begins, each level, the end and your record, with the bar in OBS. Click its name.", bg=c["BG"],
+        label = tk.Label(table, text="Alerts, chat texts and a bar in OBS.", bg=c["BG"],
                          fg=c["MUTED"], font=("Segoe UI", 9), cursor="hand2")
         label.grid(row=n, column=2, columnspan=3, sticky="w")
         for widget in (name, title, self.hype_under, label):

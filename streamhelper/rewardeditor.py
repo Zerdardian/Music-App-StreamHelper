@@ -61,6 +61,7 @@ class RewardEditor(Editor):
     # ------------------------------------------------------------ the left side
     def _starts(self, page):
         one = self.item
+        self._picture(page)
         self.name = self._field(page, "Name", one["name"])
         row = self._row(page, "Price")
         self.kind = None
@@ -97,6 +98,50 @@ class RewardEditor(Editor):
             self.asks = tk.BooleanVar(self.win, one["asks"])
             ttk.Checkbutton(page, text="Viewers type something with it", variable=self.asks, takefocus=0, command=self._other_kind).pack(anchor="w")
             self._other_kind()
+
+    def _picture(self, page):
+        """Its picture on Twitch, which only Twitch can change (see rewardpics.py)."""
+        c, pictures = self.colors, self.plugin.reward_pictures
+        row = tk.Frame(page, bg=c["BG"])
+        row.pack(fill="x", pady=(0, 8))
+        self.icon = tk.Label(row, bg=c["TRACK_BG"], width=7, height=3)
+        self.icon.pack(side="left")
+        words = tk.Frame(row, bg=c["BG"])
+        words.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        self.icon_text = tk.Label(words, bg=c["BG"], fg=c["FG"], font=("Segoe UI", 10), anchor="w")
+        self.icon_text.pack(fill="x")
+        self.icon_color = tk.Label(words, bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 9), anchor="w")
+        self.icon_color.pack(fill="x")
+        buttons = tk.Frame(words, bg=c["BG"])
+        buttons.pack(fill="x", pady=(4, 0))
+        self.icon_buttons = []
+        if not (self.item.get("bits") or self.owner == "linked"):
+            self.icon_buttons = [ttk.Button(buttons, text="Change on Twitch…  ↗", takefocus=0, command=pictures.change_on_twitch),
+                                 ttk.Button(buttons, text="↻  Look again", takefocus=0, command=self._look_again)]
+            for button in self.icon_buttons:
+                button.pack(side="left", padx=(0, 6))
+        self._show_picture()
+
+    def _show_picture(self):
+        if not self.win.winfo_exists():
+            return
+        one, pictures = self.item, self.plugin.reward_pictures
+        image, color, tip = pictures.icon(one, self.win, small=False, done=self._show_picture)
+        self._icon_image = image                # (Tk forgets a picture nobody holds)
+        if image is not None:
+            self.icon.configure(image=image, width=56, height=56, bg=color or self.colors["TRACK_BG"])
+        else:
+            self.icon.configure(image="", width=7, height=3, bg=color or self.colors["TRACK_BG"])
+        about = pictures.about(one)
+        self.icon_text.configure(text=tip if about or one.get("bits") or self.owner == "linked" else
+                                 "Twitch's standard picture, once it's on Twitch" if pictures.can() else tip)
+        self.icon_color.configure(text=f"Colour behind it: {color.upper()}" if color else
+                                  "Only Twitch can change the picture: the button opens the right page.")
+
+    def _look_again(self):
+        self.plugin.reward_pictures.look_again()
+        self.icon_text.configure(text="Asking Twitch…")
+        self.win.after(3000, self._show_picture)
 
     def _rising(self, page):
         """Does it get more expensive each time? (Not for Bits.)"""

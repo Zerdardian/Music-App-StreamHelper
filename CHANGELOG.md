@@ -12,6 +12,9 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - Words {hype.level} {hype.percent} {hype.time} {hype.top} {hype.people} {hype.bits} {hype.subs} {hype.record} {hype.record_date}
   {hype.is_record}. Each moment is a line in the event list (Replay works). “Try a hype train” plays a made-up one up to the level
   you pick, without chat and without touching the record: for before you're an affiliate.
+- Rewards show their picture on Twitch in front of their name (hover it: its own picture, or Twitch's standard one on its colour;
+  Power-ups only have a colour). A reward's window shows it larger, with “Change on Twitch… ↗” (Twitch doesn't let a program
+  send a picture, so this opens the right page) and “↻ Look again”. Pictures are downloaded as you use the list and kept 30 days.
 
 **1.13.0** (2026-12-25)
 - Ready to go live? Before a stream, one check shows what isn't ready, with a button to fix each: OBS connected (and its scene),
