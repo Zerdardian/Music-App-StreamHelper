@@ -1,7 +1,7 @@
 {
   "id": "streamhelper",
   "name": "Stream helper",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Your own chat commands, timers, rewards, alerts, moderation, polls and predictions on Twitch, in the player, in chat and in OBS.",
   "repository": "https://github.com/Zerdardian/Music-App-StreamHelper",
   "author": "Music Player",

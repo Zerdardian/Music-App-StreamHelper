@@ -12,6 +12,10 @@ LONGEST, LONGEST_NAME = 1900, 80       # (Discord takes 2000 characters)
 NOT_A_NAME = re.compile(r"discord|clyde", re.I)      # (Discord refuses these)
 
 
+class Forum(OSError):
+    """The webhook is in a forum (or media) channel: a message there has to start a thread, or go in one."""
+
+
 def problem(link):
     """Why this can't be the link of a webhook, or ""."""
     if not link or DISCORD.fullmatch(link):
@@ -59,6 +63,13 @@ def _ask(link, body, method):
         with urllib.request.urlopen(asked, timeout=15) as answer:
             data = answer.read(1_000_000)
     except urllib.error.HTTPError as exc:
+        if exc.code == 400 and method == "POST":
+            try:
+                said = json.loads(exc.read(10_000) or b"{}")
+            except (OSError, ValueError):
+                said = {}
+            if said.get("code") == 220001 or "thread_name" in str(said.get("message", "")):
+                raise Forum("That webhook is in a forum channel: a post there starts a thread.") from None
         raise OSError("That webhook isn't there any more: make a new one." if exc.code in (401, 403) else
                       "That message isn't there any more." if exc.code == 404 and method == "PATCH" else
                       "That webhook isn't there any more: make a new one." if exc.code == 404 else f"It didn't work (error {exc.code}).") from None
@@ -85,9 +96,20 @@ def look(link, name="", picture=b""):
         raise
 
 
+def answer(link, body):
+    """(In the background.) A message on Discord: body as Discord takes it ("content", "embeds", "allowed_mentions", "thread_name").
+    Returns the message as Discord gives it back. Forum if it has to start a thread (body without "thread_name")."""
+    return _ask(_with(link, wait="true"), body, "POST")
+
+
 def post(link, body):
-    """(In the background.) A message on Discord: body as Discord takes it ("content", "embeds", "allowed_mentions"). Returns its id."""
-    return str(_ask(_with(link, wait="true"), body, "POST").get("id") or "")
+    """(In the background.) Like answer(), but returns only its id."""
+    return str(answer(link, body).get("id") or "")
+
+
+def in_thread(link, thread):
+    """The link that posts in that thread (of a forum channel)."""
+    return _with(link, thread_id=thread)
 
 
 def edit(link, message, body):

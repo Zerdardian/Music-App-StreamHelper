@@ -2,6 +2,16 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.10.0** (2026-12-25)
+- Patch notes your own way: a note under any line (＋ Note), shown below it on Discord; drag lines anywhere by their ⋮⋮, also
+  into sections of your own (＋ A section, a name with an emoji if you like), and drag sections to change their order. Any
+  section can get another name (✎); “Back to the standard order” puts every line back in its own section, notes and words stay.
+- What changes later goes in its own section, at the bottom, never into yours. A line that goes away takes its note with it;
+  one that gets other words stays where you put it, with its note. Empty sections aren't posted, and your sections stay for
+  the next list.
+- A webhook of a forum channel works too: each post starts a thread of its own, named after the title, and a long list
+  goes on in that thread.
+
 **1.9.0** (2026-12-25)
 - Patch notes on Discord (Settings › Patch notes): new, removed and changed sounds (of Sound effects), chat commands, and rewards
   and Power-ups collect in a list by themselves. Nothing is posted until you press “Post patch notes”; then it goes to Discord as

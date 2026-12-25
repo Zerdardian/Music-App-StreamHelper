@@ -5,9 +5,12 @@ Nothing is kept per change. At the last post (or the first time) a picture is ta
 different from that now. So a sound that's added and removed again before posting isn't in it, two renames are one line, and what's
 changed back isn't there any more. The user can change the words of a line or leave it out ("edits": {key: {"was": the words it had
 then, "text" or "off"}}: forgotten when that line's words aren't the same any more) and add lines of their own ("own").
+A line can have a note ("notes": {key: words}), and lines can go in other sections, also of the user's own ("sections", see
+sections()); both are forgotten when the line goes away, and kept when it gets other words. In a forum channel, a post starts a
+thread (_send).
 
 The settings are in "patch_notes": base ({part: {id: what it was}}, a part only once it could be read), since (when that was), edits,
-own, title, collect ({"sounds", "commands", "rewards"}: True/False), last ({"at", "count"} of the last post), name (put on the webhook).
+own ([{"id", "text"}]), notes, sections, made (ids given out), title, collect ({"sounds", "commands", "rewards"}: True/False), last ({"at", "count", "thread"} of the last post), name (put on the webhook).
 The picture put on the webhook is kept as patchnotes_picture.png, only to show it.
 """
 
@@ -48,7 +51,7 @@ class PatchNotes:
     @property
     def saved(self):
         notes = self.plugin.settings.setdefault("patch_notes", {})
-        for key, value in (("base", {}), ("since", 0), ("edits", {}), ("own", []), ("title", TITLE),
+        for key, value in (("base", {}), ("since", 0), ("edits", {}), ("own", []), ("notes", {}), ("sections", []), ("title", TITLE),
                            ("collect", {"sounds": True, "commands": True, "rewards": True}), ("last", {})):
             notes.setdefault(key, value)
         return notes
@@ -221,16 +224,24 @@ class PatchNotes:
 
     def shown(self, now=None):
         """[(group, key, sign, words, off, own words)] as the list shows them: with the user's own words, and those left out.
-        Edits of a line whose words changed since are forgotten."""
+        Edits of a line whose words changed since are forgotten (only of parts that can be read now: Twitch may be off)."""
+        now = self.check() if now is None else now
         notes, rows = self.saved, []
         lines = self.lines(now)
-        edits = notes["edits"]
-        for key in [key for key, edit in edits.items() if not any(k == key and words == edit["was"] for _, k, _, words in lines)]:
+        edits, readable = notes["edits"], self._readable(now)
+        for key in [key for key, edit in edits.items() if key.split(":")[0] in readable
+                    and not any(k == key and words == edit["was"] for _, k, _, words in lines)]:
             del edits[key]
         for group, key, sign, words in lines:
             edit = edits.get(key, {})
             rows.append((group, key, sign, edit.get("text") or words, bool(edit.get("off")), bool(edit.get("text"))))
         return rows
+
+    def _readable(self, now):
+        """The parts whose lines are all known now: what's not among them is really gone."""
+        notes = self.saved
+        return {part for group, parts in PARTS.items() if notes["collect"].get(group, True)
+                for part in parts if part in now and part in notes["base"]}
 
     def edit(self, key, text=None, off=None):
         """Other words for a line (""/None: its own again), or leave it out (off)."""
@@ -250,31 +261,164 @@ class PatchNotes:
             notes["edits"][key] = edit
         self.plugin.save()
 
+    # ------------------------------------------------------------ lines of the user's own
+    def _own(self):
+        """[{"id", "text"}] (it was a list of words before 1.10.0)."""
+        own = self.saved["own"]
+        for n, one in enumerate(own):
+            if isinstance(one, str):
+                own[n] = {"id": self._new_id("o"), "text": one}
+        return own
+
+    def _new_id(self, start):
+        notes = self.saved
+        notes["made"] = notes.get("made", 0) + 1
+        return f"{start}{notes['made']}"
+
     def add_own(self, text):
         text = " ".join(text.split())[:300]
         if text:
-            self.saved["own"].append(text)
+            self._own().append({"id": self._new_id("o"), "text": text})
             self.plugin.save()
 
-    def change_own(self, index, text):
-        own = self.saved["own"]
-        if 0 <= index < len(own):
-            text = " ".join(text.split())[:300]
-            if text:
-                own[index] = text
-            else:
-                del own[index]
+    def change_own(self, key, text):
+        """key: "own:<id>". Empty text: remove it (and its note)."""
+        own = self._own()
+        one = next((one for one in own if f"own:{one['id']}" == key), None)
+        if one is None:
+            return
+        text = " ".join(text.split())[:300]
+        if text:
+            one["text"] = text
+        else:
+            own.remove(one)
+            self.saved["notes"].pop(key, None)
+        self.plugin.save()
+
+    # ------------------------------------------------------------ notes under lines
+    def note(self, key, text):
+        """A note under a line ("": none). It goes when its line goes, and stays when the line gets other words."""
+        text = " ".join(text.split())[:300]
+        notes = self.saved["notes"]
+        if text:
+            notes[key] = text
+        elif key in notes:
+            del notes[key]
+        else:
+            return
+        self.plugin.save()
+
+    # ------------------------------------------------------------ sections, and where the lines are
+    def sections(self):
+        """[{"id", "name" (only if it has another), "keys", "mine" (a section of the user's own)}] in their order."""
+        sections = self.saved["sections"]
+        for group in (*PARTS, "own"):
+            if not any(one["id"] == group for one in sections):
+                sections.append({"id": group, "keys": []})
+        return sections
+
+    @staticmethod
+    def name_of(section):
+        return section.get("name") or HEADS.get(section["id"], "")
+
+    def layout(self, now=None):
+        """[(section, [line])] as it's posted, in order; line: {"key", "group", "sign", "words", "off", "mine", "note"}.
+        A line goes where the user put it, or else at the bottom of its own section. Where and notes of lines that are gone
+        are forgotten."""
+        now = self.check() if now is None else now
+        notes = self.saved
+        found = {key: {"key": key, "group": group, "sign": sign, "words": words, "off": off, "mine": mine}
+                 for group, key, sign, words, off, mine in self.shown(now)}
+        for one in self._own():
+            key = f"own:{one['id']}"
+            found[key] = {"key": key, "group": "own", "sign": "own", "words": one["text"], "off": False, "mine": False}
+        readable = self._readable(now) | {"own"}
+        gone = lambda key: key not in found and key.split(":")[0] in readable
+        sections, changed, placed, out = self.sections(), False, set(), []
+        for section in sections:
+            keep = [key for key in section["keys"] if not gone(key)]
+            if keep != section["keys"]:
+                section["keys"], changed = keep, True
+            shown = [key for key in keep if key in found and key not in placed]
+            placed.update(shown)
+            out.append((section, shown))
+        own = {section["id"]: shown for section, shown in out}
+        for key, line in found.items():
+            if key not in placed:
+                own[line["group"]].append(key)
+        for key in [key for key in notes["notes"] if gone(key)]:
+            del notes["notes"][key]
+            changed = True
+        if changed:
+            self.plugin.save()
+        return [(section, [{**found[key], "note": notes["notes"].get(key, "")} for key in shown]) for section, shown in out]
+
+    def add_section(self, name):
+        name = " ".join(name.split())[:60]
+        if not name:
+            return None
+        section = {"id": self._new_id("s"), "name": name, "keys": [], "mine": True}
+        self.sections().insert(0, section)
+        self.plugin.save()
+        return section["id"]
+
+    def rename_section(self, sid, name):
+        """Another name; empty: a section of the user's own keeps its name, one of the standard ones gets its own back."""
+        section = next((one for one in self.sections() if one["id"] == sid), None)
+        name = " ".join(name.split())[:60]
+        if section is None or (not name and section.get("mine")):
+            return
+        section.pop("name", None) if not name or name == HEADS.get(sid) else section.update(name=name)
+        self.plugin.save()
+
+    def remove_section(self, sid):
+        """Only one of the user's own: its lines go back to their own sections."""
+        sections = self.sections()
+        section = next((one for one in sections if one["id"] == sid and one.get("mine")), None)
+        if section is not None:
+            sections.remove(section)
             self.plugin.save()
 
-    def count(self):
+    def move(self, key, sid, index):
+        """Put a line in a section, as the index-th line there (as it's shown, without the line itself)."""
+        layout = self.layout()
+        if not any(line["key"] == key for _, lines in layout for line in lines):
+            return
+        for section, lines in layout:
+            keys = [line["key"] for line in lines if line["key"] != key]
+            if section["id"] == sid:
+                keys.insert(max(0, min(index, len(keys))), key)
+            section["keys"] = keys
+        self.plugin.save()
+
+    def move_section(self, sid, index):
+        sections = self.sections()
+        section = next((one for one in sections if one["id"] == sid), None)
+        if section is not None:
+            sections.remove(section)
+            sections.insert(max(0, min(index, len(sections))), section)
+            self.plugin.save()
+
+    def standard_order(self):
+        """Every line back in its own section, and those in their order; the user's own sections stay (empty), at the end."""
+        sections = self.sections()
+        for section in sections:
+            section["keys"] = []
+        standard = {one["id"]: one for one in sections if not one.get("mine")}
+        sections[:] = [standard[group] for group in (*PARTS, "own")] + [one for one in sections if one.get("mine")]
+        self.plugin.save()
+
+    def count(self, layout=None):
         """How many lines would be posted now."""
-        return sum(not off for *_, off, _ in self.shown()) + len(self.saved["own"])
+        return sum(not line["off"] for _, lines in (layout or self.layout()) for line in lines)
 
     def clear(self, now=None):
-        """Start again from how everything is now (also after posting)."""
+        """Start again from how everything is now (also after posting). The sections stay, empty."""
         notes, now = self.saved, self.now() if now is None else now
         notes["base"].update(now)
-        notes.update(since=time.time(), edits={}, own=[])
+        notes.update(since=time.time(), edits={}, own=[], notes={})
+        for section in self.sections():
+            section["keys"] = []
         self.plugin.save()
 
     # ------------------------------------------------------------ posting
@@ -283,15 +427,20 @@ class PatchNotes:
         return self.saved["title"].replace("{date}", f"{day.tm_mday} {time.strftime('%b', day)}").replace(
             "{channel}", self.plugin.streamer or "")[:250] or "Patch notes"
 
-    def messages(self, rows):
+    def messages(self, layout):
         """The bodies to post: one card each, the first with the title (more if it's too long for one)."""
-        groups = {}
-        for group, _key, sign, words, off, _own in rows:
-            if not off:
-                groups.setdefault(group, []).append({"+": "＋ ", "-": "－ ", "~": "✎ "}[sign] + words)
-        if self.saved["own"]:
-            groups["own"] = [md(text) for text in self.saved["own"]]
-        blocks = [f"**{HEADS[group]}**\n" + "\n".join(groups[group]) for group in (*PARTS, "own") if group in groups]
+        blocks, count = [], 0
+        for section, lines in layout:
+            said = []
+            for line in lines:
+                if line["off"]:
+                    continue
+                words = md(line["words"]) if line["sign"] == "own" else line["words"]
+                said.append({"+": "＋ ", "-": "－ ", "~": "✎ ", "own": ""}[line["sign"]] + words +
+                            (f"\n　↳ *{md(line['note'])}*" if line["note"] else ""))
+            if said:
+                count += len(said)
+                blocks.append(f"**{md(self.name_of(section))}**\n" + "\n".join(said))
         cards, text = [], ""
         for block in blocks:
             for piece in [block] if len(block) <= LONGEST else [block[i:i + LONGEST] for i in range(0, len(block), LONGEST)]:
@@ -302,7 +451,6 @@ class PatchNotes:
         if text:
             cards.append(text)
         since = time.localtime(self.saved["since"] or time.time())
-        count = sum(len(lines) for lines in groups.values())
         bodies = []
         for n, card in enumerate(cards):
             embed = {"description": card, "color": PURPLE}
@@ -313,34 +461,48 @@ class PatchNotes:
             bodies.append({"embeds": [embed], "allowed_mentions": {"parse": []}})
         return bodies
 
+    @staticmethod
+    def _send(link, bodies, name):
+        """(In the background.) Post them one after the other. In a forum channel the first starts a thread called name, and the
+        others go in it. Returns whether it became a thread."""
+        thread = ""
+        for body in bodies:
+            if thread:
+                webhook.post(webhook.in_thread(link, thread), body)
+                continue
+            try:
+                webhook.post(link, body)
+            except webhook.Forum:
+                answer = webhook.answer(link, {**body, "thread_name": name[:100]})
+                thread = str(answer.get("channel_id") or answer.get("id") or "")
+                if not thread:
+                    break
+        return bool(thread)
+
     def post(self, told):
         """Post the list, then start a new one. told(problem or "", posted count)."""
         link, now = self.link, self.now()
-        rows = self.shown(now)
-        count = sum(not off for *_, off, _ in rows) + len(self.saved["own"])
+        layout = self.layout(now)
+        count = self.count(layout)
         if not link:
             told(NOT_YET, 0)
             return
         if not count:
             told("There's nothing to post yet.", 0)
             return
-        bodies = self.messages(rows)
+        bodies, name = self.messages(layout), self.title()
 
-        def work():
-            for body in bodies:
-                webhook.post(link, body)
-
-        def over(answer, error):
+        def over(thread, error):
             self.problem = "" if error is None else str(error) or "It didn't work."
             if error is None:
                 self.clear(now)
-                self.saved["last"] = {"at": time.time(), "count": count}
+                self.saved["last"] = {"at": time.time(), "count": count, "thread": bool(thread)}
                 self.plugin.save()
-                self.api.log(f"Patch notes: posted {count} line{'s' * (count != 1)} on Discord")
+                self.api.log(f"Patch notes: posted {count} line{'s' * (count != 1)} on Discord" + (" as a new thread" if thread else ""))
             else:
                 self.api.log(f"Patch notes: {self.problem}")
             told(self.problem, count if error is None else 0)
-        self.api.run_in_background(work, over)
+        self.api.run_in_background(lambda: self._send(link, bodies, name), over)
 
     def test(self, told):
         link = self.link
@@ -349,4 +511,5 @@ class PatchNotes:
             return
         body = {"embeds": [{"title": "Patch notes", "description": "The patch notes will be posted here.", "color": PURPLE}],
                 "allowed_mentions": {"parse": []}}
-        self.api.run_in_background(lambda: webhook.post(link, body), lambda answer, error: told(str(error) if error else "Sent."))
+        self.api.run_in_background(lambda: self._send(link, [body], "Patch notes (a test)"), lambda thread, error: told(
+            str(error) if error else "Sent, as a new thread: it's a forum channel." if thread else "Sent."))
