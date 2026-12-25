@@ -65,6 +65,7 @@ from .ready import Ready
 from .hype import Hype
 from .breakclips import BreakClips
 from .shoutclips import ShoutClips
+from .modlog import ModLog
 from .songplay import SongPlayer
 from .streamlog import StreamLog
 from .credits import Credits
@@ -126,6 +127,7 @@ DEFAULTS = {
     "league": {},               # see league.py
     "moderation": {},           # see moderation.py
     "mod_log": [],
+    "discord_mod_log": {},      # the moderator log on Discord: RULES of modlog.py
     "mod_back": {},
     "chat": {},                 # what's different from RULES in chatlog.py
     "wall": {},                 # the emote wall: what's different from RULES in wall.py
@@ -158,7 +160,7 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
-                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "schedule": {}, "patch_notes": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {}, "ready": {}, "hype": {}, "clips": {}, "shout_clips": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "schedule": {}, "patch_notes": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {}, "ready": {}, "hype": {}, "clips": {}, "shout_clips": {}, "discord_mod_log": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -179,6 +181,7 @@ class StreamHelper:
         self.schedule = Schedule(self)
         self.patch_notes = PatchNotes(self)
         self.command_list = CommandList(self)
+        self.mod_log = ModLog(self)
         self.ready = Ready(self)
         self.hype = Hype(self)
         self.break_clips = BreakClips(self)
@@ -397,10 +400,10 @@ class StreamHelper:
         self.standard.worked(word, rest, message, values)
 
     def needs(self):
-        return self.ours.needs() | self.alert_list.needs() | self.hype.needs() | self.moderation.needs() | self.chat_log.needs() | self.polls.needs() | self.ads.needs() | self.deck.needs() | self.schedule.needs()
+        return self.ours.needs() | self.alert_list.needs() | self.hype.needs() | self.moderation.needs() | self.chat_log.needs() | self.polls.needs() | self.ads.needs() | self.deck.needs() | self.schedule.needs() | self.mod_log.needs()
 
     def alerts(self):
-        return [*dict.fromkeys((*self.alert_list.wanted(), *self.hype.wanted(), *self.moderation.wanted(), *self.chat_log.wanted(), *self.polls.wanted()))]
+        return [*dict.fromkeys((*self.alert_list.wanted(), *self.hype.wanted(), *self.moderation.wanted(), *self.chat_log.wanted(), *self.polls.wanted(), *self.mod_log.wanted()))]
 
     def alert(self, about):
         if about["kind"] == "held":
@@ -409,6 +412,8 @@ class StreamHelper:
             self.polls.heard(about)
         elif about["kind"] == "hype":
             self.hype.heard(about)
+        elif about["kind"] == "moderate":
+            self.mod_log.heard(about)
         else:
             self.hype.counted(about)
             self.viewers.alert(about)
@@ -621,6 +626,7 @@ def activate(api):
                                  ("patchnotes_webhook.bin", "Discord: the webhook of the patch notes", "Settings › Patch notes"),
                                  ("command_list_webhook.bin", "Discord: the webhook of the list of commands", "Commands › On Discord"),
                                  ("command_list_mods_webhook.bin", "Discord: the webhook of the list of commands for mods", "Commands › On Discord"),
+                                 ("modlog_webhook.bin", "Discord: the webhook of the moderator log", "Moderation › Log on Discord"),
                                  ("riot.key", "Riot key (League of Legends)", "Settings › League of Legends")):
             api.add_secret(file, name, to(part))
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)

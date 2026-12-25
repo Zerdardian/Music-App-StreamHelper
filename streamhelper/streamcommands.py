@@ -64,6 +64,8 @@ class StreamCommands:
     def _change(self, what):
         def change(rest, message, reply):
             said, values = self.plugin.chat.from_chat(what, rest)
+            if said == "done":
+                self.plugin.mod_log.by_chat(what, values.get("command", ""), message.get("user") or message.get("login") or "")
             reply(said, said == "done", **values)
         return change
 

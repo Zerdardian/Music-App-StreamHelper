@@ -21,6 +21,7 @@ from .rewardpage import RewardsPage
 from .creditspage import CreditsPage
 from .screenshotpage import ScreenshotsPage
 from .clipspage import ClipsPage
+from .modlogpage import ModLogPage
 from .commandlistpage import CommandListPage
 from .streamlogpage import StreamLogPage
 from .rewards import ago
@@ -39,6 +40,7 @@ LOL_ALERTS_PAGE = PARTS.index("Settings › League alerts")
 SHOTS_PAGE = PARTS.index("Screenshots")
 LIST_PAGE = PARTS.index("Commands › On Discord")
 CLIPS_PAGE = PARTS.index("Clips")
+MODLOG_PAGE = PARTS.index("Moderation › Log on Discord")
 # The pages of the plugin Twitch, in its order: where each one is here. Its Commands, Channel points and Power-ups are in our lists.
 TWITCH = tuple(PARTS.index(name) for name in ("Songs › Requests", "Songs › History", "Settings › Connection", "Commands", "Songs › Rules",
                                               "Songs › Who can request", "Songs › Blocked", "Songs › Questions", "Songs › Messages", "Rewards",
@@ -143,11 +145,12 @@ class SettingsPages:
         self.screenshots = Later(lambda: ScreenshotsPage(self, frames[SHOTS_PAGE]))
         self.on_discord = Later(lambda: CommandListPage(self, frames[LIST_PAGE]))
         self.clips = Later(lambda: ClipsPage(self, frames[CLIPS_PAGE]))
+        self.mod_log = Later(lambda: ModLogPage(self, frames[MODLOG_PAGE]))
         self.all = Later(lambda: AllSettings(self, {name: frames[PARTS.index(f"Settings › {name}")] for name in SETTINGS_TABS}))
         self.twitch = Later(self._twitch_pages)
         self._later = {REWARDS_PAGE: self.rewards, ALERTS_PAGE: self.alerts, LOL_ALERTS_PAGE: self.alerts, EVENTS_PAGE: self.events,
                        **{CHAT_PAGE + n: self.chat for n in range(len(CHAT_TABS))}, MOD_PAGE: self.moderation,
-                       LOG_PAGE: self.song_log, CREDITS_PAGE: self.credits, SHOTS_PAGE: self.screenshots, LIST_PAGE: self.on_discord, CLIPS_PAGE: self.clips,
+                       LOG_PAGE: self.song_log, CREDITS_PAGE: self.credits, SHOTS_PAGE: self.screenshots, LIST_PAGE: self.on_discord, CLIPS_PAGE: self.clips, MODLOG_PAGE: self.mod_log,
                        **{PARTS.index(f"Settings › {name}"): self.all for name in SETTINGS_TABS}, **{n: self.twitch for n in TWITCH_PAGES}}
         self._making = None
         self.refresh()
@@ -604,6 +607,7 @@ class SettingsPages:
         self.all.refresh()
         self.on_discord.refresh()
         self.clips.refresh()
+        self.mod_log.refresh()
         self.cards[REWARDS_PAGE].configure(text=f"{len([one for one in plugin.rewards_list.own + plugin.rewards_list.standard if one['on']])} on")
         for index, name in ((COMMANDS_PAGE, "commands"), (TIMERS_PAGE, "timers")):
             self.cards[index].configure(text=f"{len([i for i in settings[name] + (plugin.standard.list if name == 'commands' else []) if i['on']])} on")
