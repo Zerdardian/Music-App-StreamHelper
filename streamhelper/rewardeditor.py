@@ -205,12 +205,7 @@ class RewardEditor(Editor):
 
     def _others(self):
         command = self.plugin.standard.get("twitch:" + self.item["same"])
-        child = StandardEditor(self.plugin, self.win, command)
-
-        def closed(event):
-            if event.widget is child.win and self.win.winfo_exists():
-                self.win.grab_set()
-        child.win.bind("<Destroy>", closed, add="+")
+        StandardEditor(self.plugin, self.win, command)
 
     def _left_button(self, buttons):
         if self.owner == "twitch":

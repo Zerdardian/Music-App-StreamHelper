@@ -11,6 +11,7 @@ from tkinter import messagebox, ttk
 from .editor import Choice
 from .schedule import DAYS, LENGTHS, MONTHS, date, day_time, length_words, local, next_day, time_zone, why
 from .textbox import entry
+from .modal import wait_over
 
 HALF = 290                      # pixels of text in a column
 GOLD, GREEN = "#e0a030", "#1db954"
@@ -422,7 +423,7 @@ class StreamWindow:
         self.ok.pack(side="left")
         ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side="left", padx=8)
         win.bind("<Escape>", lambda e: win.destroy())
-        win.grab_set()
+        wait_over(win)
 
     def _find(self, quiet=False):
         name = self.game.get().strip()

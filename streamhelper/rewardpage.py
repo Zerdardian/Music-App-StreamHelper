@@ -9,6 +9,7 @@ from .rewardeditor import RewardEditor, remove_reward
 from .rewards import FROM, ago, new_reward
 from .table import Filter, Table
 from .textbox import entry
+from .modal import wait_over
 
 GREEN, ORANGE, RED = "#1db954", "#e0a030", "#ff6b6b"
 CHIPS = {"say": ("Say", "#5b9bff"), "sound": ("Sound", "#ff6ba9"), "alert": ("Alert", "#f2b84b"), "next": ("Music", "#57c98a")}
@@ -261,7 +262,7 @@ class ForAll:
         ttk.Button(whole, text="Close", style="Accent.TButton", command=self.close).pack(side="bottom", anchor="e")
         win.bind("<Escape>", lambda e: self.close())
         win.protocol("WM_DELETE_WINDOW", self.close)
-        win.grab_set()
+        wait_over(win)
 
     def _tick(self, parent, name, text):
         shared = name in ("bits_first", "bits_broken")          # (only Sound effects has these)

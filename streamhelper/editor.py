@@ -20,6 +20,7 @@ from .alerts import LAST
 from .league import ABOUT as LEAGUE_WORDS
 from .ours import LEAGUE, MOST_VOLUME
 from .words import ALWAYS, MODERATION, OBS, VIEWER, var_name, var_words
+from .modal import wait_over
 
 SIZE = (960, 700)
 LEFT = 360                      # the width of that side
@@ -545,7 +546,7 @@ class Editor:
         win.geometry(f"+{max(0, over.winfo_rootx() + (over.winfo_width() - SIZE[0]) // 2)}"
                      f"+{max(0, over.winfo_rooty() + (over.winfo_height() - high) // 3)}")
         win.deiconify()
-        win.grab_set()
+        wait_over(win, over)
         self.name.focus_set()
 
     def show_tab(self, name):
