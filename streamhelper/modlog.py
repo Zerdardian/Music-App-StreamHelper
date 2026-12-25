@@ -1,5 +1,5 @@
 """The moderator log on Discord (Moderation › Log on Discord, modlogpage.py): through a webhook, such as in a channel only mods see, a
-card for each change to the own commands (new, changed, removed; who did it, if it was !addcom, !editcom or !delcom in chat), for
+card for each change to the own commands, for !title and !game in chat (old → new, and who), (new, changed, removed; who did it, if it was !addcom, !editcom or !delcom in chat), for
 what Stream helper's moderation did (its rules, the Moderation tool, the chat in the player: moderation.py's log), and for what
 mods did on Twitch itself (bans, timeouts, deleted messages, warnings, chat modes, VIPs and mods, blocked words, unban requests: the
 alert "moderate" of the plugin Twitch 1.12.0, see mod_of in its chat.py). What Stream helper did itself and Twitch tells again is in
@@ -10,11 +10,12 @@ of the list of commands for mods (commandlist.py)."""
 
 import os
 import time
+import types
 from datetime import datetime, timezone
 
 from . import secret, webhook
 
-RULES = {"on": False, "hook": "own", "commands": True, "ours": True, "twitch": True, "practice": False, "thread": {}}
+RULES = {"on": False, "hook": "own", "commands": True, "stream": True, "ours": True, "twitch": True, "practice": False, "thread": {}}
 THREAD = "Moderator log"           # (the name of its post, in a forum channel)
 HOOKS = {"own": "Its own webhook", "mods": "The webhook of the list for mods (Commands › On Discord)"}
 STEP = 5 * 1000                 # ms between two looks
@@ -110,6 +111,10 @@ class ModLog:
             secret.save(self._file, link, self.api.log)
         return ""
 
+    def same_look(self, told):
+        """Put the name and picture of the live message (Settings › Discord) on its webhook too."""
+        self.plugin.schedule.same_look.__func__(types.SimpleNamespace(plugin=self.plugin, api=self.api, own_link=self.link()), told)
+
     def link(self):
         return self.plugin.command_list.mods_link if self.rule("hook") == "mods" else self.own_link
 
@@ -193,6 +198,18 @@ class ModLog:
         for cid, before in was.items():
             if cid not in now:
                 self._card(f"🗑️ Command removed: {before['name']}", GREY, [short(before["text"], 200)], self._who(before["name"]))
+
+    def keeps(self, key):
+        return bool(self.rule("on") and self.rule(key) and self.link())
+
+    def stream_changed(self, key, was, now, user):
+        """!title or !game in chat (streamcommands.py) changed it."""
+        if not self.keeps("stream"):
+            return
+        if key == "title":
+            self._card("📝 Title changed", PURPLE, [f"**New:** {short(now)}", f"**Was:** {short(was)}" if was else ""], f"By {user}, in chat")
+        else:
+            self._card("🎮 Game changed", PURPLE, [f"{was} → {now}" if was and was != now else f"**New:** {now}"], f"By {user}, in chat")
 
     # ------------------------------------------------------------ Stream helper's moderation
     def _look_ours(self):

@@ -32,11 +32,12 @@ class ModLogPage:
         self.own = ttk.Frame(page)
         line = ttk.Frame(self.own)
         line.pack(fill="x", padx=(82, 0))
-        self.link = entry(c, line, self.log.own_link, 40)
+        self.link = entry(c, line, self.log.own_link, 34)
         self.link.configure(show="•")
         self.link.pack(side="left", ipady=3)
         self.link.bind("<FocusOut>", lambda e: self._keep_link())
         self.link.bind("<Return>", lambda e: self._keep_link())
+        ttk.Button(line, text="Same name and picture", takefocus=0, command=self._same_look).pack(side="left", padx=(8, 0))
         ttk.Label(self.own, style="Muted.TLabel", wraplength=WIDE - 82, justify="left",
                   text="The link of a webhook (Discord: the channel's settings › Integrations › Webhooks › Copy Webhook URL). Kept "
                        "encrypted on this PC, and never in a backup.").pack(anchor="w", padx=(82, 0), pady=(4, 0))
@@ -47,6 +48,7 @@ class ModLogPage:
         ttk.Label(self.after_hook, text="WHAT GOES IN IT", style="Section.TLabel").pack(anchor="w", pady=(16, 4))
         self.ticks = {}
         for key, text in (("commands", "Commands: new, changed or removed (in chat with !addcom, !editcom, !delcom, or in the player)"),
+                          ("stream", "The title or game changed with !title or !game in chat (what it was, and who)"),
                           ("ours", "What Stream helper's moderation does: its rules, the Moderation tool, the chat in the player"),
                           ("practice", "Also what it only practised (Practice mode: nothing really happened)"),
                           ("twitch", "What your mods do on Twitch itself: bans, timeouts, deleted messages, chat modes and more")):
@@ -89,6 +91,12 @@ class ModLogPage:
         problem = self.log.set_link(self.link.get())
         self.told.configure(text=problem or self._state())
         return problem
+
+    def _same_look(self):
+        if self._keep_link():
+            return
+        self.told.configure(text="Sending…")
+        self.log.same_look(lambda problem: self.alive() and self.told.configure(text=problem or "Done: the same name and picture."))
 
     def _try(self):
         if self.hook.value == "own" and self._keep_link():

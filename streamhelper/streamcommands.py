@@ -194,29 +194,38 @@ class StreamCommands:
     def _may_change(self, key, message):
         return "broadcaster" in message["roles"] or message["mod"] and self.plugin.ours.setting(key, "mods")
 
+    def _was(self, key, then):
+        """then(what the title or game was, or ""): only asked when the moderator log keeps it (see modlog.py)."""
+        if not self.plugin.mod_log.keeps("stream"):
+            then("")
+            return
+        self.channel.about(lambda now, problem: then("" if problem or not now else now.get(key) or ""))
+
     def _title(self, rest, message, reply):
         if rest and self._may_change("title", message):
-            def changed(title, problem):
+            def changed(title, problem, was):
                 if problem == "refused":
                     reply("refused")
                 elif problem:
                     self._problem(problem, reply)
                 else:
                     reply("new", True, title=title)
-            self.channel.change_title(rest, changed)
+                    self.plugin.mod_log.stream_changed("title", was, title, message.get("user") or "")
+            self._was("title", lambda was: self.channel.change_title(rest, lambda title, problem: changed(title, problem, was)))
             return
         self.channel.about(lambda now, problem: self._problem("", reply) if problem else reply("done", title=now["title"]))
 
     def _game(self, rest, message, reply):
         if rest and self._may_change("game", message):
-            def changed(game, problem):
+            def changed(game, problem, was):
                 if problem:
                     self._problem(problem, reply)
                 elif not game:
                     reply("none", text=rest)
                 else:
                     reply("new", True, game=game)
-            self.channel.change_game(rest, changed)
+                    self.plugin.mod_log.stream_changed("game", was, game, message.get("user") or "")
+            self._was("game", lambda was: self.channel.change_game(rest, lambda game, problem: changed(game, problem, was)))
             return
         self.channel.about(lambda now, problem: self._problem("", reply) if problem else reply("done", game=now["game"] or "nothing yet"))
 

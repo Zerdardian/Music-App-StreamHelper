@@ -28,11 +28,12 @@ What's new in the Stream helper plugin for Music Player, newest first.
   own”), such as in a channel only mods see: its own title, kept up to date by itself like the other, and the mod commands are
   then left out of the list for everybody. Its webhook link is kept encrypted and never in a backup.
 - A moderator log on Discord (Moderation › Log on Discord): a message for each new, changed or removed command (with who did it,
-  when it was !addcom, !editcom or !delcom in chat), for what Stream helper's moderation does (its rules, the Moderation tool, the
+  when it was !addcom, !editcom or !delcom in chat), for the title or game changed with !title or !game (what it was, and who), for what Stream helper's moderation does (its rules, the Moderation tool, the
   chat in the player; practice only if you like) and for what your mods do on Twitch itself: bans, timeouts, deleted messages,
   warnings, chat modes, VIPs and mods, blocked words and unban requests, with who did it and why (needs Twitch 1.12.0, which asks
   for “seeing what your mods do”). Something Stream helper did itself is in it once. Its own webhook, or the one of the list for
-  mods; in a forum channel all of it goes in one post. Send a test message to check it.
+  mods (“Same name and picture” gives it the name and picture of the live message); in a forum channel all of it goes in one
+  post. Send a test message to check it.
 
 **1.13.0** (2026-12-25)
 - Ready to go live? Before a stream, one check shows what isn't ready, with a button to fix each: OBS connected (and its scene),
