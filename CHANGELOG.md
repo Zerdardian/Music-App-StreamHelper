@@ -2,6 +2,10 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.11.1** (2026-12-25)
+- Right-click a command, timer or reward in its list: Turn off (or on), Change…, and Remove… (for your own). The sounds of Sound
+  effects can be turned off and on with a right-click in its window (Sound effects 1.5.2).
+
 **1.11.0** (2026-12-25)
 - More in OBS (with OBS overlay 1.11.0), for commands, timers, rewards and alerts (In OBS in Add…):
   - **A screenshot** of the scene that's on, or of one source. Each is kept in Screenshots (a tab of Alerts), with who took it, with

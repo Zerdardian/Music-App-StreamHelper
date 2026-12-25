@@ -37,6 +37,8 @@ class Table:
         self.canvas.bind("<Motion>", lambda e: self._hover(self._at(e)))
         self.canvas.bind("<Leave>", lambda e: self._hover(None))
         self.canvas.bind("<ButtonRelease-1>", self._click)
+        if toggle is not None:
+            self.canvas.bind("<Button-3>", self._menu)
 
     def fill(self, rows):
         """rows: [{"id", "on", "cells"}], also with "color" (of the stripe) and "cross" (False: it can't be removed) and "tick" (False: there's none); a cell is a text, a text and what's under it (a tuple, for high rows), or
@@ -161,6 +163,21 @@ class Table:
         at = self._at(event)
         if at is not None:
             {"tick": self.toggle, "cross": self.remove, "open": self.open}[at[1]](self.rows[at[0]]["id"])
+
+    def _menu(self, event):
+        """Right-click: turn it on or off, change it, or remove it."""
+        at = self._at(event)
+        if at is None:
+            return
+        row = self.rows[at[0]]
+        menu = tk.Menu(self.canvas, tearoff=False)
+        if row.get("tick", True):
+            menu.add_command(label="Turn off" if row["on"] else "Turn on", command=lambda: self.toggle(row["id"]))
+        menu.add_command(label="Change…", command=lambda: self.open(row["id"]))
+        if self.remove is not None and row.get("cross", True):
+            menu.add_separator()
+            menu.add_command(label="Remove…", command=lambda: self.remove(row["id"]))
+        menu.tk_popup(event.x_root, event.y_root)
 
     def _wheel(self, event):
         if self._high > self.canvas.winfo_height():
