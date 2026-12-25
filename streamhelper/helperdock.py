@@ -6,18 +6,23 @@ remote_act, with dock=helper):
                    text. v: the version the dock has; the same: only {"same": True}.
                    kinds: [kind, name, shown] for Show ▾.
                    quick: the tab Quick, [{id, name, on (None: not something that's on or off)}], and all: what can be on it, by
-                   group, for its “Change…”.
+                   group, for its “Change…”. A reward of Sound effects also has "sound": True, and "pic" (a version: ask
+                   picture=its id for it) when the sound it plays has a picture, or else "img" (a link to its picture on Twitch).
+                   picture: {"picture": a small picture of it, as a data: link}.
   act(params)      do=hide (kind, on: 1 hides it) for Show ▾. do=quick (id): a quick button, as the key of the Stream Deck does it
                    (deck.py); do=quickset (ids, with commas): which quick buttons, in this order. Or a button on event id: do=again (its alert once more), shoutout (a raid), thank (a sub, gift or Bits: the thank
                    text in chat), done (a reward: ticked off here, again to untick); do=thanktext (text) changes the thank text.
 """
 
+import base64
+import io
 import json
 import time
 import zlib
 
 from .deck import AD_SECONDS
 from .events import COLORS, label_of
+from .rewardpics import RewardPictures
 from .eventpage import TAB_OF
 
 ROWS = 60                       # the newest ones that the dock gets
@@ -33,6 +38,7 @@ STREAM_HELPER = [("snooze", "Snooze the ad"), ("marker", "Marker"), ("shield", "
                  ("replay", "Last alert again"), ("credits", "Roll the credits"), ("requests", "Song requests"),
                  ("screenshot", "Screenshot"), ("vcam", "Virtual camera"), ("ready", "Ready to go live?"), ("nextclip", "Next clip"),
                  ("patchnotes", "Post patch notes")]
+PICTURE = 160                   # pixels, the most of a picture on a button
 TOLD_FOR = 6                    # seconds that what happened stays in the dock
 
 
@@ -40,6 +46,7 @@ class HelperDock:
     def __init__(self, plugin):
         self.plugin, self.events = plugin, plugin.event_log
         self._told = ("", 0.0)
+        self._pictures = {}             # version -> a data: link
 
     def _tell(self, text):
         self._told = (text or "", time.time())
@@ -104,9 +111,69 @@ class HelperDock:
         return {"shield": state["shield"], "pause": state["paused"], "chatobs": state["chat_shown"],
                 "requests": state["requests"], "vcam": state["vcam"]}.get(key)
 
+    def _sound(self, key):
+        """(the reward of Sound effects, the id of the sound it plays or "") of a quick button, or (None, "")."""
+        if not key.startswith("reward:"):
+            return None, ""
+        one = self.plugin.rewards_list.get(key[7:])
+        if one is None or one.get("owner") not in ("soundeffects", "linked"):
+            return None, ""
+        kind, _, sid = str(one.get("plays") or "").partition(":")
+        return one, sid if kind == "sound" else ""
+
+    def _token(self, key):
+        """What the picture of the sound of this button is now ("": none)."""
+        player, (one, sid) = self.plugin.player, self._sound(key)
+        token = player.picture_token(sid) if one is not None and sid and hasattr(player, "picture_token") else ""
+        return f"{zlib.crc32(f'{key}|{token}'.encode()):08x}" if token else ""
+
+    def _with_picture(self, button):
+        one, _ = self._sound(button["id"])
+        if one is None:
+            return button
+        button["sound"] = True
+        token = self._token(button["id"])
+        if token:
+            button["pic"] = token
+        else:
+            twitch, key = self.plugin.twitch, RewardPictures.key_of(one)
+            about = twitch.picture(key) if key and hasattr(twitch, "picture") else None
+            link = about and (about.get("image") or about.get("standard"))
+            if link and str(link).startswith("https://"):
+                button["img"] = link
+        return button
+
+    def picture(self, key):
+        """A small picture of the sound of a quick button, as a data: link."""
+        token = self._token(key)
+        if not token:
+            return {"ok": False, "error": "it has no picture"}
+        if token not in self._pictures:
+            found = self.plugin.player.picture(self._sound(key)[1])
+            if not found:
+                return {"ok": False, "error": "it has no picture"}
+            data, kind = found
+            try:
+                from PIL import Image
+                image = Image.open(io.BytesIO(data))
+                image.seek(0)
+                image = image.convert("RGBA")
+                image.thumbnail((PICTURE, PICTURE))
+                out = io.BytesIO()
+                image.save(out, "PNG")
+                data, kind = out.getvalue(), "image/png"
+            except Exception:           # (not a picture that can be made smaller: as it is)
+                pass
+            mime = kind if str(kind).startswith("image/") else "image/png"
+            if len(self._pictures) > 50:
+                self._pictures.clear()
+            self._pictures[token] = f"data:{mime};base64," + base64.b64encode(data).decode()
+        return {"picture": self._pictures[token]}
+
     def _quick(self, state):
         known = self._all()
-        quick = [{"id": key, "name": known[key][1], "on": self._on(key, state)} for key in self.quick_ids if key in known]
+        quick = [self._with_picture({"id": key, "name": known[key][1], "on": self._on(key, state)})
+                 for key in self.quick_ids if key in known]
         groups = {}
         for key, (group, name) in known.items():
             groups.setdefault(group, []).append([key, name])
@@ -131,6 +198,8 @@ class HelperDock:
         return answer
 
     def read(self, params):
+        if params.get("picture"):
+            return self.picture(str(params["picture"]))
         told, at = self._told
         hidden = self.hidden
         shown = [one for one in self.events.shown if SAME_AS.get(one["kind"], one["kind"]) not in hidden]
