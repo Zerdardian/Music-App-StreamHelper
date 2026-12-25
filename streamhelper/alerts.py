@@ -337,7 +337,7 @@ class Alerts:
         run.start()
 
     def queue_own(self, about):
-        """An alert that isn't one of KINDS (a hype train, see hype.py): it waits for its turn like the others."""
+        """An alert that isn't one of KINDS (a hype train, see hype.py; a shoutout with a clip, shoutclips.py): it waits for its turn like the others."""
         if len(self.waiting) < MOST_WAITING:
             self.waiting.append(about)
         self._next()
@@ -385,8 +385,8 @@ class Alerts:
             self.waiting.sort(key=lambda a: (BIGGEST_FIRST.get(a["kind"], 6), a.get(AMOUNT.get(key_of(a), ""), 0)), reverse=True)
         about = self.waiting.pop(0)
         self._busy = self.rule("one_by_one")
-        if about["kind"] == "hype":
-            seconds = self.plugin.hype.show(about)
+        if about["kind"] in ("hype", "shoutclip"):
+            seconds = (self.plugin.hype if about["kind"] == "hype" else self.plugin.shout_clips).show(about)
             if self._busy:
                 self.api.after(int((seconds + GAP) * 1000), self._done)
             else:
@@ -480,8 +480,10 @@ class Alerts:
             told("No sound: the plugin Sound effects isn't on.")
         if kind == "raid" and one["shoutout"] and about.get("user_id") and getattr(self.plugin.twitch, "channel", None) is not None:
             self.plugin.twitch.channel.shoutout(about["user_id"], lambda answer, problem: problem and self.api.log(f"Shoutout: {problem}"))
+            self.plugin.shout_clips.shout_id(about["user_id"], about["user"], "raid")
         elif kind == "raid" and one["shoutout"] and test:
-            told("A shoutout goes to who raided.")
+            told("A shoutout goes to who raided" + (", with one of their clips in OBS." if self.plugin.shout_clips.rule("on")
+                                                    and self.plugin.shout_clips.rule("raid") else "."))
         if one["do"]:
             run = Run(self.plugin, copy.deepcopy(one) if test else one, user, about.get("message", ""), test=test, told=told,
                       values=values, paid=True)

@@ -298,6 +298,8 @@ class StreamCommands:
                 reply("nogame", True, **values)
             if self.plugin.ours.setting("so", "twitch") and self.plugin.live and not viewer["own"]:
                 self.channel.shoutout(viewer["id"], lambda ok, problem: problem and self.api.log(f"no shoutout of Twitch for {viewer['name']}: {problem}"))
+            if not viewer["own"]:
+                self.plugin.shout_clips.shout(viewer, about, "so")
         self.channel.viewer(name, found)
 
     # ------------------------------------------------------------ the music

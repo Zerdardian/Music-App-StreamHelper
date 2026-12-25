@@ -15,6 +15,15 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - Rewards show their picture on Twitch in front of their name (hover it: its own picture, or Twitch's standard one on its colour;
   Power-ups only have a colour). A reward's window shows it larger, with “Change on Twitch… ↗” (Twitch doesn't let a program
   send a picture, so this opens the right page) and “↻ Look again”. Pictures are downloaded as you use the list and kept 30 days.
+- Clips during a break and Starting soon (Alerts › Clips, needs Twitch 1.12.0 and OBS overlay 1.12.0 with its new source
+  “Clips”): your own clips (most viewed of the last 7 or 30 days or ever, newest, featured, of the game you play, or the ones you
+  pick), big, in a corner or as a clip wall, with “Be right back” and the time left on top. The music gets softer or pauses
+  while one plays. Leave out your own clips, never the same one twice in a stream, a longest length. A new Stream Deck key
+  “Next clip” (Stream Deck plugin 1.4) skips one.
+- A shoutout with a clip: !so name also shows them in the Clips source, with a card (their picture, link and last game) next to
+  one of their clips (most viewed, one of the 10 most viewed, newest, featured or of the game they played last; or only the
+  clip). Cut off after 15 to 60 seconds if you like, waits for other alerts, the music softer. Also with a raid's shoutout
+  and the Shoutout button in Events, each if you like; Try it with any channel's name.
 
 **1.13.0** (2026-12-25)
 - Ready to go live? Before a stream, one check shows what isn't ready, with a button to fix each: OBS connected (and its scene),

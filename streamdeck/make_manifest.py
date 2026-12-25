@@ -24,6 +24,7 @@ KEYS = [
     ("screenshot", "Screenshot", "Takes a screenshot of the scene that's on in OBS. Kept in Stream helper › Screenshots."),
     ("vcam", "Virtual Camera", "Turns the virtual camera of OBS on or off. Green while it's on."),
     ("ready", "Ready?", "Checks if everything is ready to go live. Green: ready; yellow: something to look at; red: a problem. Press: open the check."),
+    ("nextclip", "Next Clip", "During a break or Starting soon: skips to the next clip of your channel in OBS. Shows the clip that plays."),
 ]
 DIALS = [
     ("chatdial", "Chat Dial", "Turn through the latest chat messages. Press: show that one on stream. Hold the screen: take it off.",

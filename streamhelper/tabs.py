@@ -10,13 +10,13 @@ SONGS = ("Requests", "History", "On stream", "Rules", "Who can request", "Blocke
 PARTS = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Credits", *(f"Chat › {name}" for name in CHAT_TABS), "Moderation",
          *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
          "Settings › Discord", "Settings › Microphone", "Settings › League of Legends", "Settings › League in OBS",
-         "Settings › League alerts", "Settings › Schedule", "Settings › Patch notes", "Screenshots", "Commands › On Discord")
+         "Settings › League alerts", "Settings › Schedule", "Settings › Patch notes", "Screenshots", "Commands › On Discord", "Clips")
 # Each page: its tabs, each with its parts (one page with one tab has no tabs on top).
 GROUPS = (
     ("Overview", (("Overview", ("Overview",)),)),
     ("Commands", (("Commands", ("Commands",)), ("Timers", ("Timers",)), ("On Discord", ("Commands › On Discord",)))),
     ("Rewards", (("Rewards", ("Rewards",)),)),
-    ("Alerts", (("Alerts", ("Alerts",)), ("Events", ("Events",)), ("Credits", ("Credits",)), ("Screenshots", ("Screenshots",)))),
+    ("Alerts", (("Alerts", ("Alerts",)), ("Events", ("Events",)), ("Credits", ("Credits",)), ("Screenshots", ("Screenshots",)), ("Clips", ("Clips",)))),
     ("Chat", tuple((name, (f"Chat › {name}",)) for name in CHAT_TABS)),
     ("Moderation", (("Moderation", ("Moderation",)),)),
     ("Songs", (("Requests", ("Songs › Requests",)), ("History", ("Songs › History",)), ("On stream", ("Songs › On stream",)),

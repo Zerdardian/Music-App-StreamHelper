@@ -32,6 +32,7 @@ plays the sounds and OBS overlay shows the alerts, so nothing here has a login o
     commandlist.py  the list of commands on Discord, for !commands: the tab Commands › On Discord (commandlistpage.py)
     ready.py      “Ready to go live?”: the check before a stream, its window, and its choices in Settings › General
     hype.py       a hype train: alerts, chat texts, the bar in OBS and the record (hypepage.py: its window)
+    breakclips.py clips of the channel during a break or Starting soon, in OBS overlay's Clips source (clipspage.py)
     editor.py     the window to change a command or timer
     rewardeditor.py  and that for a reward
     table.py      the lists on those pages
@@ -62,6 +63,8 @@ from .patchnotes import PatchNotes
 from .commandlist import CommandList
 from .ready import Ready
 from .hype import Hype
+from .breakclips import BreakClips
+from .shoutclips import ShoutClips
 from .songplay import SongPlayer
 from .streamlog import StreamLog
 from .credits import Credits
@@ -140,6 +143,8 @@ DEFAULTS = {
     "screenshots": {},          # what's different from RULES in screenshots.py
     "ready": {},                # “Ready to go live?”: what's different from RULES in ready.py
     "hype": {},                 # a hype train: RULES of hype.py
+    "clips": {},                # clips during the break: RULES of breakclips.py
+    "shout_clips": {},          # a shoutout with a clip: RULES of shoutclips.py
 }
 
 
@@ -153,7 +158,7 @@ class StreamHelper:
         self.settings = {**DEFAULTS, "commands": [], "timers": [], "standard": {}, "rewards": [], "after_rewards": {},
                          "reward_rules": {}, "waiting": [], "mod_commands": {}, "mod_texts": {}, "met": [], "alerts": {},
                          "alert_rules": {}, "last_alerts": {}, "events": [], "event_rules": {}, "rising": {}, "league": {},
-                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "schedule": {}, "patch_notes": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {}, "ready": {}, "hype": {},
+                         "moderation": {}, "mod_log": [], "mod_back": {}, "chat": {}, "wall": {}, "discord": {}, "schedule": {}, "patch_notes": {}, "duck": {}, "quotes": [], "questions": [], "question_rules": {}, "polls": [], "poll_rules": {}, "poll_items": {}, "ready": {}, "hype": {}, "clips": {}, "shout_clips": {},
                          **api.load_settings({})}
         self.counters = Counters(self)
         self.variables = Variables(self)
@@ -176,6 +181,8 @@ class StreamHelper:
         self.command_list = CommandList(self)
         self.ready = Ready(self)
         self.hype = Hype(self)
+        self.break_clips = BreakClips(self)
+        self.shout_clips = ShoutClips(self)
         self.song_player = SongPlayer(self)
         self.stream_log = StreamLog(self)
         self.credits = Credits(self)
@@ -289,6 +296,7 @@ class StreamHelper:
         self.viewers.look()
         self.ready.look()
         self.hype.look()
+        self.break_clips.look()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
             self.save_soon()
@@ -576,6 +584,8 @@ class StreamHelper:
         self.stream_log.save()
         self.credits.close()
         self.hype.close()
+        self.shout_clips.close()
+        self.break_clips.close()
         self.alert_list.close()
         self.chat_log.close()
         self.read_aloud.close()

@@ -119,6 +119,7 @@ class Events:
         if channel is None or not one.get("user_id"):
             done("Twitch isn't connected.")
             return
+        self.plugin.shout_clips.shout_id(one["user_id"], one.get("user", ""), "events")
         channel.shoutout(one["user_id"], lambda answer, problem: done("Twitch has to allow shoutouts first (the page Alerts, “Allow…”)."
                                                                       if problem == "permission" else problem and "That didn't work: "
                                                                       "Twitch allows one shoutout each 2 minutes, and the same channel once an hour." or ""))

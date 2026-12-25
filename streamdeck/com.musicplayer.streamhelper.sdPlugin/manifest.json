@@ -276,6 +276,21 @@
       ]
     },
     {
+      "UUID": "com.musicplayer.streamhelper.nextclip",
+      "Name": "Next Clip",
+      "Tooltip": "During a break or Starting soon: skips to the next clip of your channel in OBS. Shows the clip that plays.",
+      "Icon": "imgs/action-nextclip",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/key-nextclip",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "UUID": "com.musicplayer.streamhelper.chatdial",
       "Name": "Chat Dial",
       "Tooltip": "Turn through the latest chat messages. Press: show that one on stream. Hold the screen: take it off.",

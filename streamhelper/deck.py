@@ -14,10 +14,11 @@ import time
 from .moderation import SHIELD
 
 ACTS = ("key", "command", "shield", "skipread", "stopread", "pause", "snooze", "ad", "marker", "reward", "timer", "replay",
-        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "requests", "here", "screenshot", "vcam", "ready")
+        "chatobs", "highlight", "unhighlight", "thank", "readvolume", "credits", "requests", "here", "screenshot", "vcam", "ready", "nextclip")
 REMOTE_KEYS = {"skipread": "Skip what is read", "stopread": "Stop all reading", "pause": "Pause everything (commands, timers, rewards)",
                "snooze": "Snooze the next ad", "shield": "Shield", "patchnotes": "Post patch notes", "screenshot": "Take a screenshot",
-              "vcam": "Virtual camera on or off", "ready": "Ready to go live?"}
+              "vcam": "Virtual camera on or off", "ready": "Ready to go live?",
+               "nextclip": "Next clip (during a break)"}
 HERE = 15 * 60          # seconds: a key the Stream Deck showed this long ago still counts (see wants())
 CHAT, EVENTS = 40, 30   # how many the dials can turn through
 AD_SECONDS = (30, 60, 90, 120, 150, 180)
@@ -88,6 +89,7 @@ class Deck:
             "requests": bool(self._twitch().settings.get("requests")) if self._twitch() is not None else None,
             "vcam": self._vcam(), "shots": plugin.screenshots.count(),
             "ready": list(plugin.ready.summary()) if plugin.ready.results else None,
+            "clip": plugin.break_clips.now["title"] if plugin.break_clips.now else None,
         }
 
     def _vcam(self):
@@ -160,6 +162,8 @@ class Deck:
             return self._vcam_key({})
         elif key == "ready":
             return self._ready({})
+        elif key == "nextclip":
+            return self._next_clip({})
         elif key == "patchnotes":
             plugin.patch_notes.post(lambda problem, count: setattr(self, "told", (
                 "Nothing new" if problem.startswith("There's nothing") else "No webhook" if problem.startswith("Paste") else
@@ -263,6 +267,14 @@ class Deck:
         """The plugin Twitch itself (Stream helper has its extras), for its song requests."""
         twitch = getattr(self.plugin.twitch, "plugin", None)
         return twitch if hasattr(twitch, "take_requests") else None
+
+    def _next_clip(self, params):
+        """Clips during the break: skip to the next one."""
+        clips = self.plugin.break_clips
+        if clips.now is None:
+            return self._no("no clip plays now", "No clip")
+        clips.next()
+        return {"ok": True}
 
     def _ready(self, params):
         """“Ready to go live?”: open the check (it checks again)."""
