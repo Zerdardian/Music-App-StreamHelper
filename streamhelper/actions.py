@@ -45,6 +45,9 @@ In the chat on stream (see chatlog.py):
 If one of the first four, or of the first three of the chat, can't be done, nothing after it happens, unless {did} is used somewhere: then an If can look at that.
 And:
     if          tests: [{"left", "test" (of TESTS), "right"}], all have to be true; then and else: lists of actions
+    switch      look: a text with {words} ({text}), cases: [{"test" (of CASE_TESTS), "value", "actions"}], default: actions,
+                any_case (upper or lower case doesn't matter), first_word (only the first word of it). The first case that fits does
+                its actions; none (or nothing to look at): the default
     var         name, how (set, up or down), to: a text with {words}, or a number for up and down (see variables.py)
 
 What has them (an "item") is a dict in the settings with "id", "on", "do" (the list), and a counter: "count", or with
@@ -66,7 +69,7 @@ KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show
          "effect": "OBS: an effect", "source": "OBS: show or hide a source", "filter": "OBS: turn a filter on or off",
          "scene": "OBS: go to a scene", "media": "OBS: play a video", "text": "OBS: change a text", "mute": "OBS: mute a microphone",
          "replay": "OBS: save a replay", "marker": "OBS: a marker in the recording", "picture": "OBS: change a picture",
-         "place": "OBS: move a source", "strength": "OBS: a filter's strength", "screenshot": "OBS: a screenshot", "if": "If", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
+         "place": "OBS: move a source", "strength": "OBS: a filter's strength", "screenshot": "OBS: a screenshot", "if": "If", "switch": "Switch", "var": "Set a variable", "mod_timeout": "Timeout", "mod_end": "End a timeout", "mod_delete": "Delete the message",
          "mod_warn": "Warn", "mod_slow": "Slow mode", "mod_followers": "Only followers", "mod_subs": "Only subs", "mod_emotes": "Only emotes",
          "mod_shield": "Shield", "chat_mark": "Highlight a message", "chat_one": "One message, large", "chat_show": "Show or hide the chat", "wall": "Emotes over the screen",
          "chat_ask": "Put it in the question list (!ask)", "poll_start": "Start a poll", "predict_start": "Start a prediction",
@@ -74,6 +77,8 @@ KINDS = {"say": "Say something in chat", "sound": "Play a sound", "alert": "Show
 TESTS = {"is": "is", "not": "isn't", "has": "has in it", "more": "is more than", "less": "is less than", "empty": "is empty",
          "full": "isn't empty", "mod": "is a mod", "sub": "is a sub", "follows": "follows"}
 ALONE = ("empty", "full", "mod", "sub", "follows")        # tests without a right side
+CASE_TESTS = {"is": "is", "not": "isn't", "has": "has in it", "begins": "begins with", "more": "is more than", "less": "is less than"}
+MOST_CASES = 10
 HOWS = {"set": "becomes", "up": "goes up by", "down": "goes down by"}
 MOST_TESTS = 5
 WAYS = {"message": "As a message", "reply": "As a reply", "announce": "As an announcement"}
@@ -98,6 +103,8 @@ def new_action(kind):
                            "screenshot": {"source": "", "discord": False, "discord_text": "📸 {user} took a screenshot of {obs.scene}",
                                           "say": False, "say_text": "Got it! Screenshot #{shot.number} 📸"},
                            "if": {"tests": [{"left": "{text}", "test": "is", "right": ""}], "then": [], "else": []},
+                           "switch": {"look": "{text}", "cases": [{"test": "is", "value": "", "actions": []}], "default": [],
+                                      "any_case": True, "first_word": False},
                            "var": {"name": "", "how": "set", "to": "{text}"},
                            "mod_timeout": {"who": "{target}", "seconds": 60, "reason": "", "all": True, "tell": True},
                            "mod_end": {"who": "{target}", "tell": True}, "mod_delete": {"who": "{user}", "tell": False},
@@ -119,6 +126,10 @@ def every(actions):
         if action["do"] == "if":
             yield from every(action["then"])
             yield from every(action["else"])
+        elif action["do"] == "switch":
+            for case in action["cases"]:
+                yield from every(case["actions"])
+            yield from every(action["default"])
 
 
 def say(*texts, way="message"):
@@ -235,7 +246,8 @@ class Run:
             self._set_count(self.count + 1)
         whole = "\n".join(str(value) for action in every(self.item["do"]) for value in
                           (*action.get("texts", ()), action.get("title", ""), action.get("text", ""), action.get("to", ""), action.get("who", ""), action.get("reason", ""),
-                           *(test.get(side, "") for test in action.get("tests", ()) for side in ("left", "right"))))
+                           *(test.get(side, "") for test in action.get("tests", ()) for side in ("left", "right")),
+                           action.get("look", ""), *(case.get("value", "") for case in action.get("cases", ()))))
         self._looks = "{did}" in whole.casefold()
         league = self.plugin.league.wanted(whole)
         effects = self.plugin.effects
@@ -277,6 +289,9 @@ class Run:
                 return
             if action["do"] == "if":
                 self._if(action, lambda: self._go(actions, place + 1, then))
+                return
+            if action["do"] == "switch":
+                self._go(self._case(action), 0, lambda: self._go(actions, place + 1, then))
                 return
             if action["do"].startswith(("mod_", "chat_", "poll_", "predict_")) or action["do"] == "read":
                 self._ask_first(action, lambda: self._go(actions, place + 1, then))
@@ -327,6 +342,37 @@ class Run:
                 return
             self._check(tests.pop(0), next_test)
         next_test()
+
+    # ------------------------------------------------------------ Switch
+    def _case(self, action):
+        """The actions of the first case that fits, or the default."""
+        value = fill(action["look"], self.values).strip()
+        if action.get("first_word"):
+            value = value.split()[0] if value.split() else ""
+        for n, case in enumerate(action["cases"], 1):
+            if value and self._fits(value, case, action.get("any_case", True)):
+                if self.test:
+                    self.told(f"Switch: case {n}.")
+                return case["actions"]
+        if self.test:
+            self.told("Switch: the default.")
+        return action["default"]
+
+    @staticmethod
+    def _fits(value, case, any_case):
+        wanted = case.get("value", "").strip()
+        a, b = (value.casefold(), wanted.casefold()) if any_case else (value, wanted)
+        x, y, kind = number_only(value), number_only(wanted), case["test"]
+        if kind in ("is", "not"):
+            same = x == y if x is not None and y is not None else a == b
+            return same == (kind == "is")
+        if kind == "has":
+            return bool(b) and b in a
+        if kind == "begins":
+            return bool(b) and a.startswith(b)
+        if kind in ("more", "less"):
+            return x is not None and y is not None and (x > y if kind == "more" else x < y)
+        return False
 
     def _check(self, test, done):
         """done(True or False)."""

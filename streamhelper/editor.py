@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import webhook
-from .actions import ALONE, ANY, HOWS, KINDS, MOST_TESTS, PICKS, TESTS, WAYS, Run, new_action, new_item, number
+from .actions import ALONE, ANY, CASE_TESTS, HOWS, KINDS, MOST_CASES, MOST_TESTS, PICKS, TESTS, WAYS, Run, new_action, new_item, number
 from .commands import MOST, SHARED, WHO, games, word, words
 from .timers import BEFORE, WHEN, when as timer_when
 from .keywords import NOT, sentences
@@ -43,16 +43,17 @@ MOD_MENU = (("mod_timeout", "mod_end", "mod_delete", "mod_warn"), ("mod_slow", "
 CHAT_MENU = (("chat_mark", "chat_one", "chat_show"), ("wall",))
 POLL_MENU = (("poll_start", "predict_start"),)
 ASK_MENU = ("chat_ask",)         # (only for what a viewer starts)
-MORE_MENU = ("if", "var")
+MORE_MENU = ("if", "switch", "var")
+BRANCHING = ("if", "switch")    # (only so deep: DEEPEST)
 MOST_VAR_WORDS = 12             # in the list of {words}
-DEEPEST = 2                     # an If can be in an If, not deeper
+DEEPEST = 2                     # an If or Switch can be in an If or Switch, not deeper
 
 
 def kind_menu(win, button, groups, add, with_if=True, viewer=False):
     """The menu of Add… (viewer: does a viewer start it?)"""
     groups = (*groups[:-1], ASK_MENU, groups[-1]) if viewer else groups
     menu = tk.Menu(win, tearoff=False)
-    for n, kinds in enumerate((*groups, tuple(kind for kind in MORE_MENU if with_if or kind != "if"))):
+    for n, kinds in enumerate((*groups, tuple(kind for kind in MORE_MENU if with_if or kind not in BRANCHING))):
         if n:
             menu.add_separator()
         for kind in kinds:
@@ -364,6 +365,80 @@ class Card(ObsCard, ModCard, ChatCard, PollCard):
         show_more()
         self.get = lambda: {"do": "if", "tests": [one["get"]() for one in rows], "then": self.then.get(), "else": self.other.get()}
 
+    def _switch(self):
+        c, action, cases = self.editor.colors, self.action, []
+        row = self._row("Look at")
+        look = self._entry(row, action["look"], 18)
+        look.pack(side="left", ipady=3)
+        self._label(row, "such as {text}: what they typed").pack(side="left", padx=(8, 0))
+        self.box = look
+        ticks = {}
+        line = self._row()
+        for key, text in (("any_case", "Upper or lower case doesn't matter"), ("first_word", "Only the first word")):
+            ticks[key] = tk.BooleanVar(self.editor.win, action.get(key, key == "any_case"))
+            tk.Checkbutton(line, text=text, variable=ticks[key], bg=self.bg, fg=c["FG"], selectcolor=self.field, activebackground=self.bg,
+                           activeforeground=c["FG"], font=("Segoe UI", 9), takefocus=0, highlightthickness=0, bd=0).pack(side="left", padx=(0, 12))
+        add = tk.Label(self.page, text="+ Add a case", bg=self.bg, fg=c["ACCENT"], font=("Segoe UI", 9), cursor="hand2")
+
+        def order():
+            add.pack_forget()
+            for case in cases:
+                case.frame.pack_forget()
+            for n, case in enumerate(cases, 1):
+                case.frame.pack(fill="x", pady=(9, 0), before=self.default.frame)
+                case.number.configure(text=f"CASE {n}")
+            if len(cases) < MOST_CASES:
+                add.pack(anchor="w", pady=(7, 0), before=self.default.frame)
+
+        def move(case, by):
+            at = cases.index(case)
+            if 0 <= at + by < len(cases):
+                cases.insert(at + by, cases.pop(at))
+                order()
+
+        def take_out(case):
+            cases.remove(case)
+            case.frame.destroy()
+            order()
+            self.editor.refit()
+
+        def add_case(case):
+            branch = Branch(self, "", case["actions"])
+            body = branch.inside.master
+            body.winfo_children()[0].destroy()         # (its title: the case has its own line)
+            head = tk.Frame(body, bg=self.bg)
+            head.pack(fill="x", before=branch.inside)
+            branch.number = tk.Label(head, bg=self.bg, fg=c["MUTED"], font=("Segoe UI", 8, "bold"), width=7, anchor="w")
+            branch.number.pack(side="left")
+            self._label(head, "it").pack(side="left", padx=(0, 6))
+            test = Choice(head, CASE_TESTS, case["test"], 12)
+            test.pack(side="left")
+            value = self._entry(head, case.get("value", ""), 14, words=False)
+            value.pack(side="left", fill="x", expand=True, ipady=3, padx=(8, 0))
+            for text, does in (("✕", lambda: take_out(branch)), ("▼", lambda: move(branch, 1)), ("▲", lambda: move(branch, -1))):
+                label = tk.Label(head, text=text, bg=self.bg, fg=c["MUTED"], font=("Segoe UI", 10), cursor="hand2", padx=5)
+                label.pack(side="right")
+                label.bind("<Button-1>", lambda e, does=does: does())
+            branch.case = lambda: {"test": test.value, "value": value.get().strip(), "actions": branch.get()}
+            branch.value = value
+            cases.append(branch)
+            return branch
+
+        for case in action["cases"]:
+            add_case(case)
+        self.default = Branch(self, "DEFAULT · WHEN NO CASE FITS (ALSO WHEN IT'S EMPTY)", action["default"])
+        self.cases = cases
+        order()
+
+        def new_case():
+            branch = add_case({"test": "is", "value": "", "actions": []})
+            order()
+            self.editor.refit()
+            branch.value.focus_set()
+        add.bind("<Button-1>", lambda e: new_case())
+        self.get = lambda: {"do": "switch", "look": look.get().strip(), "cases": [case.case() for case in cases],
+                            "default": self.default.get(), "any_case": ticks["any_case"].get(), "first_word": ticks["first_word"].get()}
+
     def _var(self):
         names = sorted(self.editor.plugin.variables.all)
         row = self._row()
@@ -389,6 +464,13 @@ class Card(ObsCard, ModCard, ChatCard, PollCard):
             if any(not test["left"] for test in now["tests"]):
                 return "Type what the If is about, such as {obs.scene} or {text}."
             return self.then.problem() or self.other.problem()
+        if now["do"] == "switch":
+            if not now["look"]:
+                return "Type what the Switch looks at, such as {text}."
+            empty = next((n for n, case in enumerate(now["cases"], 1) if not case["value"]), None)
+            if empty:
+                return f"Type what case {empty} of the Switch is, or take it out with ✕."
+            return next(filter(None, (case.problem() for case in self.cases)), "") or self.default.problem()
         if now["do"] == "play_song":
             return self.problem_play_song()
         if now["do"] == "var" and not now["name"]:
@@ -814,6 +896,9 @@ class Editor:
             elif isinstance(card, Card) and card.action["do"] == "if":
                 self._obs_known(card.then)
                 self._obs_known(card.other)
+            elif isinstance(card, Card) and card.action["do"] == "switch":
+                for branch in (*card.cases, card.default):
+                    self._obs_known(branch)
         holder._order()
 
     def close(self):

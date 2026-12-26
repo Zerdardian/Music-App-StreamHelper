@@ -3,6 +3,10 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.16.0** (2026-12-26)
+- A new action Switch (Add… ▾, next to If) for commands, rewards and timers: it looks at one thing, {text} at first (what's typed
+  after the command, or the message of a reward), and the first case that fits does its own actions: is, isn't, has in it, begins
+  with, is more than, is less than. The Default does its actions when no case fits, also when nothing was typed. Up to 10 cases,
+  ▲▼✕ to move or take one out; “Upper or lower case doesn't matter” (on) and “Only the first word”. An If or a Switch can be inside one.
 - The Chat dock: your chat inside OBS, with OBS overlay 1.13.0 (its page Docks, link /dock/chat). The same messages as the tool
   Chat, with reply, delete, a timeout and on stream; send a message or an announcement; and on top the ad that's coming
   (Snooze), what's read aloud (Skip, Stop all) and the message on stream. Show ▾ chooses what's in it, the same as in the tool.
