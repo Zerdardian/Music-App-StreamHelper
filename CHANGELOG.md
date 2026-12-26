@@ -15,6 +15,11 @@ What's new in the Stream helper plugin for Music Player, newest first.
     “5.0% from the reward “Door” ★ rare”. A sound that's only played as itself says nothing about a chance.
 - Picture on the first card: none (the standard), your own picture (a banner, 16:9 is best), the new emotes, or the picture of
   the newest sound. It goes above the words, with the title.
+- Preview… before posting: the patch notes as Discord will show them, drawn by Stream helper itself (nothing goes to Discord to
+  make it): the webhook's name and picture, the ping, this time's title, the pictures and every card (◀ ▶ when there are more).
+  The ping is in yellow under it (“⚠ Pings @everyone”), and it says when a forum channel makes it a new thread. Copy as text
+  gives the same patch notes as plain text, for somewhere else. “Always show the preview before posting” (on): Post opens the
+  preview first, and Post in it sends; with the tick off, Post asks first, as before.
 
 **1.17.0** (2026-12-26)
 - The Polls & predictions dock inside OBS (with OBS overlay 1.14.0, /dock/polls): start a saved poll or prediction, or type a new one

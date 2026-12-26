@@ -159,11 +159,17 @@ class PatchNotesPage:
         row.pack(fill="x", pady=(8, 0))
         self.post_button = ttk.Button(row, text="Post patch notes", style="Accent.TButton", takefocus=0, command=self._post)
         self.post_button.pack(side="left")
+        ttk.Button(row, text="Preview…", takefocus=0, command=self._preview).pack(side="left", padx=(8, 0))
         for text, command in (("＋ A line of my own", self._add_own), ("＋ A section", self._add_section),
                               ("Back to the standard order", self._standard), ("Clear the list", self._clear)):
             ttk.Button(row, text=text, takefocus=0, command=command).pack(side="left", padx=(8, 0))
+        self.always = tk.BooleanVar(self.win, bool(self.notes.saved["preview"]))
+        ttk.Checkbutton(below, text="Always show the preview before posting", variable=self.always, takefocus=0,
+                        command=self._keep_always).pack(anchor="w", pady=(8, 0))
+        pages._note(below, "Post then opens the preview first; Post in it sends.", 0, HALF * 2)
         self.posted = ttk.Label(below, style="Muted.TLabel")
         self.posted.pack(anchor="w", pady=(6, 0))
+        self._shown = None              # the preview, while it's open
         self.refresh()
 
     # ------------------------------------------------------------ the list
@@ -498,17 +504,47 @@ class PatchNotesPage:
         self.notes.clear()
         self.refresh()
 
-    def _post(self):
+    def _keep_always(self):
+        self.notes.saved["preview"] = bool(self.always.get())
+        self.plugin.save()
+
+    def _ready(self):
+        """Keep what's typed; False if the ping isn't right yet."""
         self._keep_link()
         self._keep_title()
         self._keep_once()
-        if self._keep_ping():
+        return not self._keep_ping()
+
+    def _preview(self, then_post=False):
+        """The post as Discord will show it (see patchnotespreview.py); Post in it sends."""
+        if not self._ready():
+            return
+        if self._shown is not None and self._shown.win.winfo_exists():
+            self._shown.win.destroy()
+        self.posted.configure(text="Making the preview…")
+
+        def done(layout, messages):
+            if not self.posted.winfo_exists():
+                return
+            self.posted.configure(text="")
+            from .patchnotespreview import Preview
+            self._shown = Preview(self, layout, messages, self._send)
+        self.notes.look(done)
+
+    def _post(self):
+        if not self._ready():
             return
         count = self.notes.count()
+        if count and self.notes.link and self.notes.saved["preview"]:
+            self._preview()
+            return
         if count and self.notes.link and not messagebox.askyesno(
                 "Post patch notes", f"Post “{self.notes.title()}” on Discord, with {count} line{'s' * (count != 1)}?\n\n{self.notes.ping_name()}",
                 parent=self.win):
             return
+        self._send()
+
+    def _send(self):
         self.posted.configure(text="Posting…")
 
         def told(problem, count):

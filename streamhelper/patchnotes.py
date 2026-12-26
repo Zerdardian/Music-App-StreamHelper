@@ -21,7 +21,7 @@ Since 1.18.0 also the channel's emotes (Twitch's own for subs, followers and Bit
 FrankerFaceZ when they're on in Chat: of the channel only, not those for everybody), the goals (new ones, and reached) and the stream
 schedule (stream days added, moved or taken off; a stream that's skipped once isn't a change). The new emotes go in one picture, side by
 side with their names under them (Discord can't show emotes in the words of a webhook), on the card with the emotes. A post is made of
-messages(): one message for each card, each with its embeds and files.
+messages(): one message for each card, each with its embeds and files; Preview… (patchnotespreview.py) shows them as Discord would.
 """
 
 import hashlib
