@@ -4,8 +4,7 @@ its window (alerteditor.py)."""
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
-from .alerts import KINDS, LEAST, LOL, OWN_KINDS
-from .editor import Choice
+from .alerts import KINDS, LEAST, LOL
 from .textbox import entry
 
 ORANGE, GREEN, YELLOW = "#e0a030", "#1db954", "#f2b84b"
@@ -50,8 +49,8 @@ class AlertsPage:
 
         table = ttk.Frame(page)
         table.pack(fill="x", pady=(12, 0))
-        table.columnconfigure(3, weight=1)
-        for column, text in enumerate(("", "WHEN", "LOOKS LIKE", "TEXT", "SOUND")):
+        table.columnconfigure(1, weight=1)
+        for column, text in enumerate(("", "WHEN")):
             ttk.Label(table, text=text, style="Section.TLabel").grid(row=0, column=column, sticky="w", padx=(0, 8), pady=(0, 4))
         self.rows = {}
         for n, kind in enumerate((kind for kind in KINDS if kind not in LOL), 1):
@@ -65,7 +64,7 @@ class AlertsPage:
         pages._head(self.lol, "WHEN IN LEAGUE")
         lol_table = ttk.Frame(self.lol)
         lol_table.pack(fill="x")
-        lol_table.columnconfigure(3, weight=1)
+        lol_table.columnconfigure(1, weight=1)
         for n, kind in enumerate(LOL):
             self.rows[kind] = self._row(lol_table, n, kind)
         ttk.Label(self.lol, style="Muted.TLabel", wraplength=WIDTH, justify="left",
@@ -103,25 +102,9 @@ class AlertsPage:
         under.pack(anchor="w")
         for widget in (name, title, under):
             widget.bind("<Button-1>", lambda e: self.open(kind))
-        if kind in OWN_KINDS:               # (nothing on stream of its own: only its list)
-            label = tk.Label(table, text="Says hello in chat. Click its name for what happens." if kind == "first" else "Click its name for what happens.",
-                             bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 9), cursor="hand2")
-            label.grid(row=n, column=2, columnspan=3, sticky="w")
-            label.bind("<Button-1>", lambda e: self.open(kind))
-            ttk.Button(table, text="Try", takefocus=0, width=5, command=lambda: self.try_it(kind)).grid(row=n, column=5)
-            return {"on": on, "under": under, "stripe": stripe}
-        look = Choice(table, self.alerts.looks(), one["look"], 12, lambda: self._change(kind, look=look.value))
-        look.grid(row=n, column=2, padx=(0, 8))
-        text = entry(c, table, one["text"], 24)
-        text.grid(row=n, column=3, sticky="ew", padx=(0, 8), ipady=3)
-        self.plugin.api.field_menu(text, self.words(kind))
-        text.bind("<FocusOut>", lambda e: self._text(kind, text))
-        text.bind("<Return>", lambda e: self._text(kind, text))
-        sound = Choice(table, self.alerts.sounds(), self.alerts.sound_of(one) or one["sound"], 16,
-                       lambda: self._change(kind, sound=sound.value), unknown=self._unknown_sound)
-        sound.grid(row=n, column=4, padx=(0, 8))
-        ttk.Button(table, text="Try", takefocus=0, width=5, command=lambda: self.try_it(kind)).grid(row=n, column=5)
-        return {"on": on, "under": under, "look": look, "text": text, "sound": sound, "stripe": stripe}
+        # (its look, text and sound are in its window: click its name)
+        ttk.Button(table, text="Try", takefocus=0, width=5, command=lambda: self.try_it(kind)).grid(row=n, column=2, sticky="e")
+        return {"on": on, "under": under, "stripe": stripe}
 
     def _hype_row(self, table, n):
         """A hype train: its own window (hypepage.py)."""
@@ -137,12 +120,9 @@ class AlertsPage:
         title.pack(anchor="w")
         self.hype_under = tk.Label(name, bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 8), cursor="hand2")
         self.hype_under.pack(anchor="w")
-        label = tk.Label(table, text="Alerts, chat texts and a bar in OBS.", bg=c["BG"],
-                         fg=c["MUTED"], font=("Segoe UI", 9), cursor="hand2")
-        label.grid(row=n, column=2, columnspan=3, sticky="w")
-        for widget in (name, title, self.hype_under, label):
+        for widget in (name, title, self.hype_under):
             widget.bind("<Button-1>", lambda e: self.open_hype())
-        ttk.Button(table, text="Try", takefocus=0, width=5, command=self.try_hype).grid(row=n, column=5)
+        ttk.Button(table, text="Try", takefocus=0, width=5, command=self.try_hype).grid(row=n, column=2, sticky="e")
 
     def open_hype(self):
         from .hypepage import HypeWindow
@@ -151,19 +131,6 @@ class AlertsPage:
     def try_hype(self):
         self.told.configure(text="")
         self.plugin.hype.try_it(told=lambda text: self.told.configure(text=text))
-
-    @staticmethod
-    def _unknown_sound(value):
-        return value[5:] + " (not there)" if value.startswith("find:") else "A sound that's gone"
-
-    def words(self, kind):
-        from .alerts import LAST, WORDS
-        return [*WORDS[kind], *LAST]
-
-    def _text(self, kind, box):
-        text = " ".join(box.get().split())[:200]
-        if text != self.alerts.get(kind)["text"]:
-            self._change(kind, text=text)
 
     def _change(self, kind, **values):
         self.alerts.change(kind, values)
@@ -344,24 +311,11 @@ class AlertsPage:
         self.hype_stripe.configure(bg=YELLOW if hype.rule("on") else self.colors["PANEL"])
         best = hype.best["level"]
         self.hype_under.configure(text=(hype.missing() if hype.rule("on") else "") or ("🏆 record: level " + str(best) if best else "no record yet"))
-        focused = self.win.focus_get()
         for kind, row in self.rows.items():
             one = alerts.get(kind)
             row["on"].set(one["on"])
             row["stripe"].configure(bg=YELLOW if one["on"] else self.colors["PANEL"])
             row["under"].configure(text=what_more(one))
-            if "look" not in row:
-                continue
-            row["look"].refill(alerts.looks())
-            sound = alerts.sound_of(one) or one["sound"]
-            row["sound"].refill(alerts.sounds() if sound in alerts.sounds() else {**alerts.sounds(), sound: self._unknown_sound(sound)})
-            if sound in row["sound"].choices:
-                row["sound"].current(row["sound"].choices.index(sound))
-            if one["look"] in row["look"].choices:
-                row["look"].current(row["look"].choices.index(one["look"]))
-            if focused is not row["text"] and row["text"].get() != one["text"]:
-                row["text"].delete(0, "end")
-                row["text"].insert(0, one["text"])
 
     def time_passed(self):
         if hasattr(self, "box_table") and self.box_table.winfo_exists():

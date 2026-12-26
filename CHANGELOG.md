@@ -3,6 +3,7 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.16.0** (2026-12-26)
+- The page Alerts is calmer: each alert is its tick, its name and Try. Its look, text and sound are in its window (click its name).
 - Boxes for the alerts, as in Sound effects: more than one browser source in OBS (?box=2, or its name), each with its own
   alerts. Alerts › Boxes: Copy link, Add a box, Rename and Remove; an alert picks its box in its window (Shows in). Box 1 is the
   main one: an alert goes there while its own box isn't in a scene. Needs OBS overlay 1.13.0.
