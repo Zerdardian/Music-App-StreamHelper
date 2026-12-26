@@ -11,21 +11,43 @@ thread (_send).
 
 The settings are in "patch_notes": base ({part: {id: what it was}}, a part only once it could be read), since (when that was), edits,
 own ([{"id", "text"}]), notes, sections, made (ids given out), title (the standard one), once (this time's title, "" for the
-standard: back to that after posting), ping (one of PING), role (its id, for "role"), collect ({"sounds", "commands", "rewards"}: True/False), last ({"at", "count", "thread"} of the last post), name (put on the webhook).
-The picture put on the webhook is kept as patchnotes_picture.png, only to show it.
+standard: back to that after posting), ping (one of PING), role (its id, for "role"), collect ({group: True/False}), last ({"at", "count",
+"thread"} of the last post), name (put on the webhook), picture (on the first card: one of PICTURES), preview (Post opens the preview
+first).
+The picture put on the webhook is kept as patchnotes_picture.png, only to show it; the user's own picture for the first card as
+patchnotes_banner.png.
+
+Since 1.18.0 also the channel's emotes (Twitch's own for subs, followers and Bits, with Twitch 1.14.0, and those of 7TV, BetterTTV and
+FrankerFaceZ when they're on in Chat: of the channel only, not those for everybody), the goals (new ones, and reached) and the stream
+schedule (stream days added, moved or taken off; a stream that's skipped once isn't a change). The new emotes go in one picture, side by
+side with their names under them (Discord can't show emotes in the words of a webhook), on the card with the emotes. A post is made of
+messages(): one message for each card, each with its embeds and files.
 """
 
 import hashlib
+import io
 import json
 import os
 import re
 import time
+import urllib.request
+from datetime import datetime
 
 from . import secret, webhook
 from .actions import texts
 
-PARTS = {"sounds": ("sounds",), "commands": ("own_commands", "commands"), "rewards": ("own_rewards", "rewards")}
-HEADS = {"sounds": "🔊 Sound effects", "commands": "💬 Chat commands", "rewards": "🎁 Rewards & Power-ups", "own": "📝 Also"}
+PARTS = {"emotes": ("emotes_twitch", "emotes_7tv", "emotes_bttv", "emotes_ffz"), "goals": ("goals",), "schedule": ("schedule",),
+         "sounds": ("sounds",), "commands": ("own_commands", "commands"), "rewards": ("own_rewards", "rewards")}
+HEADS = {"emotes": "😺 Emotes", "goals": "🎯 Goals", "schedule": "📅 Schedule", "sounds": "🔊 Sound effects", "commands": "💬 Chat commands",
+         "rewards": "🎁 Rewards & Power-ups", "own": "📝 Also"}
+ORDER = (*PARTS, "own")
+SITE_NAMES = {"twitch": "Twitch", "7tv": "7TV", "bttv": "BetterTTV", "ffz": "FrankerFaceZ"}
+PICTURES = {"": "No picture", "own": "My own picture…", "emotes": "The new emotes, side by side", "sound": "The picture of the newest sound"}
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+EMOTES_EVERY = 300              # seconds between asking Twitch for the channel's emotes
+MOST_EMOTES = 18                # in the picture
+BIGGEST = 8_000_000             # bytes of a picture
 TITLE = "Patch notes · {date}"
 PING = {"": "Nobody", "everyone": "@everyone", "here": "@here", "role": "A role…"}       # who a post pings (only its first message)
 ROLE = re.compile(r"\d{5,25}")
@@ -46,19 +68,105 @@ def price_of(one):
     return f"{one['price']} {'Bits' if one['bits'] else 'points'}"
 
 
+def percent(part):
+    """As Sound effects says it: "5%", "2.5%", "<0.1%"."""
+    value = part * 100
+    return f"{value:.0f}%" if value >= 10 else f"{value:.1f}%" if value >= 0.1 else "<0.1%"
+
+
+def fetch(link):
+    """(In the background.) The bytes of a picture on the internet."""
+    with urllib.request.urlopen(urllib.request.Request(link, headers={"User-Agent": "music-player"}), timeout=15) as answer:
+        data = answer.read(BIGGEST + 1)
+    if len(data) > BIGGEST:
+        raise ValueError("too big")
+    return data
+
+
+def twitch_kind(one):
+    if one["type"] == "subscriptions":
+        return f"Tier {one['tier'] or 1} sub"
+    return {"follower": "Follower", "bitstier": "Bits"}.get(one["type"], "Twitch")
+
+
+def emote_picture(found):
+    """PNG bytes: [(name, picture bytes or None)] side by side, their names under them, on a dark card (also fine in Discord's light look)."""
+    from PIL import Image, ImageDraw, ImageFont
+    found = found[:MOST_EMOTES]
+    side, cell, gap, edge = 84, 120, 8, 16
+    across = min(6, len(found))
+    rows = (len(found) + across - 1) // across
+    width, height = edge * 2 + across * cell + (across - 1) * gap, edge * 2 + rows * (side + 34) + (rows - 1) * gap
+    card = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(card)
+    draw.rounded_rectangle((0, 0, width - 1, height - 1), 14, fill=(30, 31, 34, 255))
+    try:
+        font = ImageFont.truetype("segoeui.ttf", 15)
+    except OSError:
+        font = ImageFont.load_default()
+    for n, (name, data) in enumerate(found):
+        x, y = edge + (n % across) * (cell + gap), edge + (n // across) * (side + 34 + gap)
+        face = None
+        if data:
+            try:
+                with Image.open(io.BytesIO(data)) as image:
+                    image.seek(0)               # (a moving one: its first picture)
+                    face = image.convert("RGBA")
+                face.thumbnail((side, side), Image.LANCZOS)
+            except Exception:
+                face = None
+        if face is None:
+            draw.rounded_rectangle((x + (cell - side) // 2, y, x + (cell + side) // 2, y + side), 12, fill=(64, 66, 73, 255))
+        else:
+            card.alpha_composite(face, (x + (cell - face.width) // 2, y + (side - face.height) // 2))
+        text = name
+        if draw.textlength(text, font=font) > cell:
+            while len(text) > 1 and draw.textlength(text + "…", font=font) > cell:
+                text = text[:-1]
+            text += "…"
+        draw.text((x + cell / 2, y + side + 8), text, fill=(219, 222, 225, 255), font=font, anchor="ma")
+    out = io.BytesIO()
+    card.save(out, "PNG")
+    return out.getvalue()
+
+
+def as_png(data, widest=1600):
+    """Any picture as PNG bytes (its first picture, no wider than widest), or None."""
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(io.BytesIO(data)) as image:
+            image.seek(0)
+            image = ImageOps.exif_transpose(image).convert("RGBA")
+        if image.width > widest:
+            image = image.resize((widest, round(image.height * widest / image.width)), Image.LANCZOS)
+        out = io.BytesIO()
+        image.save(out, "PNG")
+        return out.getvalue()
+    except Exception:
+        return None
+
+
+def _clock(moment):
+    return f"{datetime.fromtimestamp(moment):%H:%M}"
+
+
 class PatchNotes:
     def __init__(self, plugin):
         self.plugin, self.api = plugin, plugin.api
         self._file = os.path.join(self.api.data_dir, "patchnotes_webhook.bin")
         self._link = None
         self.problem = ""
+        self._twitch_emotes = None      # the channel's own emotes ([…] as channel.emotes() of Twitch gives them), once Twitch told
+        self._emotes_asked = -1e9       # (time.monotonic())
 
     @property
     def saved(self):
         notes = self.plugin.settings.setdefault("patch_notes", {})
         for key, value in (("base", {}), ("since", 0), ("edits", {}), ("own", []), ("notes", {}), ("sections", []), ("title", TITLE), ("once", ""), ("ping", ""), ("role", ""),
-                           ("collect", {"sounds": True, "commands": True, "rewards": True}), ("last", {})):
+                           ("collect", {}), ("last", {}), ("picture", ""), ("preview", True)):
             notes.setdefault(key, value)
+        for group in PARTS:
+            notes["collect"].setdefault(group, True)
         return notes
 
     # ------------------------------------------------------------ the webhook (its own)
@@ -142,7 +250,9 @@ class PatchNotes:
         commands = {}
         if player is not None and hasattr(player, "sounds"):
             commands = {one["key"][6:]: one["name"] for one in player.standard() if one["key"].startswith("sound:")}
-            found["sounds"] = {one["id"]: {"name": one["name"], "command": commands.get(one["id"], "")} for one in player.sounds()}
+            chances = self._sound_chances(player)
+            found["sounds"] = {one["id"]: {"name": one["name"], "command": commands.get(one["id"], ""), "chance": chances.get(one["id"], "")}
+                               for one in player.sounds()}
         found["own_commands"] = {one["id"]: {"name": one["name"], "on": bool(one["on"]),
                                              "text": hashlib.sha1(json.dumps(texts(one)).encode()).hexdigest()[:10]}
                                  for one in plugin.settings["commands"] if one.get("name")}
@@ -154,7 +264,178 @@ class PatchNotes:
         if plugin.twitch is not None:
             found["rewards"] = {one["id"]: {"name": one["name"], "on": bool(one["on"]), "price": one.get("price") or 0, "bits": bool(one.get("bits"))}
                                 for one in plugin.rewards_list.standard if one.get("name")}
+        found.update(self._emotes_now())
+        goals = getattr(plugin, "goals", None)
+        if goals is not None:
+            from .goals import kind_name
+            found["goals"] = {str(goal["id"]): {"name": goal["text"].strip() or f"{goal['target']:,} {kind_name(goal)}", "now": goals.now(goal),
+                                                "won": int(goal.get("won") or 0)} for goal in goals.all if goal["on"]}
+        schedule = getattr(plugin, "schedule", None)
+        if schedule is not None and schedule.read_at:
+            found["schedule"] = self._schedule_now(schedule.segments)
         return found
+
+    @staticmethod
+    def _sound_chances(player):
+        """{id of a sound: "5% from the reward “Door” ★ rare"}: how likely it is when viewers play a random one (a reward, a Power-up,
+        the chat command). A sound that's only played as itself has no chance, and isn't in it."""
+        sounds = getattr(getattr(player, "plugin", None), "sounds", None)
+        if not hasattr(sounds, "chances"):
+            return {}
+        sources = []
+        try:
+            for one in player.standard_rewards():
+                if one.get("on") and (one["plays"] == "all" or one["plays"].startswith("group:")):
+                    sources.append((one["plays"], f"the {'Power-up' if one.get('bits') else 'reward'} “{md(one['name'])}”"))
+            for one in player.standard():
+                if one["key"] == "random" and one.get("on") and one.get("name"):
+                    sources.append(("all", f"{md(one['name'])} in chat"))
+        except (AttributeError, KeyError, TypeError):
+            return {}
+        tables, found = {}, {}
+        for plays, name in sources:
+            if plays not in tables:
+                try:
+                    tables[plays] = sounds.chances(None if plays == "all" else plays[6:])
+                except Exception:
+                    tables[plays] = {}
+            for sid, part in tables[plays].items():
+                if part > 0:
+                    found.setdefault(sid, []).append(f"{percent(part)} from {name}")
+        out = {}
+        for sid, said in found.items():
+            sound = sounds.get(sid) if hasattr(sounds, "get") else None
+            rare = isinstance(sound, dict) and sound.get("often") == "rare"
+            out[sid] = ", ".join(said[:3]) + (f" and {len(said) - 3} more" if len(said) > 3 else "") + (" ★ rare" if rare else "")
+        return out
+
+    # ------------------------------------------------------------ the channel's emotes
+    def _emotes_now(self):
+        """{"emotes_<site>": {id: {"name", "kind", "moves", "links" (FrankerFaceZ)}}} of the ones that can be read now."""
+        found, twitch = {}, self.plugin.twitch
+        channel = getattr(getattr(twitch, "channel", None), "emotes", None)
+        if channel is not None and self.saved["collect"].get("emotes", True) and time.monotonic() - self._emotes_asked > EMOTES_EVERY:
+            self._emotes_asked = time.monotonic()
+
+            def got(answer, problem):
+                if answer is not None:
+                    self._twitch_emotes = answer
+            channel(got)
+        if twitch is not None and self._twitch_emotes is not None:
+            found["emotes_twitch"] = {one["id"]: {"name": one["name"], "kind": twitch_kind(one), "moves": bool(one["moves"])}
+                                      for one in self._twitch_emotes if one.get("name")}
+        log = getattr(self.plugin, "chat_log", None)
+        emotes = getattr(log, "emotes", None)
+        channel_id = getattr(twitch, "channel_id", "")
+        if emotes is not None and channel_id:
+            from .emotes import SITES
+            for site in SITES:
+                kept = emotes.sites.get(site) or {}
+                if emotes.on(site) and kept.get("channel") == channel_id and isinstance(kept.get("mine"), dict):
+                    found[f"emotes_{site}"] = {one["id"]: {"name": name, "kind": SITE_NAMES[site], "moves": bool(one.get("moves")),
+                                                           **({"links": one["links"]} if "links" in one else {})}
+                                               for name, one in kept["mine"].items() if one.get("id")}
+        return found
+
+    def _emote_changes(self, now):
+        """(new [(site, id, emote)], gone [(site, emote)], renamed [(site, was, emote)]) of the sites that can be read now."""
+        base, new, gone, renamed = self.saved["base"], [], [], []
+        for part in PARTS["emotes"]:
+            if part not in now or part not in base:
+                continue
+            site, before, after = part[7:], base[part], now[part]
+            new += [(site, iid, one) for iid, one in after.items() if iid not in before]
+            gone += [(site, one) for iid, one in before.items() if iid not in after]
+            renamed += [(site, before[iid], one) for iid, one in after.items() if iid in before and before[iid]["name"] != one["name"]]
+        return new, gone, renamed
+
+    def _emote_rows(self, now):
+        new, gone, renamed = self._emote_changes(now)
+        name = lambda one: f"**{md(one['name'])}** ({one['kind']})"
+        rows = []
+        if new:
+            rows.append(("new", "+", "New: " + " · ".join(name(one) for _, _, one in new)))
+        if gone:
+            rows.append(("gone", "-", "Gone: " + " · ".join(name(one) for _, one in gone)))
+        if renamed:
+            rows.append(("renamed", "~", "Renamed: " + " · ".join(f"{md(was['name'])} → **{md(one['name'])}** ({one['kind']})"
+                                                                    for _, was, one in renamed)))
+        return rows
+
+    def new_emotes(self, now=None):
+        """The new emotes as they go in the picture: [(name, link of a still picture)] (not when their line is left out)."""
+        from .emotes import picture
+        now = self.now() if now is None else now
+        if not self.saved["collect"].get("emotes", True) or self.saved["edits"].get("emotes:new", {}).get("off"):
+            return []
+        found = []
+        for site, iid, one in self._emote_changes(now)[0]:
+            try:
+                link = picture(site, {"id": iid, "moves": one["moves"], **({"links": one["links"]} if "links" in one else {})}, True, False)
+            except (KeyError, IndexError, TypeError):
+                link = ""
+            found.append((one["name"], link if str(link).startswith("https://") else ""))
+        return found
+
+    # ------------------------------------------------------------ the schedule
+    @staticmethod
+    def _schedule_now(segments):
+        """{key: one}: a weekly stream once ("w:" its series), a stream that isn't weekly ("o:" its id) while it's still to come."""
+        found, now = {}, time.time()
+        for one in sorted(segments, key=lambda one: one["start"]):
+            start = datetime.fromtimestamp(one["start"])
+            about = {"day": start.weekday(), "at": f"{start:%H:%M}", "end": _clock(one["end"]) if one.get("end") else "",
+                     "title": one.get("title") or "", "game": one.get("game") or "", "weekly": bool(one.get("weekly"))}
+            if one.get("weekly"):
+                found.setdefault(f"w:{one.get('series') or one['id']}", about)
+            elif (one.get("end") or one["start"]) > now:
+                found[f"o:{one['id']}"] = {**about, "start": one["start"], "date": f"{start.day} {MONTHS[start.month - 1]}"}
+        return found
+
+    @staticmethod
+    def _when(one, day=True):
+        """"**Sunday** 14:00 – 17:00" (with the date if it isn't weekly)."""
+        name = DAYS[one["day"]] + (f" {one['date']}" if not one["weekly"] and one.get("date") else "")
+        return (f"**{name}** " if day else "") + one["at"] + (f" – {one['end']}" if one["end"] else "")
+
+    def _schedule_rows(self, before, after):
+        rows, now = [], time.time()
+        what = lambda one: f" · {md(one['title'] or one['game'])}" if one["title"] or one["game"] else ""
+        added = [key for key in after if key not in before]
+        removed = [key for key in before if key not in after and not (not before[key]["weekly"] and before[key].get("start", 0) <= now)]
+        moved = []
+        for key in list(added):                 # (a weekly stream that moves is taken off and put back: the same title is moved)
+            same = next((old for old in removed if before[old]["weekly"] == after[key]["weekly"]
+                         and (before[old]["title"], before[old]["game"]) == (after[key]["title"], after[key]["game"])), None)
+            if same is not None:
+                added.remove(key)
+                removed.remove(same)
+                moved.append((key, before[same], after[key]))
+        for key in after:
+            if key in before and (before[key]["day"], before[key]["at"], before[key].get("date")) != (after[key]["day"], after[key]["at"], after[key].get("date")):
+                moved.append((key, before[key], after[key]))
+            elif key in before and (before[key]["title"], before[key]["game"], before[key]["end"]) != (after[key]["title"], after[key]["game"], after[key]["end"]):
+                rows.append((key, "~", f"{self._when(after[key])}{what(after[key])}"))
+        for key, was, one in moved:
+            same_day = (was["day"], was.get("date")) == (one["day"], one.get("date"))
+            rows.append((key, "~", f"Moved: {self._when(was)} → " + (self._when(one, False) if same_day else self._when(one))))
+        rows += [(key, "+", f"New: {self._when(after[key])}{what(after[key])}") for key in added]
+        rows += [(key, "-", f"Taken off: {self._when(before[key])}{what(before[key])}") for key in removed]
+        return rows
+
+    # ------------------------------------------------------------ goals
+    @staticmethod
+    def _goal_rows(before, after):
+        rows = []
+        for iid, one in after.items():
+            was = before.get(iid)
+            name = f"**{md(one['name'])}**"
+            if was is None:
+                rows.append((iid, "+", f"New: {name} ({one['now']:,} now)" + (", reached already 🎉" if one["won"] else "")))
+            elif one["won"] > was.get("won", 0):
+                times = one["won"] - was.get("won", 0)
+                rows.append((iid, "+", f"Reached: {name} 🎉" + (f" ({times}×)" if times > 1 else "")))
+        return rows
 
     def check(self):
         """A part that could be read for the first time: how it is now is where the list starts."""
@@ -174,12 +455,19 @@ class PatchNotes:
         for group, parts in PARTS.items():
             if not notes["collect"].get(group, True):
                 continue
+            if group == "emotes":
+                found += [(group, f"emotes:{key}", sign, words) for key, sign, words in self._emote_rows(now)]
+                continue
             for part in parts:
                 if part in now and part in notes["base"]:
                     found += [(group, f"{part}:{iid}", sign, words) for iid, sign, words in self._different(part, notes["base"][part], now[part])]
         return found
 
     def _different(self, part, before, after):
+        if part == "goals":
+            return self._goal_rows(before, after)
+        if part == "schedule":
+            return self._schedule_rows(before, after)
         rows = []
         for iid, one in after.items():
             was = before.get(iid)
@@ -199,7 +487,7 @@ class PatchNotes:
     def _new(part, one):
         name = f"**{md(one['name'])}**"
         if part == "sounds":
-            return f"New sound: {name}" + (f" ({md(one['command'])})" if one["command"] else "")
+            return f"New sound: {name}" + (f" ({md(one['command'])})" if one["command"] else "") + (f" · {one['chance']}" if one.get("chance") else "")
         if part in ("own_rewards", "rewards"):
             return f"New {'Power-up' if one['bits'] else 'reward'}: {name} ({price_of(one)})"
         return f"New: {name}"
@@ -245,8 +533,9 @@ class PatchNotes:
     def _readable(self, now):
         """The parts whose lines are all known now: what's not among them is really gone."""
         notes = self.saved
-        return {part for group, parts in PARTS.items() if notes["collect"].get(group, True)
-                for part in parts if part in now and part in notes["base"]}
+        found = {part for group, parts in PARTS.items() if notes["collect"].get(group, True)
+                 for part in parts if part in now and part in notes["base"]}
+        return found | ({"emotes"} if found & set(PARTS["emotes"]) else set())
 
     def edit(self, key, text=None, off=None):
         """Other words for a line (""/None: its own again), or leave it out (off)."""
@@ -317,9 +606,10 @@ class PatchNotes:
     def sections(self):
         """[{"id", "name" (only if it has another), "keys", "mine" (a section of the user's own)}] in their order."""
         sections = self.saved["sections"]
-        for group in (*PARTS, "own"):
+        for n, group in enumerate(ORDER):
             if not any(one["id"] == group for one in sections):
-                sections.append({"id": group, "keys": []})
+                later = next((i for i, one in enumerate(sections) if one["id"] in ORDER[n + 1:]), len(sections))
+                sections.insert(later, {"id": group, "keys": []})
         return sections
 
     @staticmethod
@@ -410,7 +700,7 @@ class PatchNotes:
         for section in sections:
             section["keys"] = []
         standard = {one["id"]: one for one in sections if not one.get("mine")}
-        sections[:] = [standard[group] for group in (*PARTS, "own")] + [one for one in sections if one.get("mine")]
+        sections[:] = [standard[group] for group in ORDER] + [one for one in sections if one.get("mine")]
         self.plugin.save()
 
     def count(self, layout=None):
@@ -475,8 +765,90 @@ class PatchNotes:
         return title.replace("{date}", f"{day.tm_mday} {time.strftime('%b', day)}").replace(
             "{channel}", self.plugin.streamer or "")[:250] or "Patch notes"
 
-    def messages(self, layout):
-        """The bodies to post: one card each, the first with the title (more if it's too long for one)."""
+    def picture_lines(self, layout):
+        """What the pictures are made of, read now (on the app's thread): {"emotes": [(name, link)], "first": the picture for the first
+        card as ("own", path) / ("emotes", None) / ("sound", (bytes, kind)) or None}."""
+        emotes = self.new_emotes() if any(line["key"] == "emotes:new" and not line["off"] for _, lines in layout for line in lines) else []
+        choice, first = self.saved["picture"], None
+        if choice == "own" and os.path.exists(self.banner):
+            first = ("own", self.banner)
+        elif choice == "emotes" and emotes:
+            first = ("emotes", None)
+        elif choice == "sound":
+            player = self.plugin.rewards_list.player
+            newest = [line["key"][7:] for _, lines in layout for line in lines if line["key"].startswith("sounds:") and line["sign"] == "+" and not line["off"]]
+            for sid in reversed(newest):
+                try:
+                    found = player.picture(sid) if player is not None and hasattr(player, "picture") else None
+                except Exception:
+                    found = None
+                if found:
+                    first = ("sound", found)
+                    break
+        return {"emotes": emotes, "first": first}
+
+    @staticmethod
+    def make_pictures(wanted):
+        """(In the background.) {"emotes.png": bytes, "first.png": bytes} of what picture_lines() gave (what can't be made is left out)."""
+        made = {}
+        if wanted["emotes"]:
+            faces = []
+            for name, link in wanted["emotes"][:MOST_EMOTES]:
+                try:
+                    faces.append((name, fetch(link) if link else None))
+                except (OSError, ValueError):
+                    faces.append((name, None))
+            try:
+                made["emotes.png"] = emote_picture(faces)
+            except Exception:
+                pass
+        first = wanted["first"]
+        if first is not None:
+            kind, what = first
+            data = None
+            if kind == "own":
+                try:
+                    with open(what, "rb") as f:
+                        data = as_png(f.read(BIGGEST + 1))
+                except OSError:
+                    data = None
+            elif kind == "sound":
+                data = as_png(what[0])
+            elif kind == "emotes":
+                data = made.pop("emotes.png", None)
+            if data:
+                made["first.png"] = data
+        return made
+
+    @property
+    def banner(self):
+        return os.path.join(self.api.data_dir, "patchnotes_banner.png")
+
+    def set_banner(self, path):
+        """The user's own picture for the first card (as PNG). Returns why it can't be, or ""."""
+        try:
+            with open(path, "rb") as f:
+                data = as_png(f.read(BIGGEST + 1))
+        except OSError:
+            data = None
+        if not data:
+            return "That picture can't be read."
+        os.makedirs(self.api.data_dir, exist_ok=True)
+        with open(self.banner, "wb") as f:
+            f.write(data)
+        self.saved["picture"] = "own"
+        self.plugin.save()
+        return ""
+
+    def set_picture(self, choice):
+        self.saved["picture"] = choice if choice in PICTURES else ""
+        self.plugin.save()
+
+    def messages(self, layout, pictures=None):
+        """[(body, files)] to post: one message for each card, the first with the title (more if it's too long for one). files:
+        [(name, bytes)]. A picture for the first card is an embed of its own, with the title, above the words; the new emotes are
+        a picture under the section of the emotes (the embed ends there, and the words after it are in the next one)."""
+        pictures = pictures or {}
         blocks, count = [], 0
         for section, lines in layout:
             said = []
@@ -488,43 +860,73 @@ class PatchNotes:
                             (f"\n　↳ *{md(line['note'])}*" if line["note"] else ""))
             if said:
                 count += len(said)
-                blocks.append(f"**{md(self.name_of(section))}**\n" + "\n".join(said))
-        cards, text = [], ""
-        for block in blocks:
-            for piece in [block] if len(block) <= LONGEST else [block[i:i + LONGEST] for i in range(0, len(block), LONGEST)]:
-                if text and len(text) + 2 + len(piece) > LONGEST:
-                    cards.append(text)
-                    text = ""
-                text = (text + "\n\n" + piece) if text else piece
-        if text:
-            cards.append(text)
+                emotes = any(line["key"] == "emotes:new" and not line["off"] for line in lines) and "emotes.png" in pictures
+                blocks.append((f"**{md(self.name_of(section))}**\n" + "\n".join(said), emotes))
+        cards, card, size = [], [], 0
+        for block, emotes in blocks:
+            pieces = [block] if len(block) <= LONGEST else [block[i:i + LONGEST] for i in range(0, len(block), LONGEST)]
+            for n, piece in enumerate(pieces):
+                if card and size + 2 + len(piece) > LONGEST:
+                    cards.append(card)
+                    card, size = [], 0
+                card.append((piece, emotes and n == len(pieces) - 1))
+                size += len(piece) + 2
+        if card:
+            cards.append(card)
         since = time.localtime(self.saved["since"] or time.time())
-        bodies, (call, allowed) = [], self.ping()
+        out, (call, allowed) = [], self.ping()
         for n, card in enumerate(cards):
-            embed = {"description": card, "color": PURPLE}
-            if n == 0:
-                embed["title"] = self.title()
+            embeds, files, text = [], [], ""
+            if n == 0 and "first.png" in pictures:
+                embeds.append({"title": self.title(), "image": {"url": "attachment://first.png"}, "color": PURPLE})
+                files.append(("first.png", pictures["first.png"]))
+            for piece, emotes in card:
+                text = (text + "\n\n" + piece) if text else piece
+                if emotes:
+                    embeds.append({"description": text, "image": {"url": "attachment://emotes.png"}, "color": PURPLE})
+                    files.append(("emotes.png", pictures["emotes.png"]))
+                    text = ""
+            if text:
+                embeds.append({"description": text, "color": PURPLE})
+            if n == 0 and "first.png" not in pictures:
+                embeds[0]["title"] = self.title()
             if n == len(cards) - 1:
-                embed["footer"] = {"text": f"{count} change{'s' * (count != 1)} since {since.tm_mday} {time.strftime('%b', since)}"}
-            body = {"embeds": [embed], "allowed_mentions": {"parse": []}}
+                embeds[-1]["footer"] = {"text": f"{count} change{'s' * (count != 1)} since {since.tm_mday} {time.strftime('%b', since)}"}
+            body = {"embeds": embeds, "allowed_mentions": {"parse": []}}
             if n == 0 and call:            # (only the first one pings; in a forum, it starts the thread)
                 body.update(content=call, allowed_mentions=allowed)
-            bodies.append(body)
-        return bodies
+            out.append((body, files))
+        return out
+
+    def plain(self, layout):
+        """The patch notes as plain text (Copy as text in the preview): for somewhere else."""
+        unmark = lambda text: re.sub(r"\\(.)", r"\1", text.replace("**", "")).replace("@\u200b", "@")
+        out = [self.title(), ""]
+        for section, lines in layout:
+            said = [line for line in lines if not line["off"]]
+            if not said:
+                continue
+            out.append(unmark(md(self.name_of(section))))
+            for line in said:
+                out.append({"+": "+ ", "-": "- ", "~": "~ ", "own": "• "}[line["sign"]] + unmark(line["words"]))
+                if line["note"]:
+                    out.append("   ↳ " + line["note"])
+            out.append("")
+        return "\n".join(out).strip() + "\n"
 
     @staticmethod
-    def _send(link, bodies, name):
-        """(In the background.) Post them one after the other. In a forum channel the first starts a thread called name, and the
-        others go in it. Returns whether it became a thread."""
+    def _send(link, messages, name):
+        """(In the background.) Post them one after the other ([(body, files)]). In a forum channel the first starts a thread called
+        name, and the others go in it. Returns whether it became a thread."""
         thread = ""
-        for body in bodies:
+        for body, files in messages:
             if thread:
-                webhook.post(webhook.in_thread(link, thread), body)
+                webhook.post(webhook.in_thread(link, thread), body, files)
                 continue
             try:
-                webhook.post(link, body)
+                webhook.post(link, body, files)
             except webhook.Forum:
-                answer = webhook.answer(link, {**body, "thread_name": name[:100]})
+                answer = webhook.answer(link, {**body, "thread_name": name[:100]}, files)
                 thread = str(answer.get("channel_id") or answer.get("id") or "")
                 if not thread:
                     break
@@ -541,7 +943,10 @@ class PatchNotes:
         if not count:
             told("There's nothing to post yet.", 0)
             return
-        bodies, name = self.messages(layout), self.title()
+        wanted, name = self.picture_lines(layout), self.title()
+
+        def work():
+            return self._send(link, self.messages(layout, self.make_pictures(wanted)), name)
 
         def over(thread, error):
             self.problem = "" if error is None else str(error) or "It didn't work."
@@ -554,7 +959,14 @@ class PatchNotes:
             else:
                 self.api.log(f"Patch notes: {self.problem}")
             told(self.problem, count if error is None else 0)
-        self.api.run_in_background(lambda: self._send(link, bodies, name), over)
+        self.api.run_in_background(work, over)
+
+    def look(self, done):
+        """What a post would be now, for the preview: done(layout, [(body, files)]), once the pictures are made."""
+        layout = self.layout()
+        wanted = self.picture_lines(layout)
+        self.api.run_in_background(lambda: self.make_pictures(wanted),
+                                   lambda pictures, error: done(layout, self.messages(layout, pictures or {})))
 
     def test(self, told):
         link = self.link
@@ -563,5 +975,5 @@ class PatchNotes:
             return
         body = {"embeds": [{"title": "Patch notes", "description": "The patch notes will be posted here.", "color": PURPLE}],
                 "allowed_mentions": {"parse": []}}
-        self.api.run_in_background(lambda: self._send(link, [body], "Patch notes (a test)"), lambda thread, error: told(
+        self.api.run_in_background(lambda: self._send(link, [(body, [])], "Patch notes (a test)"), lambda thread, error: told(
             str(error) if error else "Sent, as a new thread: it's a forum channel." if thread else "Sent."))

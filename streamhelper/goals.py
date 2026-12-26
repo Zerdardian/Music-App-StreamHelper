@@ -38,7 +38,8 @@ RULES = {"id": 0, "on": True, "kind": "follows", "text": "", "target": 100,
          "hide": False, "last_one": True,
          "confetti": True, "sound_on": False, "sound": "", "chat_on": False, "chat": "We did it! {goal.text} 🎉 Thank you all!"}
 STATE = {"count": 0, "offset": 0, "base": None, "twitch": None, "checked": 0.0, "began": 0.0, "log": [], "reached": False,
-         "reached_at": 0.0, "done": False, "last": "", "changed": 0}
+         "reached_at": 0.0, "done": False, "last": "", "changed": 0,
+         "won": 0}                      # (how often it was reached: the patch notes say so)
 
 
 def kind_name(goal):
@@ -292,7 +293,7 @@ class Goals:
         if goal["done"]:
             return
         if not goal["reached"] and self.now(goal) >= goal["target"]:
-            goal.update(reached=True, reached_at=time.time())
+            goal.update(reached=True, reached_at=time.time(), won=goal.get("won", 0) + 1)
             self._line(goal, 0, "", "reached!")
             if not again:
                 self._celebrate(goal)

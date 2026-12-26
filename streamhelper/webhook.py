@@ -102,27 +102,36 @@ def look(link, name="", picture=b""):
         raise
 
 
-def answer(link, body):
-    """(In the background.) A message on Discord: body as Discord takes it ("content", "embeds", "allowed_mentions", "thread_name").
-    Returns the message as Discord gives it back. Forum if it has to start a thread (body without "thread_name")."""
+def _multipart(body, files):
+    """(data, content type) of a message with files: [(name, bytes)]."""
+    import uuid
+    edge = uuid.uuid4().hex
+    data = (f"--{edge}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n".encode()
+            + json.dumps({**body, "attachments": [{"id": n, "filename": name} for n, (name, _) in enumerate(files)]}).encode())
+    for n, (name, content) in enumerate(files):
+        data += (f"\r\n--{edge}\r\nContent-Disposition: form-data; name=\"files[{n}]\"; filename=\"{name}\"\r\n"
+                 f"Content-Type: {'image/png' if name.endswith('.png') else 'application/octet-stream'}\r\n\r\n".encode() + content)
+    return data + f"\r\n--{edge}--\r\n".encode(), f"multipart/form-data; boundary={edge}"
+
+
+def answer(link, body, files=()):
+    """(In the background.) A message on Discord: body as Discord takes it ("content", "embeds", "allowed_mentions", "thread_name"),
+    with files ([(name, bytes)], shown with "attachment://name"). Returns the message as Discord gives it back. Forum if it has to
+    start a thread (body without "thread_name")."""
+    if files:
+        data, kind = _multipart(body, list(files))
+        return _ask(_with(link, wait="true"), data, "POST", kind)
     return _ask(_with(link, wait="true"), body, "POST")
 
 
-def post(link, body):
+def post(link, body, files=()):
     """(In the background.) Like answer(), but returns only its id."""
-    return str(answer(link, body).get("id") or "")
+    return str(answer(link, body, files).get("id") or "")
 
 
 def post_file(link, body, name, data):
     """(In the background.) A message with a file (such as a PNG) on Discord. Returns its id; Forum as answer()."""
-    import uuid
-    edge = uuid.uuid4().hex
-    parts = (f"--{edge}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n".encode()
-             + json.dumps({**body, "attachments": [{"id": 0, "filename": name}]}).encode()
-             + f"\r\n--{edge}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{name}\"\r\n"
-               f"Content-Type: {'image/png' if name.endswith('.png') else 'application/octet-stream'}\r\n\r\n".encode()
-             + data + f"\r\n--{edge}--\r\n".encode())
-    return str(_ask(_with(link, wait="true"), parts, "POST", f"multipart/form-data; boundary={edge}").get("id") or "")
+    return post(link, body, [(name, data)])
 
 
 def in_thread(link, thread):

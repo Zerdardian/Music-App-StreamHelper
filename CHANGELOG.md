@@ -2,6 +2,20 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.18.0** (2026-12-27)
+- More in the patch notes, collected by themselves (each with its own tick in Settings › Patch notes):
+  - 😺 Emotes: your channel's own, compared with the last post: new, gone and renamed. Twitch's own for subs (with their tier),
+    followers and Bits (with Twitch 1.14.0), and those of 7TV, BetterTTV and FrankerFaceZ when they're on in Chat (only your
+    channel's, not the ones for everybody). The new ones go in one picture, side by side with their names under them, on the card
+    with the emotes (Discord can't show emotes in the words of a webhook; a moving one as a still).
+  - 🎯 Goals: a new goal (with where it is now), and a goal that was reached.
+  - 📅 Schedule: stream days added, moved or taken off on Twitch; a stream that's skipped once, or a one-time stream that's over,
+    isn't a change.
+  - A new sound says how likely it is when viewers play a random one (a reward, a Power-up or the chat command), such as
+    “5.0% from the reward “Door” ★ rare”. A sound that's only played as itself says nothing about a chance.
+- Picture on the first card: none (the standard), your own picture (a banner, 16:9 is best), the new emotes, or the picture of
+  the newest sound. It goes above the words, with the title.
+
 **1.17.0** (2026-12-26)
 - The Polls & predictions dock inside OBS (with OBS overlay 1.14.0, /dock/polls): start a saved poll or prediction, or type a new one
   (Save for later too); the votes as they come in with the time left; Stop now or Throw it away…; a prediction in three steps (they

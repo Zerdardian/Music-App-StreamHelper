@@ -1,18 +1,22 @@
 """The tab Settings › Patch notes: its own webhook, the title, what's collected, and the list that waits to be posted (see patchnotes.py)."""
 
+import os
 import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .editor import Choice
-from .patchnotes import PING
+from .patchnotes import PICTURES, PING
 from .textbox import entry
 
 HALF = 290                      # pixels of text in a column
 ROW, HEAD, NOTE = 26, 24, 22    # pixels of a line, of the name of a section and of a note, in the list
 LOOK = 2000                     # ms: while it's shown, how often it looks for changes made elsewhere
 SIGNS = {"+": ("＋", "#3ecf6e"), "-": ("－", "#e05a5a"), "~": ("✎", "#e0b040"), "own": ("•", None)}
-COLLECT = (("sounds", "Sound effects"), ("commands", "Chat commands"), ("rewards", "Rewards and Power-ups"))
+COLLECT = (("sounds", "🔊 Sound effects", ""), ("commands", "💬 Chat commands", ""), ("rewards", "🎁 Rewards", "and Power-ups"),
+           ("emotes", "😺 Emotes", "Twitch's own (sub, follower, Bits) and the sites you turned on in Chat: 7TV, BetterTTV, FrankerFaceZ"),
+           ("goals", "🎯 Goals", "a new goal, and a goal that was reached"),
+           ("schedule", "📅 Schedule", "stream days added, moved or taken off (your Twitch schedule)"))
 
 
 class PatchNotesPage:
@@ -97,12 +101,30 @@ class PatchNotesPage:
         self.ping_told = ttk.Label(right, style="Muted.TLabel", wraplength=HALF, justify="left")
         self.ping_told.pack(anchor="w")
         self._show_role()
-        ttk.Label(right, text="Collect").pack(anchor="w", pady=(10, 4))
+        row = ttk.Frame(right)
+        row.pack(fill="x", pady=(8, 0))
+        ttk.Label(row, text="Picture on the first card").pack(side="left")
+        self.banner_button = ttk.Button(row, text="Choose…", takefocus=0, command=self._choose_banner)
+        self.picture = Choice(row, PICTURES, self.notes.saved["picture"] if self.notes.saved["picture"] in PICTURES else "", 26, self._keep_picture)
+        self.picture.pack(side="right")
+        self.picture_told = ttk.Label(right, style="Muted.TLabel", wraplength=HALF, justify="left")
+        self.picture_told.pack(anchor="w")
+        self._show_picture()
+        ttk.Label(right, text="Collect by themselves").pack(anchor="w", pady=(10, 4))
+        ticks = ttk.Frame(right)
+        ticks.pack(fill="x")
+        for column in (0, 1):
+            ticks.columnconfigure(column, weight=1, uniform="tick")
         self.collect = {}
-        for key, text in COLLECT:
+        for n, (key, text, about) in enumerate(COLLECT):
+            cell = ttk.Frame(ticks)
+            cell.grid(row=n // 2, column=n % 2, sticky="nw", pady=(0, 3))
             var = self.collect[key] = tk.BooleanVar(self.win, self.notes.saved["collect"].get(key, True))
-            ttk.Checkbutton(right, text=text, variable=var, takefocus=0, command=lambda k=key: self._collect(k)).pack(anchor="w", pady=(0, 3))
-        pages._note(right, "New, removed and renamed ones; also a sound's command, a command's text, a price, and on or off.", 2, HALF)
+            ttk.Checkbutton(cell, text=text, variable=var, takefocus=0, command=lambda k=key: self._collect(k)).pack(anchor="w")
+            if about:
+                ttk.Label(cell, text=about, style="Muted.TLabel", wraplength=HALF // 2 - 10, justify="left").pack(anchor="w", padx=(22, 0))
+        pages._note(right, "New, removed and renamed ones; also a sound's command, a command's text, a price, and on or off. Emotes: "
+                           "your channel's only, compared with the last post; the new ones go in one picture, side by side.", 2, HALF)
 
         below = ttk.Frame(page)
         below.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(16, 0))
@@ -274,8 +296,9 @@ class PatchNotesPage:
                 self._rows.append((y, ROW, "typing", None))
                 y += ROW
         if not anything and typing[0] not in ("new_own", "new_section"):
-            c.create_text(width // 2, y + 40, text="Nothing has changed since you last posted.\nNew, removed and changed sounds, commands and "
-                          "rewards come here by themselves.", justify="center", fill=colors["MUTED"], font=("Segoe UI", 9))
+            c.create_text(width // 2, y + 40, text="Nothing has changed since you last posted.\nNew, removed and changed sounds, commands, "
+                          "rewards and emotes, goals and the schedule come here by themselves.", justify="center", fill=colors["MUTED"],
+                          font=("Segoe UI", 9))
             y += 80
         self._bottom = y
         c.configure(scrollregion=(0, 0, width, max(c.winfo_height(), y)))
@@ -533,6 +556,34 @@ class PatchNotesPage:
             self.role.insert(0, self.notes.saved["role"])
         self.ping_told.configure(text=why, foreground="#e0a030") if why else self.ping_told.configure(foreground="")
         return why
+
+    def _show_picture(self):
+        own = self.picture.value == "own"
+        self.banner_button.pack(side="right", padx=(0, 8)) if own else self.banner_button.pack_forget()
+        about = {"": "", "own": "Your own banner: 16:9 is best." if os.path.exists(self.notes.banner) else "Choose your picture first.",
+                 "emotes": "When there are new emotes (else none).", "sound": "Of the newest sound in the list that has one (else none)."}
+        self.picture_told.configure(text=about[self.picture.value])
+
+    def _keep_picture(self):
+        if self.picture.value == "own" and not os.path.exists(self.notes.banner):
+            self._choose_banner()
+        else:
+            self.notes.set_picture(self.picture.value)
+        self._show_picture()
+
+    def _choose_banner(self):
+        path = filedialog.askopenfilename(parent=self.win, title="A picture for the first card",
+                                          filetypes=[("Pictures", "*.png *.jpg *.jpeg *.gif *.webp *.bmp"), ("All files", "*.*")])
+        if not path:
+            if not os.path.exists(self.notes.banner):
+                self.picture.set_value(self.notes.saved["picture"] if self.notes.saved["picture"] != "own" else "")
+            self._show_picture()
+            return
+        why = self.notes.set_banner(path)
+        if why:
+            messagebox.showinfo("Picture", why, parent=self.win)
+        self.picture.set_value(self.notes.saved["picture"])
+        self._show_picture()
 
     def _collect(self, key):
         self.notes.saved["collect"][key] = bool(self.collect[key].get())
