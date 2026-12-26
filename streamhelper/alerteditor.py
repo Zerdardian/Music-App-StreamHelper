@@ -4,21 +4,54 @@ for a command."""
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .alerts import EXAMPLE, KINDS, LEAST, TINTS, TRY, WORDS
+from .alerts import BIGGEST_BUNDLE, BUNDLE, EXAMPLE, GIFTS, KINDS, LEAST, TINTS, TRY, WORDS
 from .editor import LEFT, Choice, Editor
 from .textbox import entry
 from .words import ALWAYS
 
 YELLOW = "#f2b84b"
-TICKS = {"raid": ("shoutout", "With a shoutout for them")}
+TICKS = {"raid": ("shoutout", "With a shoutout for them"),
+         "gift_bundle": ("names", "Name who got them in the alert (10, then “and so many more”)")}
+GIFT_NOTES = {"gift_one": "A sub that a viewer gives to somebody they picked. {recipient}: who got it.",
+              "gift_random": "One sub that Twitch hands to somebody in your chat. {recipient}: who got it.",
+              "gift": "More than one, but less than a bundle (see the tab A bundle).",
+              "gift_bundle": ""}
 
 
 class AlertEditor(Editor):
     WHAT, START, REPLY, VIEWER, NUMBER, BEGIN = "alert", "WHEN", False, False, 2, ()
 
     def __init__(self, plugin, over, kind):
-        self.kind, self.alerts = kind, plugin.alert_list
+        self.kind, self.alerts, self.over = kind, plugin.alert_list, over
         super().__init__(plugin, over, self.alerts.get(kind))
+        if kind in GIFTS:
+            self._gift_tabs()
+
+    # ------------------------------------------------------------ gifted subs: four alerts, one window with tabs
+    def _gift_tabs(self):
+        c, whole = self.colors, self.win.winfo_children()[0]
+        strip = ttk.Frame(whole)
+        strip.pack(side="top", fill="x", pady=(0, 14), before=whole.winfo_children()[1])
+        for kind, name in GIFTS.items():
+            on = self.alerts.get(kind)["on"]
+            label = tk.Label(strip, text=name + ("" if on else "  (off)"), font=("Segoe UI", 10), padx=14, pady=5, cursor="hand2",
+                             bg=c["TRACK_BG" if kind == self.kind else "PANEL"], fg=c["ACCENT" if kind == self.kind else "FG" if on else "MUTED"])
+            label.pack(side="left", padx=(0, 5))
+            if kind != self.kind:
+                label.bind("<Button-1>", lambda e, kind=kind: self._to_tab(kind))
+        ttk.Label(strip, style="Muted.TLabel", text="Each tab is an alert of its own.").pack(side="right")
+
+    def _to_tab(self, kind):
+        """Another of the gifted subs: what's changed here is kept."""
+        now = self.now()
+        problem = self._problem(now)
+        if problem:
+            self.wrong.configure(text=problem)
+            return
+        if any(self.item.get(key) != value for key, value in now.items() if key != "try"):
+            self.alerts.change(self.kind, now)
+        self.close()
+        AlertEditor(self.plugin, self.over, kind)
 
     @property
     def words(self):
@@ -35,7 +68,16 @@ class AlertEditor(Editor):
             self.tick = tk.BooleanVar(self.win, one[key])
             ttk.Checkbutton(page, text=text, variable=self.tick, takefocus=0).pack(anchor="w", pady=(0, 4))
         self.least = None
-        if self.kind in LEAST:
+        if self.kind in GIFTS and GIFT_NOTES[self.kind]:
+            ttk.Label(page, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text=GIFT_NOTES[self.kind]).pack(anchor="w", pady=(0, 4))
+        if self.kind == "gift_bundle":
+            row = ttk.Frame(page)
+            row.pack(fill="x", pady=(2, 4))
+            ttk.Label(row, text="A bundle is").pack(side="left")
+            self.least = entry(self.colors, row, str(one["least"] or BUNDLE), 6)
+            self.least.pack(side="left", padx=8, ipady=3)
+            ttk.Label(row, text=f"subs or more (2 to {BIGGEST_BUNDLE}; less: “A few”)").pack(side="left")
+        elif self.kind in LEAST:
             row = ttk.Frame(page)
             row.pack(fill="x", pady=(2, 4))
             ttk.Label(row, text="Only from").pack(side="left")
@@ -69,7 +111,7 @@ class AlertEditor(Editor):
         for key, name, quick in TRY[self.kind]:
             row = self._row(left, name)
             if key == "tier":
-                tiers = {1: "Tier 1", 2: "Tier 2", 3: "Tier 3", **({"prime": "Prime"} if self.kind != "gift" else {})}
+                tiers = {1: "Tier 1", 2: "Tier 2", 3: "Tier 3", **({"prime": "Prime"} if self.kind not in GIFTS else {})}
                 box = Choice(row, tiers, kept["tier"] if kept["tier"] in tiers else 1, 23)
                 box.pack(side="right")
             elif quick:
@@ -141,6 +183,8 @@ class AlertEditor(Editor):
         if self.least is not None:
             digits = "".join(c for c in self.least.get() if c.isdigit())[:7]
             now["least"] = int(digits or 0)
+            if self.kind == "gift_bundle":
+                now["least"] = max(2, min(BIGGEST_BUNDLE, now["least"] or BUNDLE))
         return now
 
     def _problem(self, now):

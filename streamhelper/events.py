@@ -33,7 +33,11 @@ def about_alert(alert):
         how, short = (" with Prime", " (Prime)") if alert.get("prime") else ("", "")
         return (f"subs again{how}: {months} months{tier}" if months > 1 else f"subs{how}{tier}"), (f"{months} months" if months > 1 else "new sub") + short
     if kind == "gift":
-        return f"gives {alert.get('number', 1)} sub{'s' * (alert.get('number', 1) != 1)}{tier}", f"× {alert.get('number', 1)}"
+        number, recipient = alert.get("number", 1), alert.get("recipient") or ""
+        if number == 1 and recipient:          # (who got it: the plugin Twitch 1.13.0)
+            how = "at random " if alert.get("how") == "random" else ""
+            return f"gives a sub {how}to {recipient}{tier}", f"→ {recipient}"
+        return f"gives {number} sub{'s' * (number != 1)}{tier}", f"× {number}"
     if kind == "raid":
         return f"raids with {alert.get('number', 0)} viewers", f"+{alert.get('number', 0)}"
     if kind == "bits":

@@ -7,6 +7,12 @@ What's new in the Stream helper plugin for Music Player, newest first.
   after the command, or the message of a reward), and the first case that fits does its own actions: is, isn't, has in it, begins
   with, is more than, is less than. The Default does its actions when no case fits, also when nothing was typed. Up to 10 cases,
   ▲▼✕ to move or take one out; “Upper or lower case doesn't matter” (on) and “Only the first word”. An If or a Switch can be inside one.
+- Gifted subs are four alerts, each with its own tab in the window (and its own on/off, look, text, sound, tint and chat
+  texts): To one person (a sub given to a viewer they picked), One at random, A few (your gift alert as it was) and A bundle (5
+  or more at first: “A bundle is [n] subs or more”, 2 to 1000). Words {recipient} (who got it), {recipients} (up to 10 names, then
+  “and so many more”) and {total} (all they've gifted); tick “Name who got them in the alert” for a bundle. Who got them comes
+  from Twitch 1.13.0; with an older Twitch, one gift is “A few”. Try it per tab, and Try with 25 for a bundle. In Events: “Gift
+  → NightOwl”.
 - The Chat dock: your chat inside OBS, with OBS overlay 1.13.0 (its page Docks, link /dock/chat). The same messages as the tool
   Chat, with reply, delete, a timeout and on stream; send a message or an announcement; and on top the ad that's coming
   (Snooze), what's read aloud (Skip, Stop all) and the message on stream. Show ▾ chooses what's in it, the same as in the tool.
