@@ -115,6 +115,12 @@ EXAMPLE = {"user": "", "months": 3, "tier": 1, "number": 5, "bits": 100, "messag
 EXAMPLE_NAMES = ("NightOwl", "Ann", "Mod_Mia", "newbie_42", "Bitsy", "Tootie", "Glorp", "Kiwi", "Sam", "Ollie", "PixelFox", "RiverRat")
 SECONDS = 6                     # that an alert is shown
 GAP = 1.0                       # seconds between two
+RAINS = ("rain", "raincorner", "rainthird")   # the looks Present rain of the OBS overlay: one present for each gifted sub
+
+
+def rain_seconds(number):
+    """How long Present rain stays: the presents start to fall over up to 10 seconds (rainSpread in alert.html), and land."""
+    return round(min(10, 1.5 + .08 * number) + 4.5, 1)
 SOFTER = 0.4                    # of the music meanwhile
 TOGETHER = 120                  # seconds after a raid in which follows count as part of it
 ANONYMOUS = "Someone"
@@ -568,6 +574,8 @@ class Alerts:
             opens = kind == "gift" and one.get("names") and base == "rain" and bool(about.get("recipients"))    # (the presents open with them)
             if key == "gift" and one.get("names") and about.get("recipients") and "{recipients}" not in text and not opens:
                 shown += " To " + names_of(about["recipients"], about.get("number", 0)) + "."
+            if kind == "gift" and base in RAINS:
+                seconds = max(seconds, rain_seconds(about.get("number", 0)))
             if opens:
                 seconds += math.ceil(min(NAMES, len(about["recipients"])) / 3)
             extra = {"box": str(box)} if box != 1 else {}
