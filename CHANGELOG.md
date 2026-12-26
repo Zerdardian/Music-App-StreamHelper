@@ -3,6 +3,9 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.16.0** (2026-12-26)
+- Gifted subs and the new looks of OBS overlay 1.13.0 (Gift box, Present rain, From → To, Confetti cannon): who gave and who
+  got them go along. With Present rain (full screen) and “Name who got them”, the presents open with the names, and the alert
+  stays a little longer to read them.
 - A new action Switch (Add… ▾, next to If) for commands, rewards and timers: it looks at one thing, {text} at first (what's typed
   after the command, or the message of a reward), and the first case that fits does its own actions: is, isn't, has in it, begins
   with, is more than, is less than. The Default does its actions when no case fits, also when nothing was typed. Up to 10 cases,

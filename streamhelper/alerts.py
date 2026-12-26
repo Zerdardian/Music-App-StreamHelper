@@ -18,6 +18,7 @@ A first-time chatter ("first") isn't from Twitch: the chat (chatlog.py) knows wh
 """
 
 import copy
+import math
 import time
 
 from .actions import say
@@ -520,14 +521,22 @@ class Alerts:
             if card and text == STANDARD[key]["text"]:
                 text = CARD_TEXT[key].replace("Subscribed", "Subscribed with Prime") if prime else CARD_TEXT[key]
             shown = fill(text, {**values, "user": "{user}"})[:150]
-            if key == "gift" and one.get("names") and about.get("recipients") and "{recipients}" not in text:
+            base = obs.base(look) if hasattr(obs, "base") else look
+            opens = kind == "gift" and one.get("names") and base == "rain" and bool(about.get("recipients"))    # (the presents open with them)
+            if key == "gift" and one.get("names") and about.get("recipients") and "{recipients}" not in text and not opens:
                 shown += " To " + names_of(about["recipients"], about.get("number", 0)) + "."
+            if opens:
+                seconds += math.ceil(min(NAMES, len(about["recipients"])) / 3)
+            extra = {}
+            if kind == "gift" and "gift" in getattr(obs, "show_takes", lambda: ())():
+                extra["gift"] = {"from": about.get("user") or ANONYMOUS, "to": about.get("recipient") or "" if about.get("number", 1) <= 1 else "", "names": list(about.get("recipients") or ())[:NAMES],
+                                 "number": about.get("number", 0), "open": opens}
             obs.show(user if card else TITLES[key] + " with Prime" * prime, shown[:300], user, "♛" if prime else ICONS[key],
                      about.get("picture"), seconds=seconds, variation=look, kind=kind,
                      bits=about.get("bits", 0) if kind == "bits" else 0, show_bits=False,
                      card={"orb": "P" if prime else str(about.get("tier", 1)) if kind in ("sub", "gift") else "", "plate": PLATES[key],
                            "plus": kind == "sub" and about.get("months", 1) > 1, "tint": one.get("tint", "red"),
-                           "count": str(about.get("bits" if kind == "bits" else "number", "")) if kind in ("bits", "gift") else ""})
+                           "count": str(about.get("bits" if kind == "bits" else "number", "")) if kind in ("bits", "gift") else ""}, **extra)
         if queued:
             self.api.after(int((seconds + GAP) * 1000), self._done)
         sound, player = self.sound_of(one), self.plugin.player

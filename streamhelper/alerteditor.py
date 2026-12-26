@@ -14,7 +14,7 @@ TICKS = {"raid": ("shoutout", "With a shoutout for them"),
          "gift": ("names", "Name who got them in the alert (10, then “and so many more”)")}
 GIFT_NOTES = {"gift_one": "A sub that a viewer gives to somebody they picked. {recipient}: who got it.",
               "gift_random": "One sub that Twitch hands to somebody in your chat. {recipient}: who got it.",
-              "gift": "2 to 1000 subs at once."}
+              "gift": "2 to 1000 subs at once. With the look Present rain the names come out of the presents."}
 
 
 class AlertEditor(Editor):
