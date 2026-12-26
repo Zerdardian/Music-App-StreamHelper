@@ -4,7 +4,7 @@ for a command."""
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .alerts import EXAMPLE, GIFTS, KINDS, LEAST, TINTS, TRY, WORDS
+from .alerts import EXAMPLE, GIFTS, KINDS, LEAST, SECONDS, STAYS, TINTS, TRY, WORDS
 from .editor import LEFT, Choice, Editor
 from .textbox import entry
 from .words import ALWAYS
@@ -89,6 +89,8 @@ class AlertEditor(Editor):
             self.box = Choice(self._row(left, "Shows in"), {box["number"]: f"Box {box['number']} · {box['name']}" for box in alerts.boxes},
                               one.get("box", 1), 23, unknown=lambda value: "Box 1 · Main")
             self.box.pack(side="right")
+        self.stays = Choice(self._row(left, "Stays"), STAYS, one.get("seconds") or SECONDS, 23, unknown=lambda value: f"{value} seconds")
+        self.stays.pack(side="right")
         self.name = self._field(left, "Text", one["text"])
         self.knows_words(self.name)
         row = self._row(left, "Sound")
@@ -177,6 +179,7 @@ class AlertEditor(Editor):
             now["picture"] = self.picture.get()
         if self.box is not None:
             now["box"] = self.box.value
+        now["seconds"] = self.stays.value
         if self.tick is not None:
             now[TICKS[self.kind][0]] = self.tick.get()
         if self.least is not None:

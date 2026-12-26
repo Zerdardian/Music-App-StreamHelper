@@ -113,7 +113,8 @@ LOL_EXAMPLE = {"champion": "Ahri", "kills": "7", "deaths": "2", "assists": "9", 
 EXAMPLE = {"user": "", "months": 3, "tier": 1, "number": 5, "bits": 100, "message": "Hello!", "goal": "100 followers", "gift": False,
            "recipient": "NightOwl"}
 EXAMPLE_NAMES = ("NightOwl", "Ann", "Mod_Mia", "newbie_42", "Bitsy", "Tootie", "Glorp", "Kiwi", "Sam", "Ollie", "PixelFox", "RiverRat")
-SECONDS = 6                     # that an alert is shown
+SECONDS = 6                     # that an alert is shown, at first (its own "seconds": "Stays" in its window)
+STAYS = {3: "3 seconds", 4: "4 seconds", 5: "5 seconds", 6: "6 seconds", 8: "8 seconds", 10: "10 seconds", 12: "12 seconds", 15: "15 seconds"}
 GAP = 1.0                       # seconds between two
 RAINS = ("rain", "raincorner", "rainthird")   # the looks Present rain of the OBS overlay: one present for each gifted sub
 
@@ -553,7 +554,7 @@ class Alerts:
         if self.rule("softer") and not test and not self._softer and self.rule("one_by_one"):
             self._softer = True
             self.plugin.soften("alert", SOFTER)
-        obs, seconds = self.obs, SECONDS
+        obs, seconds = self.obs, one.get("seconds") or SECONDS
         if obs is None:
             told("No alert: the plugin OBS overlay isn't on, or it's older than 1.6.0.")
         else:
