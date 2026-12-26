@@ -18,7 +18,7 @@ ACTS = ("key", "command", "shield", "skipread", "stopread", "pause", "snooze", "
 REMOTE_KEYS = {"skipread": "Skip what is read", "stopread": "Stop all reading", "pause": "Pause everything (commands, timers, rewards)",
                "snooze": "Snooze the next ad", "shield": "Shield", "patchnotes": "Post patch notes", "screenshot": "Take a screenshot",
               "vcam": "Virtual camera on or off", "ready": "Ready to go live?",
-               "nextclip": "Next clip (during a break)"}
+               "nextclip": "Next clip (during a break)", "giveaway": "Giveaway: the next step"}
 HERE = 15 * 60          # seconds: a key the Stream Deck showed this long ago still counts (see wants())
 CHAT, EVENTS = 40, 30   # how many the dials can turn through
 AD_SECONDS = (30, 60, 90, 120, 150, 180)
@@ -166,6 +166,11 @@ class Deck:
             return self._ready({})
         elif key == "nextclip":
             return self._next_clip({})
+        elif key == "giveaway":
+            problem = plugin.giveaways.next_step()
+            if problem:
+                self.told = (problem[:40], time.time() + 4)
+                return {"ok": False, "error": problem}
         elif key == "patchnotes":
             plugin.patch_notes.post(lambda problem, count: setattr(self, "told", (
                 "Nothing new" if problem.startswith("There's nothing") else "No webhook" if problem.startswith("Paste") else

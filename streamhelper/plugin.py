@@ -77,6 +77,7 @@ from .chatview import Pictures
 from .eventpage import EventsBlock
 from .polls import Polls
 from .polltool import PollTool
+from .giveaway import Giveaways
 from .questions import Questions
 from .questiontool import QuestionTool
 from .quotes import Quotes
@@ -198,6 +199,7 @@ class StreamHelper:
         self.keywords = Keywords(self)
         self.timers = Timers(self)
         self.ads = Ads(self)
+        self.giveaways = Giveaways(self)
         self.rewards_list = Rewards(self)
         self.reward_pictures = RewardPictures(self)
         self._closing = False           # is the whole player closing?
@@ -445,6 +447,8 @@ class StreamHelper:
     def reward_used(self, key, use):
         self._log_reward(key, use)
         self.rewards_list.used(key, use)
+        if not use.get("late"):
+            self.giveaways.reward(key, use)
 
     def powerup_used(self, key, use):
         self._log_reward(key, use, use["bits"])
@@ -492,6 +496,7 @@ class StreamHelper:
         self.moderation.heard(message)
         self.timers.heard(message)
         self.chat_log.heard(message)
+        self.giveaways.heard(message)
 
     def seen(self, message, ours):
         self.viewers.seen(message, ours)

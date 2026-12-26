@@ -7,6 +7,16 @@ What's new in the Stream helper plugin for Music Player, newest first.
   after the command, or the message of a reward), and the first case that fits does its own actions: is, isn't, has in it, begins
   with, is more than, is less than. The Default does its actions when no case fits, also when nothing was typed. Up to 10 cases,
   ▲▼✕ to move or take one out; “Upper or lower case doesn't matter” (on) and “Only the first word”. An If or a Switch can be inside one.
+- Giveaways, a page of their own (after Rewards) with the tabs Now, Rules, Texts and Past giveaways: type a prize, how many
+  winners, and open it. Viewers join with a word in chat (!join, or any word) or one of your rewards; who can join: everyone,
+  followers (also: who followed at least … days ago) or subs, and “Not when they won the last giveaway”. More chance for subs and
+  VIPs (×1 to ×5) and +1 for chatting earlier in the stream. Joining closes by hand, after … minutes or at … people; the winner
+  says something in chat within 30 seconds to 5 minutes (or no need), and without an answer someone else is drawn (or you
+  decide). The names roll by in Stream helper's alert source first, then the winner. You and the bots are never drawn. Chat
+  texts for each moment, words {giveaway.prize} {giveaway.word} {giveaway.count} {giveaway.who} (also in commands) and more.
+  Several winners are drawn one after another; Past giveaways keeps the prize, the date, the winners and “given ✓”. The Stream
+  helper dock in OBS has a tab Giveaway (with OBS overlay 1.13.0), and the Stream Deck's Plugin action and the Quick tab have
+  “Giveaway: the next step” (open, close, draw, they answered).
 - Gifted subs are four alerts, each with its own tab in the window (and its own on/off, look, text, sound, tint and chat
   texts): To one person (a sub given to a viewer they picked), One at random, A few (your gift alert as it was) and A bundle (5
   or more at first: “A bundle is [n] subs or more”, 2 to 1000). Words {recipient} (who got it), {recipients} (up to 10 names, then

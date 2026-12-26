@@ -37,7 +37,7 @@ STREAM_HELPER = [("snooze", "Snooze the ad"), ("marker", "Marker"), ("shield", "
                  ("chatobs", "Chat in OBS"), ("skipread", "Skip what's read"), ("stopread", "Stop all reading"),
                  ("replay", "Last alert again"), ("credits", "Roll the credits"), ("requests", "Song requests"),
                  ("screenshot", "Screenshot"), ("vcam", "Virtual camera"), ("ready", "Ready to go live?"), ("nextclip", "Next clip"),
-                 ("patchnotes", "Post patch notes")]
+                 ("patchnotes", "Post patch notes"), ("giveaway", "Giveaway: next step")]
 PICTURE = 160                   # pixels, the most of a picture on a button
 TOLD_FOR = 6                    # seconds that what happened stays in the dock
 
@@ -223,6 +223,20 @@ class HelperDock:
             answer = deck.act({"do": "key", "key": key})
         return answer
 
+    def _giveaway(self, step, params):
+        """The tab Giveaway: start (prize, winners), close, draw, answered, again, done, stop, remove (login)."""
+        giveaways = self.plugin.giveaways
+        if step == "start":
+            winners = str(params.get("winners") or "")
+            problem = giveaways.start(str(params.get("prize") or ""), int(winners) if winners.isdigit() else None)
+        elif step == "remove":
+            problem = giveaways.remove(str(params.get("login") or "").casefold())
+        elif step in ("close", "draw", "answered", "again", "done", "stop"):
+            problem = getattr(giveaways, "draw_again" if step == "again" else step)()
+        else:
+            return {"ok": False, "error": "do: gw_start, gw_close, gw_draw, gw_answered, gw_again, gw_done, gw_stop, gw_remove"}
+        return {"ok": False, "error": problem} if problem else {"ok": True}
+
     def read(self, params):
         if params.get("picture"):
             return self.picture(str(params["picture"]))
@@ -232,6 +246,14 @@ class HelperDock:
         found = {"connected": bool(self.plugin.connected), "events": [self._row(one) for one in shown[:ROWS]],
                  "kinds": [[kind, name, kind not in hidden] for kind, name in KINDS],
                  "thank": self.thank_text, "told": told if time.time() - at < TOLD_FOR else ""}
+        giveaways = self.plugin.giveaways
+        gw_told, gw_at = giveaways.told
+        now = giveaways.summary()
+        if now is not None:
+            now["people"] = now["people"][:40]
+        found["giveaway"] = {"now": now, "prize": giveaways.rules["prize"], "winners": giveaways.rules["winners"],
+                             "word": giveaways.rules["word"], "told": gw_told if time.time() - gw_at < TOLD_FOR else "",
+                             "past": [{"prize": one["prize"], "winners": one["winners"], "given": one["given"]} for one in giveaways.past[:5]]}
         state = self.plugin.deck.state()
         found["quick"], found["all"] = self._quick(state)
         if state["told"] and not found["told"]:         # (what went wrong later, such as an ad that didn't run)
@@ -257,6 +279,8 @@ class HelperDock:
             self.plugin.settings["dock_hide"] = sorted(hidden)
             self.plugin.save_soon()
             return {"ok": True}
+        if do.startswith("gw_"):
+            return self._giveaway(do[3:], params)
         if do == "quick":
             return self._press(str(params.get("id") or ""))
         if do == "quickset":
