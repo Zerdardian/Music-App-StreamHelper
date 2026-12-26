@@ -4,18 +4,17 @@ for a command."""
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .alerts import BIGGEST_BUNDLE, BUNDLE, EXAMPLE, GIFTS, KINDS, LEAST, TINTS, TRY, WORDS
+from .alerts import EXAMPLE, GIFTS, KINDS, LEAST, TINTS, TRY, WORDS
 from .editor import LEFT, Choice, Editor
 from .textbox import entry
 from .words import ALWAYS
 
 YELLOW = "#f2b84b"
 TICKS = {"raid": ("shoutout", "With a shoutout for them"),
-         "gift_bundle": ("names", "Name who got them in the alert (10, then “and so many more”)")}
+         "gift": ("names", "Name who got them in the alert (10, then “and so many more”)")}
 GIFT_NOTES = {"gift_one": "A sub that a viewer gives to somebody they picked. {recipient}: who got it.",
               "gift_random": "One sub that Twitch hands to somebody in your chat. {recipient}: who got it.",
-              "gift": "More than one, but less than a bundle (see the tab A bundle).",
-              "gift_bundle": ""}
+              "gift": "2 to 1000 subs at once."}
 
 
 class AlertEditor(Editor):
@@ -27,7 +26,7 @@ class AlertEditor(Editor):
         if kind in GIFTS:
             self._gift_tabs()
 
-    # ------------------------------------------------------------ gifted subs: four alerts, one window with tabs
+    # ------------------------------------------------------------ gifted subs: three alerts, one window with tabs
     def _gift_tabs(self):
         c, whole = self.colors, self.win.winfo_children()[0]
         strip = ttk.Frame(whole)
@@ -70,14 +69,7 @@ class AlertEditor(Editor):
         self.least = None
         if self.kind in GIFTS and GIFT_NOTES[self.kind]:
             ttk.Label(page, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text=GIFT_NOTES[self.kind]).pack(anchor="w", pady=(0, 4))
-        if self.kind == "gift_bundle":
-            row = ttk.Frame(page)
-            row.pack(fill="x", pady=(2, 4))
-            ttk.Label(row, text="A bundle is").pack(side="left")
-            self.least = entry(self.colors, row, str(one["least"] or BUNDLE), 6)
-            self.least.pack(side="left", padx=8, ipady=3)
-            ttk.Label(row, text=f"subs or more (2 to {BIGGEST_BUNDLE}; less: “A few”)").pack(side="left")
-        elif self.kind in LEAST:
+        if self.kind in LEAST:
             row = ttk.Frame(page)
             row.pack(fill="x", pady=(2, 4))
             ttk.Label(row, text="Only from").pack(side="left")
@@ -183,8 +175,6 @@ class AlertEditor(Editor):
         if self.least is not None:
             digits = "".join(c for c in self.least.get() if c.isdigit())[:7]
             now["least"] = int(digits or 0)
-            if self.kind == "gift_bundle":
-                now["least"] = max(2, min(BIGGEST_BUNDLE, now["least"] or BUNDLE))
         return now
 
     def _problem(self, now):

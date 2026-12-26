@@ -17,12 +17,11 @@ What's new in the Stream helper plugin for Music Player, newest first.
   Several winners are drawn one after another; Past giveaways keeps the prize, the date, the winners and “given ✓”. The Stream
   helper dock in OBS has a tab Giveaway (with OBS overlay 1.13.0), and the Stream Deck's Plugin action and the Quick tab have
   “Giveaway: the next step” (open, close, draw, they answered).
-- Gifted subs are four alerts, each with its own tab in the window (and its own on/off, look, text, sound, tint and chat
-  texts): To one person (a sub given to a viewer they picked), One at random, A few (your gift alert as it was) and A bundle (5
-  or more at first: “A bundle is [n] subs or more”, 2 to 1000). Words {recipient} (who got it), {recipients} (up to 10 names, then
-  “and so many more”) and {total} (all they've gifted); tick “Name who got them in the alert” for a bundle. Who got them comes
-  from Twitch 1.13.0; with an older Twitch, one gift is “A few”. Try it per tab, and Try with 25 for a bundle. In Events: “Gift
-  → NightOwl”.
+- Gifted subs are three alerts, each with its own tab in the window (and its own on/off, look, text, sound, tint and chat
+  texts): To one person (a sub given to a viewer they picked), One at random and Several subs (2 to 1000 at once: your gift alert
+  as it was, with the tick “Name who got them in the alert”). Words {recipient} (who got it), {recipients} (up to 10 names, then
+  “and so many more”) and {total} (all they've gifted). Who got them comes from Twitch 1.13.0; with an older Twitch, one gift is
+  “Several subs”. Try it per tab, with 2 to 1000 subs. In Events: “Gift → NightOwl”.
 - The Chat dock: your chat inside OBS, with OBS overlay 1.13.0 (its page Docks, link /dock/chat). The same messages as the tool
   Chat, with reply, delete, a timeout and on stream; send a message or an announcement; and on top the ad that's coming
   (Snooze), what's read aloud (Skip, Stop all) and the message on stream. Show ▾ chooses what's in it, the same as in the tool.

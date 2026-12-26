@@ -18,11 +18,10 @@ def what_more(one):
     """The line under its name."""
     kind = one["kind"]
     parts = [{"sub": "the first time", "resub": "every month after that", "raid": "with a shoutout" if one["shoutout"] else "",
-              "gift_one": "to somebody they picked", "gift_random": "Twitch picks who gets it", "gift": "2 or more, less than a bundle",
-              "gift_bundle": f"from {one.get('least') or 5} subs at once",
+              "gift_one": "to somebody they picked", "gift_random": "Twitch picks who gets it", "gift": "2 to 1000 at once" + (", with who got them" if one.get("names") else ""),
               "goal": "followers or subs", "first": "their very first message" + (f", and back after {one.get('back_days', 7)} days" if one.get("back") else "")
               }.get(kind, LOL[kind][1] if kind in LOL else "")]
-    if kind in LEAST and one["least"] and kind != "gift_bundle":
+    if kind in LEAST and one["least"] :
         parts.append(f"from {one['least']} {LEAST[kind]}")
     also = list(dict.fromkeys(ALSO.get(action["do"], "OBS") for action in one["do"]))
     if also:
