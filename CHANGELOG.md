@@ -20,6 +20,10 @@ What's new in the Stream helper plugin for Music Player, newest first.
   plays (with Sound effects 1.7.0; else its picture on Twitch): in color with “On”, or grey with “Off”.
 - A reward and a Power-up of Sound effects with the same name that play the same are one quick button: it turns both on or off
   (on while one of them is).
+- League asks Riot much less: the rank and today's wins in the League source are asked once every half hour, when a game begins
+  and twice after each game (1½ and 5 minutes later, when Riot has its result and the new LP), no longer every minute. What it knew
+  is kept when the player closes (the rank shown, who you are on Riot, matches that are over), so starting the player again
+  doesn't ask it all again.
 
 **1.15.0** (2026-12-25)
 - A command, reward or Power-up of Sound effects shows what it says in chat in its own window: the texts of its way (a chat

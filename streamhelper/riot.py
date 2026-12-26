@@ -2,7 +2,8 @@
 on, without one. Nothing here is for the app's thread: it waits for answers.
 
 Riot allows 100 questions in 2 minutes with a personal key (and 20 a second), so answers are kept for a minute, and those about matches
-that are over for good. We stay under that ourselves (BUDGET), and after Riot says "too many" we wait as long as it asks.
+that are over for good. Who a player is and matches that are over are also kept after the player closes (kept() and keep(), in
+riot_kept.json, see league.py), so starting the player again doesn't ask Riot all of that again. We stay under that ourselves (BUDGET), and after Riot says "too many" we wait as long as it asks.
 """
 
 import collections
@@ -30,6 +31,7 @@ NEW_MATCHES = 4                 # matches of today looked up at a time for OBS (
 BUDGET = (80, 120), (12, 1)     # at most so many questions in so many seconds: under Riot's 100 and 20, with room for chat commands
 BUSY_WAIT = 30                  # seconds after "too many", when Riot doesn't say how long
 MOST_KEPT = 2000
+LASTING = ("player", "match")   # what's kept after the player closes (it doesn't change)
 TIMEOUT = 8
 WHERE = {"TOP": "top", "JUNGLE": "jungle", "MIDDLE": "mid", "BOTTOM": "bot", "UTILITY": "support"}
 SOLO, FLEX = "RANKED_SOLO_5x5", "RANKED_FLEX_SR"
@@ -89,6 +91,23 @@ class Riot:
     def change(self, key, server):
         if (key, server) != (self.key, self.server):
             self.key, self.server, self._kept, self._wait_until = key, server, {}, 0.0
+
+    def kept(self):
+        """What lasts, to keep after closing: [[what, time.time() it was asked, how long, the answer]]."""
+        now, wall = time.monotonic(), time.time()
+        with self._lock:
+            return [[list(what), wall - (now - at), seconds, answer] for what, (at, seconds, answer) in self._kept.items()
+                    if what[0] in LASTING and answer is not Nothing and now - at < seconds]
+
+    def keep(self, items):
+        """What kept() gave, the last time (for the same server: see league.py)."""
+        now, wall = time.monotonic(), time.time()
+        with self._lock:
+            for what, asked, seconds, answer in items or ():
+                if isinstance(what, list) and what and what[0] in LASTING and 0 <= wall - asked < seconds:
+                    if what[0] == "player" and isinstance(answer, list):
+                        answer = tuple(answer)
+                    self._kept.setdefault(tuple(what), (now - (wall - asked), seconds, answer))
 
     def _ask(self, what, seconds, work):
         """The answer that's kept, or that of work(). That there's nothing is kept as well."""

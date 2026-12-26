@@ -17,6 +17,9 @@ IDLE = 10000                    # ms between two looks while no game is on
 CALM = 10                       # seconds between two alerts of League (these always come: BIG)
 BIG = ("lol_penta", "lol_win", "lol_lose", "lol_start", "lol_end")
 REMAKE = 300                    # seconds: a game that ends sooner can be a remake
+REFRESH = 30 * 60               # seconds: the rank and today's wins in the source are asked again this often (and after each game)
+RETRY = 3 * 60                  # seconds: after Riot didn't answer
+AFTER_GAME = (90, 300)          # seconds after a game: then Riot knows its result and the new LP
 MUSIC = {"as": "As it is", "softer_50": "Softer, to 50%", "softer_30": "Softer, to 30%", "softer_20": "Softer, to 20%", "softer_10": "Softer, to 10%",
          "pause": "Pause"}
 AFTER = {"back": "Back as it was", "as": "As it is"}
@@ -42,8 +45,15 @@ class LolGame:
         self._predicted = ""            # the id of the prediction that was started for this game
         self._started_at = 0.0
         self._rank = {}                 # for the source: {"ranks": {"solo", "flex"}, "queue", "wins", "losses", "icon", "name", "main_key"}
-        self._rank_at = -1e9
+        self._rank_at = -1e9            # time.time() it was asked
+        self._rank_of = None            # (the Riot ID, since when "today" is) it was asked for
+        self._rank_busy = False
         self._first_lp = {}             # queue -> LP at the first look of the stream: so many were won today
+        kept = plugin.settings.get("lol_kept")
+        if isinstance(kept, dict) and isinstance(kept.get("rank"), dict):        # (as it was when the player closed: not asked again)
+            self._rank, self._rank_at = kept["rank"], float(kept.get("at") or 0)
+            self._rank_of = tuple(kept.get("of") or ()) or None
+            self._first_lp = dict(kept.get("first_lp") or {})
 
     # ------------------------------------------------------------ the settings
     @property
@@ -138,6 +148,8 @@ class LolGame:
             self.plugin.alert_list.lol("lol_start", self._values())
             self._predict()
         self.plugin.alert_list.lol_seen()
+        if fresh:
+            self._ask_rank(force=True)          # (which queue: Solo/Duo or Flex)
 
     def _over(self, stopped=False):
         """The game ended (result known), or it stopped answering."""
@@ -148,6 +160,8 @@ class LolGame:
         self.state = "off"
         if was_game:
             self.plugin.alert_list.lol("lol_end", self._values())
+            for seconds in AFTER_GAME:          # (the rank and today's wins: once Riot knows)
+                self.api.after(seconds * 1000, lambda: self._ask_rank(force=True))
         self._end_prediction(remake=was_game and long < REMAKE and not self.result or self.result and long < REMAKE and self.rule("remake"))
         self._music_back(lost=self.result == "Lose")
         self.data, self.me, self._seen = None, set(), -1
@@ -307,12 +321,19 @@ class LolGame:
                      "cs": found["cs"], "minutes": int(found["seconds"] // 60), "seconds": int(found["seconds"] % 60)} if found else None,
             "main": self.rule("champion"), "main_key": known.get("main_key", "")})
 
-    def _ask_rank(self):
-        """(At most once a minute, with the key.) The rank, and the wins and losses of today."""
-        if time.monotonic() - self._rank_at < 60 or not self.league.key or not self.rule("id"):
+    def _ask_rank(self, force=False):
+        """The rank, and the wins and losses of today, with the key: once in a while (REFRESH, also after the player was closed),
+        when a game begins (force: which queue) and after a game (AFTER_GAME). Not each time the source is shown."""
+        league = self.league
+        if not league.key or not self.rule("id") or self._rank_busy:
             return
-        self._rank_at = time.monotonic()
-        league, playing, today, main = self.league, self.state != "off", self.rule("obs_today"), self.rule("champion")
+        of = (self.rule("id"), int(league._since()))
+        if not force and of == self._rank_of and 0 <= time.time() - self._rank_at < REFRESH:
+            return
+        if of != self._rank_of:
+            self._first_lp = {}                 # (another account, or a new stream: today begins again)
+        self._rank_at, self._rank_of, self._rank_busy = time.time(), of, True
+        playing, today, main = self.state != "off", self.rule("obs_today"), self.rule("champion")
 
         def ask():
             pid = league._my_id()
@@ -332,7 +353,10 @@ class LolGame:
                     "name": riot_.find(name, tag)[1], "main_key": riot_.key_of(main) if main else ""}
 
         def done(found, error):
+            self._rank_busy = False
             if error is not None or not found:
+                if error is not None:           # (Riot didn't answer: again in a few minutes, not after half an hour)
+                    self._rank_at = time.time() - REFRESH + RETRY
                 return
             for queue, one in found["ranks"].items():
                 if one is not None:
@@ -341,10 +365,14 @@ class LolGame:
             found["queue"] = found["queue"] or self._rank.get("queue") or ("solo" if found["ranks"].get("solo") or not found["ranks"].get("flex")
                                                                          else "flex")
             self._rank = found
+            self.plugin.settings["lol_kept"] = {"rank": found, "at": self._rank_at, "of": list(of), "first_lp": self._first_lp}
+            self.plugin.save_soon()
+            league.save_kept()
             self._to_obs()
         self.api.run_in_background(ask, done)
 
     def close(self):
+        self.league.save_kept()
         if self._music is not None:
             self._music_back()
         obs = self.obs

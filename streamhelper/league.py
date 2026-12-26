@@ -6,6 +6,7 @@ In the settings: "league": {"id": "Name#TAG", "server", "when": "league" (only w
 file of its own that only this Windows user can read (secret.py).
 """
 
+import json
 import os
 import re
 import time
@@ -52,6 +53,8 @@ class League:
         self.key = secret.load(self._file)
         self.riot = Riot()
         self.riot.change(self.key, self.rule("server"))
+        self._kept_file = os.path.join(self.api.data_dir, "riot_kept.json")
+        self._load_kept()
         self.status = None              # (what the page says about the account, about the key), each: (text, is it right?)
         self._checks = self._choices = 0
         self._words = {}                # {lol.…} as they were the last time
@@ -60,6 +63,26 @@ class League:
 
     def rule(self, name):
         return self.plugin.settings["league"][name]
+
+    # ------------------------------------------------------------ kept after closing
+    def _load_kept(self):
+        """Who players are and matches that are over, as Riot told before the player was closed (for the same server)."""
+        try:
+            with open(self._kept_file, encoding="utf-8") as f:
+                kept = json.load(f)
+            if kept.get("server") == self.rule("server"):
+                self.riot.keep(kept.get("items"))
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+
+    def save_kept(self):
+        if not self.key:
+            return
+        try:
+            with open(self._kept_file, "w", encoding="utf-8") as f:
+                json.dump({"server": self.rule("server"), "items": self.riot.kept()}, f)
+        except (OSError, TypeError, ValueError) as exc:
+            self.api.log(f"League: what Riot told isn't kept: {exc}")
 
     def change(self, key=None, **values):
         """What's chosen on the page."""
