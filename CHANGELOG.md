@@ -20,6 +20,10 @@ What's new in the Stream helper plugin for Music Player, newest first.
   a sound of Sound effects and a text in chat if you like; then a new goal higher by a step, start again from 0, or stop. It ends
   when it's reached, by hand or on a date. ⋯: start again, change the count, end it now, remove. Try it shows it reached in OBS.
   Words for commands: {goal.1.now}, {goal.1.target}, {goal.1.left} and {goal.1.text}.
+- Patch notes: Ping in Settings › Patch notes: nobody (at first), @everyone, @here or a role (paste its id). Only the first message
+  of a post pings, also in a forum channel; Post asks first and says who gets pinged. This time's title, right above Post: the
+  standard title (now called so) filled in, to change for this one post only; it's the card's title and the thread's name, and
+  after posting it's the standard one again.
 
 **1.16.0** (2026-12-26)
 - A hype train's alerts have Stays too: each moment (Begins, New level, Ends, Record) its own, 3 to 15 seconds (6 at first).

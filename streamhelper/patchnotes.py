@@ -10,7 +10,8 @@ sections()); both are forgotten when the line goes away, and kept when it gets o
 thread (_send).
 
 The settings are in "patch_notes": base ({part: {id: what it was}}, a part only once it could be read), since (when that was), edits,
-own ([{"id", "text"}]), notes, sections, made (ids given out), title, collect ({"sounds", "commands", "rewards"}: True/False), last ({"at", "count", "thread"} of the last post), name (put on the webhook).
+own ([{"id", "text"}]), notes, sections, made (ids given out), title (the standard one), once (this time's title, "" for the
+standard: back to that after posting), ping (one of PING), role (its id, for "role"), collect ({"sounds", "commands", "rewards"}: True/False), last ({"at", "count", "thread"} of the last post), name (put on the webhook).
 The picture put on the webhook is kept as patchnotes_picture.png, only to show it.
 """
 
@@ -26,6 +27,8 @@ from .actions import texts
 PARTS = {"sounds": ("sounds",), "commands": ("own_commands", "commands"), "rewards": ("own_rewards", "rewards")}
 HEADS = {"sounds": "🔊 Sound effects", "commands": "💬 Chat commands", "rewards": "🎁 Rewards & Power-ups", "own": "📝 Also"}
 TITLE = "Patch notes · {date}"
+PING = {"": "Nobody", "everyone": "@everyone", "here": "@here", "role": "A role…"}       # who a post pings (only its first message)
+ROLE = re.compile(r"\d{5,25}")
 PURPLE = 0x9B7FE0
 LONGEST = 3900                  # characters in one card (Discord takes 4096)
 NOT_YET = "Paste the link of a Discord webhook first."
@@ -53,7 +56,7 @@ class PatchNotes:
     @property
     def saved(self):
         notes = self.plugin.settings.setdefault("patch_notes", {})
-        for key, value in (("base", {}), ("since", 0), ("edits", {}), ("own", []), ("notes", {}), ("sections", []), ("title", TITLE),
+        for key, value in (("base", {}), ("since", 0), ("edits", {}), ("own", []), ("notes", {}), ("sections", []), ("title", TITLE), ("once", ""), ("ping", ""), ("role", ""),
                            ("collect", {"sounds": True, "commands": True, "rewards": True}), ("last", {})):
             notes.setdefault(key, value)
         return notes
@@ -424,9 +427,52 @@ class PatchNotes:
         self.plugin.save()
 
     # ------------------------------------------------------------ posting
+    def standard_title(self):
+        return self._fill_title(self.saved["title"])
+
     def title(self):
+        """This time's title (see set_once), else the standard one."""
+        return self._fill_title(self.saved["once"]) if self.saved["once"].strip() else self.standard_title()
+
+    def set_once(self, text):
+        """The title of the next post only ("", or the standard one: the standard)."""
+        text = " ".join(str(text).split())[:250]
+        once = "" if not text or text == self.standard_title() else text
+        if once != self.saved["once"]:
+            self.saved["once"] = once
+            self.plugin.save()
+
+    # ------------------------------------------------------------ who a post pings
+    def ping(self):
+        """(What goes before it in the message, allowed_mentions): only what was chosen can ping."""
+        notes = self.saved
+        if notes["ping"] in ("everyone", "here"):
+            return "@" + notes["ping"], {"parse": ["everyone"]}
+        if notes["ping"] == "role" and ROLE.fullmatch(notes["role"]):
+            return f"<@&{notes['role']}>", {"parse": [], "roles": [notes["role"]]}
+        return "", {"parse": []}
+
+    def ping_name(self):
+        """Who gets pinged, for the question before posting."""
+        notes = self.saved
+        if notes["ping"] in ("everyone", "here"):
+            return "@" + notes["ping"] + " gets pinged."
+        if notes["ping"] == "role" and ROLE.fullmatch(notes["role"]):
+            return f"The role with the id {notes['role']} gets pinged."
+        return "Nobody gets pinged."
+
+    def set_ping(self, ping, role=""):
+        """Returns why it can't be this, or ""."""
+        role = str(role).strip().lstrip("<@&").rstrip(">")
+        if ping == "role" and not ROLE.fullmatch(role):
+            return "Paste the id of the role: only digits (in Discord: Server Settings › Roles, right-click the role › Copy Role ID)."
+        self.saved.update(ping=ping if ping in PING else "", role=role if ping == "role" else self.saved["role"])
+        self.plugin.save()
+        return ""
+
+    def _fill_title(self, title):
         day = time.localtime()
-        return self.saved["title"].replace("{date}", f"{day.tm_mday} {time.strftime('%b', day)}").replace(
+        return title.replace("{date}", f"{day.tm_mday} {time.strftime('%b', day)}").replace(
             "{channel}", self.plugin.streamer or "")[:250] or "Patch notes"
 
     def messages(self, layout):
@@ -453,14 +499,17 @@ class PatchNotes:
         if text:
             cards.append(text)
         since = time.localtime(self.saved["since"] or time.time())
-        bodies = []
+        bodies, (call, allowed) = [], self.ping()
         for n, card in enumerate(cards):
             embed = {"description": card, "color": PURPLE}
             if n == 0:
                 embed["title"] = self.title()
             if n == len(cards) - 1:
                 embed["footer"] = {"text": f"{count} change{'s' * (count != 1)} since {since.tm_mday} {time.strftime('%b', since)}"}
-            bodies.append({"embeds": [embed], "allowed_mentions": {"parse": []}})
+            body = {"embeds": [embed], "allowed_mentions": {"parse": []}}
+            if n == 0 and call:            # (only the first one pings; in a forum, it starts the thread)
+                body.update(content=call, allowed_mentions=allowed)
+            bodies.append(body)
         return bodies
 
     @staticmethod
@@ -498,6 +547,7 @@ class PatchNotes:
             self.problem = "" if error is None else str(error) or "It didn't work."
             if error is None:
                 self.clear(now)
+                self.saved["once"] = ""
                 self.saved["last"] = {"at": time.time(), "count": count, "thread": bool(thread)}
                 self.plugin.save()
                 self.api.log(f"Patch notes: posted {count} line{'s' * (count != 1)} on Discord" + (" as a new thread" if thread else ""))

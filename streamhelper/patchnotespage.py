@@ -4,6 +4,8 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from .editor import Choice
+from .patchnotes import PING
 from .textbox import entry
 
 HALF = 290                      # pixels of text in a column
@@ -78,12 +80,23 @@ class PatchNotesPage:
         pages._head(right, "THE MESSAGE", 0)
         row = ttk.Frame(right)
         row.pack(fill="x", pady=(0, 4))
-        ttk.Label(row, text="Title").pack(side="left")
+        ttk.Label(row, text="Standard title").pack(side="left")
         self.title = entry(c, row, self.notes.saved["title"], 24)
         self.title.pack(side="right", ipady=3)
         self.title.bind("<FocusOut>", lambda e: self._keep_title())
         self.title.bind("<Return>", lambda e: self._keep_title())
         pages._note(right, "{date} is the day it's posted, {channel} your channel's name.", 0, HALF)
+        row = ttk.Frame(right)
+        row.pack(fill="x", pady=(8, 0))
+        ttk.Label(row, text="Ping").pack(side="left")
+        self.role = entry(c, row, self.notes.saved["role"], 20)
+        self.role.bind("<FocusOut>", lambda e: self._keep_ping())
+        self.role.bind("<Return>", lambda e: self._keep_ping())
+        self.ping = Choice(row, PING, self.notes.saved["ping"] if self.notes.saved["ping"] in PING else "", 12, self._keep_ping)
+        self.ping.pack(side="right")
+        self.ping_told = ttk.Label(right, style="Muted.TLabel", wraplength=HALF, justify="left")
+        self.ping_told.pack(anchor="w")
+        self._show_role()
         ttk.Label(right, text="Collect").pack(anchor="w", pady=(10, 4))
         self.collect = {}
         for key, text in COLLECT:
@@ -114,6 +127,14 @@ class PatchNotesPage:
         self.canvas.bind("<ButtonRelease-1>", self._dropped)
         row = ttk.Frame(below)
         row.pack(fill="x", pady=(10, 0))
+        ttk.Label(row, text="This time's title").pack(side="left")
+        self.once = entry(c, row, self.notes.title(), 40)
+        self.once.pack(side="left", padx=(8, 0), ipady=3)
+        self.once.bind("<FocusOut>", lambda e: self._keep_once())
+        self.once.bind("<Return>", lambda e: self._keep_once())
+        ttk.Label(row, text="Only for the next post: after it, the standard title again.", style="Muted.TLabel").pack(side="left", padx=(8, 0))
+        row = ttk.Frame(below)
+        row.pack(fill="x", pady=(8, 0))
         self.post_button = ttk.Button(row, text="Post patch notes", style="Accent.TButton", takefocus=0, command=self._post)
         self.post_button.pack(side="left")
         for text, command in (("＋ A line of my own", self._add_own), ("＋ A section", self._add_section),
@@ -457,6 +478,14 @@ class PatchNotesPage:
     def _post(self):
         self._keep_link()
         self._keep_title()
+        self._keep_once()
+        if self._keep_ping():
+            return
+        count = self.notes.count()
+        if count and self.notes.link and not messagebox.askyesno(
+                "Post patch notes", f"Post “{self.notes.title()}” on Discord, with {count} line{'s' * (count != 1)}?\n\n{self.notes.ping_name()}",
+                parent=self.win):
+            return
         self.posted.configure(text="Posting…")
 
         def told(problem, count):
@@ -464,6 +493,7 @@ class PatchNotesPage:
                 thread = not problem and self.notes.saved["last"].get("thread")
                 self.posted.configure(text=problem or f"Posted on Discord{' as a new thread' if thread else ''}: "
                                                       f"{count} line{'s' * (count != 1)}")
+                self._show_once()
                 self.refresh()
         self.notes.post(told)
 
@@ -476,6 +506,33 @@ class PatchNotesPage:
         if title and title != self.notes.saved["title"]:
             self.notes.saved["title"] = title
             self.plugin.save()
+            self._show_once()
+
+    def _keep_once(self):
+        self.notes.set_once(self.once.get())
+
+    def _show_once(self):
+        """The title of the next post: the standard one unless it was changed for this time."""
+        if self.once.winfo_exists():
+            self.once.delete(0, "end")
+            self.once.insert(0, self.notes.title())
+
+    def _show_role(self):
+        role = self.ping.value == "role"
+        self.role.pack(side="right", padx=(0, 8), ipady=3) if role else self.role.pack_forget()
+        self.ping_told.configure(text="The id of the role: only digits (Server Settings › Roles, right-click it › Copy Role ID)." if role else "")
+
+    def _keep_ping(self):
+        """Returns the problem, or ""."""
+        self._show_role()
+        if self.ping.value == "role" and not self.role.get().strip():
+            return "Paste the id of the role first."            # (the hint under it says how)
+        why = self.notes.set_ping(self.ping.value, self.role.get())
+        if not why and self.ping.value == "role" and self.role.get() != self.notes.saved["role"]:
+            self.role.delete(0, "end")
+            self.role.insert(0, self.notes.saved["role"])
+        self.ping_told.configure(text=why, foreground="#e0a030") if why else self.ping_told.configure(foreground="")
+        return why
 
     def _collect(self, key):
         self.notes.saved["collect"][key] = bool(self.collect[key].get())
