@@ -47,7 +47,7 @@ WORDS = [("hype.level", "the level it's at"), ("hype.percent", "how far to the n
          ("hype.top", "who helped most (two names)"), ("hype.people", "how many helped"), ("hype.bits", "Bits given in the train"),
          ("hype.subs", "subs in the train (gifts too)"), ("hype.record", "the level of the record"),
          ("hype.record_date", "when the record was set"), ("hype.is_record", "“yes” when this train beats the record, or “no”")]
-SECONDS = 6                     # that an alert shows
+SECONDS = 6                     # that an alert shows, at first (each moment has its own "seconds": Stays in the window)
 END_SECONDS = 10                # that the bar shows what the train reached, before it slides away
 LOUDER = 10                     # the volume goes up this much while a train runs
 CHAT_GAP = 1500                 # ms between chat texts, with "all"
@@ -274,16 +274,17 @@ class Hype:
         stage, alerts = about["stage"], self.plugin.alert_list
         one, obs = about.get("one") or self.rule(stage), alerts.obs
         values = about.get("values") or self.words()
+        seconds = one.get("seconds") or SECONDS
         if obs is not None:
             look = one["look"] if one["look"] in obs.variations else "card"
             title = TITLES[stage] if stage != "level" else f"Level {values['hype.level']}!"
             box = alerts.box_for({"box": self._rules_of(self.train)["box"]})
-            obs.show(title, fill(one["text"], values)[:150], "", ICONS[stage], seconds=SECONDS, variation=look, kind="hype",
+            obs.show(title, fill(one["text"], values)[:150], "", ICONS[stage], seconds=seconds, variation=look, kind="hype",
                      card={"plate": "Hype", "tint": "orange", "orb": values["hype.level"]}, **({"box": str(box)} if box != 1 else {}))
         sound, player = alerts.sound_of(one), self.plugin.player
         if sound and player is not None:
             player.play(sound, self.plugin.streamer, alert=True)
-        return SECONDS
+        return seconds
 
     # ------------------------------------------------------------ louder
     def _louder(self, on):

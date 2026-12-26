@@ -6,7 +6,8 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
 from .editor import Choice
-from .hype import LOUDER, PICKS, SHOWS, STAGES, WHERE, WORDS, day
+from .alerts import STAYS
+from .hype import LOUDER, PICKS, SECONDS, SHOWS, STAGES, WHERE, WORDS, day
 from .tabs import TabBar
 from .textbox import TextBox, entry
 
@@ -136,6 +137,9 @@ class HypeWindow:
         tk.Label(row, text="Variation", bg=c["BG"], fg=c["FG"], font=("Segoe UI", 10)).pack(side="left", padx=(12, 8))
         part["look"] = Choice(row, alerts.looks(), one["look"], 14)
         part["look"].pack(side="left")
+        row = self._row(page, "Stays")
+        part["seconds"] = Choice(row, STAYS, one.get("seconds") or SECONDS, 22, unknown=lambda value: f"{value} seconds")
+        part["seconds"].pack(side="left")
         part["chat"] = tk.BooleanVar(self.win, one["chat"])
         ttk.Checkbutton(page, text="Say in chat", variable=part["chat"], takefocus=0).pack(anchor="w", pady=(10, 4))
         tk.Label(page, text="Chat texts, one on each line", bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 8)).pack(anchor="w")
@@ -264,7 +268,7 @@ class HypeWindow:
         for stage, part in self.parts.items():
             one = {"alert": part["alert"].get(), "text": " ".join(part["text"].get().split())[:200], "sound": part["sound"].value,
                    "look": part["look"].value, "chat": part["chat"].get(), "texts": [text[:400] for text in part["texts"].get()][:20],
-                   "pick": part["pick"].value}
+                   "pick": part["pick"].value, "seconds": part["seconds"].value}
             if stage == "level":
                 one["levels"] = dict(part["levels"])
             if stage == "record":
