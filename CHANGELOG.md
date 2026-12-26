@@ -2,6 +2,11 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.17.0** (2026-12-26)
+- The Polls & predictions dock inside OBS (with OBS overlay 1.14.0, /dock/polls): start a saved poll or prediction, or type a new one
+  (Save for later too); the votes as they come in with the time left; Stop now or Throw it away…; a prediction in three steps (they
+  choose, Close it now, It won) and Give the points back…; the last one with Again; In OBS on or off. Allow… when Twitch has to allow it.
+
 **1.16.0** (2026-12-26)
 - A hype train's alerts have Stays too: each moment (Begins, New level, Ends, Record) its own, 3 to 15 seconds (6 at first).
 - A hype train picks its boxes too, in its window: one for the bar and one for its alerts (box 1 while that one isn't in a scene).
