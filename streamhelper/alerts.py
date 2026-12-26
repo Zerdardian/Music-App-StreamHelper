@@ -37,7 +37,7 @@ LOL = {"lol_start": ("A game starts", ""), "lol_kill": ("Kill", "you get a kill"
 KINDS.update({kind: name for kind, (name, _) in LOL.items()})
 GIFTS = {"gift_one": "To one person", "gift_random": "One at random", "gift": "Several subs"}     # (the tabs of their window)
 MOST_GIFTS = 1000               # (Twitch allows 1 to 1000 at once)
-NAMES = 10                      # who got them, in the alert ({recipients}, or the tick "names"); then "and so many more"
+NAMES = 10                      # who got them, in the alert ({recipients}); then "and so many more"
 TITLES = {"follow": "New follower", "sub": "New sub", "resub": "Resub", "gift": "Gifted subs", "gift_one": "Gifted sub", "gift_random": "Gifted sub",
           "raid": "Raid", "bits": "Bits", "goal": "Goal reached", "first": "First message"}
 ICONS = {"follow": "♥", "sub": "★", "resub": "★", "gift": "🎁", "gift_one": "🎁", "gift_random": "🎁", "raid": "⚑", "bits": "◆", "goal": "✓", "first": "✦"}
@@ -117,6 +117,9 @@ SECONDS = 6                     # that an alert is shown, at first (its own "sec
 STAYS = {3: "3 seconds", 4: "4 seconds", 5: "5 seconds", 6: "6 seconds", 8: "8 seconds", 10: "10 seconds", 12: "12 seconds", 15: "15 seconds"}
 GAP = 1.0                       # seconds between two
 RAINS = ("rain", "raincorner", "rainthird")   # the looks Present rain of the OBS overlay: one present for each gifted sub
+
+
+RAIN_NAMES, RAIN_ROUND = 50, 5   # Present rain with names: at most so many, ten at a time, each ten for so many seconds (ROUND in alert.html)
 
 
 def rain_seconds(number):
@@ -467,7 +470,7 @@ class Alerts:
                 about["recipient"] = " ".join(str(about.get("recipient") or "").split())[:25] or EXAMPLE["recipient"]
             else:
                 about["number"] = max(2, min(MOST_GIFTS, about["number"]))
-                about["recipients"] = list(EXAMPLE_NAMES[:min(about["number"], len(EXAMPLE_NAMES))])
+                about["recipients"] = [*EXAMPLE_NAMES, *(f"viewer_{n}" for n in range(len(EXAMPLE_NAMES) + 1, RAIN_NAMES + 1))][:min(about["number"], RAIN_NAMES)]
         self.show(about, one, told, test=True)
 
     def _next(self):
@@ -572,16 +575,14 @@ class Alerts:
                 text = CARD_TEXT[key].replace("Subscribed", "Subscribed with Prime") if prime else CARD_TEXT[key]
             shown = fill(text, {**values, "user": "{user}"})[:150]
             base = obs.base(look) if hasattr(obs, "base") else look
-            opens = kind == "gift" and one.get("names") and base == "rain" and bool(about.get("recipients"))    # (the presents open with them)
-            if key == "gift" and one.get("names") and about.get("recipients") and "{recipients}" not in text and not opens:
-                shown += " To " + names_of(about["recipients"], about.get("number", 0)) + "."
+            opens = key == "gift" and one.get("names") and base == "rain" and bool(about.get("recipients"))    # (the presents open with them)
             if kind == "gift" and base in RAINS:
                 seconds = max(seconds, rain_seconds(about.get("number", 0)))
-            if opens:
-                seconds += math.ceil(min(NAMES, len(about["recipients"])) / 3)
+            if opens:                   # (each ten land, open and fall away for the next ten)
+                seconds = max(seconds, math.ceil(min(RAIN_NAMES, len(about["recipients"]), about.get("number", 0) or RAIN_NAMES) / 10) * RAIN_ROUND + 3)
             extra = {"box": str(box)} if box != 1 else {}
             if kind == "gift" and "gift" in getattr(obs, "show_takes", lambda: ())():
-                extra["gift"] = {"from": about.get("user") or ANONYMOUS, "to": about.get("recipient") or "" if about.get("number", 1) <= 1 else "", "names": list(about.get("recipients") or ())[:NAMES],
+                extra["gift"] = {"from": about.get("user") or ANONYMOUS, "to": about.get("recipient") or "" if about.get("number", 1) <= 1 else "", "names": list(about.get("recipients") or ())[:RAIN_NAMES],
                                  "number": about.get("number", 0), "open": opens}
             obs.show(user if card else TITLES[key] + " with Prime" * prime, shown[:300], user, "♛" if prime else ICONS[key],
                      about.get("picture"), seconds=seconds, variation=look, kind=kind,

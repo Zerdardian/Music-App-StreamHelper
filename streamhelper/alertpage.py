@@ -17,7 +17,7 @@ def what_more(one):
     """The line under its name."""
     kind = one["kind"]
     parts = [{"sub": "the first time", "resub": "every month after that", "raid": "with a shoutout" if one["shoutout"] else "",
-              "gift_one": "to somebody they picked", "gift_random": "Twitch picks who gets it", "gift": "2 to 1000 at once" + (", with who got them" if one.get("names") else ""),
+              "gift_one": "to somebody they picked", "gift_random": "Twitch picks who gets it", "gift": "2 to 1000 at once" + (", the presents open with who got them" if one.get("names") and one["look"] == "rain" else ""),
               "goal": "followers or subs", "first": "their very first message" + (f", and back after {one.get('back_days', 7)} days" if one.get("back") else "")
               }.get(kind, LOL[kind][1] if kind in LOL else "")]
     if kind in LEAST and one["least"] :

@@ -3,6 +3,8 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.16.0** (2026-12-26)
+- Present rain with names: ten at a time, then the next ten (up to 50), and the alert stays until all have been seen. The tick
+  “The presents open with who got them” shows only with Present rain, and “Colour of a Spire card” only with a Spire card.
 - Each alert has Stays in its window: 3 to 15 seconds (6 at first). Present rain stays at least as long as its presents need.
 - Present rain stays longer for more gifted subs: 6 seconds for a few, up to 14.5 for 200 or more.
 - The page Alerts is calmer: each alert is its tick, its name and Try. Its look, text and sound are in its window (click its name).

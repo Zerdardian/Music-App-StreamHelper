@@ -10,11 +10,10 @@ from .textbox import entry
 from .words import ALWAYS
 
 YELLOW = "#f2b84b"
-TICKS = {"raid": ("shoutout", "With a shoutout for them"),
-         "gift": ("names", "Name who got them in the alert (10, then “and so many more”)")}
+TICKS = {"raid": ("shoutout", "With a shoutout for them")}
 GIFT_NOTES = {"gift_one": "A sub that a viewer gives to somebody they picked. {recipient}: who got it.",
               "gift_random": "One sub that Twitch hands to somebody in your chat. {recipient}: who got it.",
-              "gift": "2 to 1000 subs at once. With the look Present rain the names come out of the presents."}
+              "gift": "2 to 1000 subs at once. {recipients}: who got them (10 names, then “and so many more”)."}
 
 
 class AlertEditor(Editor):
@@ -82,8 +81,14 @@ class AlertEditor(Editor):
     def _more(self, left):
         one, alerts = self.item, self.alerts
         self._head(left, "THE ALERT")
-        self.look = Choice(self._row(left, "Looks like"), alerts.looks(), one["look"], 23)
+        looks = self._row(left, "Looks like")
+        self.look = Choice(looks, alerts.looks(), one["look"], 23, self._look_changed)
         self.look.pack(side="right")
+        # (what only some looks have: shown while such a look is chosen)
+        self.names = tk.BooleanVar(self.win, one.get("names", False))
+        self.names_row = ttk.Checkbutton(left, text="The presents open with who got them (10 at a time, up to 50)", variable=self.names,
+                                         takefocus=0)
+        self._after_look = looks
         self.box = None
         if len(alerts.boxes) > 1:           # (more than one source in OBS: the Alerts page, Boxes)
             self.box = Choice(self._row(left, "Shows in"), {box["number"]: f"Box {box['number']} · {box['name']}" for box in alerts.boxes},
@@ -98,8 +103,11 @@ class AlertEditor(Editor):
         sound = alerts.sound_of(one) or one["sound"]
         self.sound = Choice(row, alerts.sounds(), sound, 17, unknown=lambda v: v[5:] + " (not there)" if v.startswith("find:") else "A sound that's gone")
         self.sound.pack(side="right", padx=(0, 6))
-        self.tint = Choice(self._row(left, "Colour of a Spire card"), TINTS, one.get("tint", "red"), 23)
+        self.tint_row = self._row(left, "Colour of a Spire card")
+        self.tint = Choice(self.tint_row, TINTS, one.get("tint", "red"), 23)
         self.tint.pack(side="right")
+        self._tint_after = row
+        self._look_changed()
         self.picture = None
         if self.kind != "goal":             # (a goal has no viewer)
             self.picture = tk.BooleanVar(self.win, one.get("picture", True))
@@ -165,6 +173,23 @@ class AlertEditor(Editor):
     def _left_button(self, buttons):
         ttk.Button(buttons, text="Back to standard…", command=self._reset).pack(side="left")
 
+    def _base(self):
+        obs = self.alerts.obs
+        look = self.look.value
+        return obs.base(look) if obs is not None and hasattr(obs, "base") else look
+
+    def _look_changed(self):
+        """Present rain (full screen) has its names; a Spire card its colour. Other looks don't show those."""
+        base = self._base()
+        if self.kind == "gift" and base == "rain":
+            self.names_row.pack(anchor="w", pady=(0, 7), after=self._after_look)
+        else:
+            self.names_row.pack_forget()
+        if base == "spire":
+            self.tint_row.pack(fill="x", pady=(0, 7), after=self._tint_after)
+        else:
+            self.tint_row.pack_forget()
+
     def _reset(self):
         if messagebox.askyesno("Back to standard", f"Make “{KINDS[self.kind]}” as it was at first, with nothing after the alert?", parent=self.win):
             self.close()
@@ -179,6 +204,8 @@ class AlertEditor(Editor):
             now["picture"] = self.picture.get()
         if self.box is not None:
             now["box"] = self.box.value
+        if self.kind == "gift":
+            now["names"] = self.names.get()
         now["seconds"] = self.stays.value
         if self.tick is not None:
             now[TICKS[self.kind][0]] = self.tick.get()
