@@ -71,7 +71,18 @@ class HypeWindow:
         tk.Label(row, text="Shows", bg=c["BG"], fg=c["FG"], font=("Segoe UI", 10)).pack(side="left")
         self.shows = Choice(row, SHOWS, bar["shows"], 20)
         self.shows.pack(side="left", padx=8)
-        tk.Label(win, text="At the top of Stream helper's alert source (/events): nothing new in OBS. A link with ?hype=off never shows it; "
+        self.box = self.bar_box = None
+        boxes = {box["number"]: f"Box {box['number']} · {box['name']}" for box in self.plugin.alert_list.boxes}
+        if len(boxes) > 1:                  # (more than one source in OBS: Alerts › Boxes)
+            row = tk.Frame(win, bg=c["BG"])
+            row.pack(fill="x", padx=18, pady=(6, 0))
+            tk.Label(row, text="The bar shows in", bg=c["BG"], fg=c["FG"], font=("Segoe UI", 10)).pack(side="left")
+            self.bar_box = Choice(row, boxes, bar.get("box", 1), 18, unknown=lambda value: "Box 1 · Main")
+            self.bar_box.pack(side="left", padx=(8, 18))
+            tk.Label(row, text="Its alerts show in", bg=c["BG"], fg=c["FG"], font=("Segoe UI", 10)).pack(side="left")
+            self.box = Choice(row, boxes, rules.get("box", 1), 18, unknown=lambda value: "Box 1 · Main")
+            self.box.pack(side="left", padx=8)
+        tk.Label(win, text="At the top of Stream helper's alert source (/events), or the box you choose (box 1 while that one isn't in a scene): nothing new in OBS. A link with ?hype=off never shows it; "
                            "Styling › Events, .hype, for your own CSS.", bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 9), wraplength=WIDE,
                  justify="left").pack(anchor="w", padx=18, pady=(4, 0))
         tk.Label(win, text="Words: " + " ".join("{" + name + "}" for name, _ in WORDS), bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 8),
@@ -246,7 +257,10 @@ class HypeWindow:
 
     def now(self):
         values = {"on": self.on.get(), "louder": self.louder.get(), "try_level": self.try_level.value,
-                  "bar": {"on": self.bar_on.get(), "where": self.where.value, "shows": self.shows.value}}
+                  "bar": {"on": self.bar_on.get(), "where": self.where.value, "shows": self.shows.value,
+                          "box": self.bar_box.value if self.bar_box is not None else self.hype.rules["bar"].get("box", 1)}}
+        if self.box is not None:
+            values["box"] = self.box.value
         for stage, part in self.parts.items():
             one = {"alert": part["alert"].get(), "text": " ".join(part["text"].get().split())[:200], "sound": part["sound"].value,
                    "look": part["look"].value, "chat": part["chat"].get(), "texts": [text[:400] for text in part["texts"].get()][:20],

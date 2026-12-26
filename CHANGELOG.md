@@ -3,6 +3,7 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.16.0** (2026-12-26)
+- A hype train picks its boxes too, in its window: one for the bar and one for its alerts (box 1 while that one isn't in a scene).
 - Present rain with names: ten at a time, then the next ten (up to 50), and the alert stays until all have been seen. The tick
   “The presents open with who got them” shows only with Present rain, and “Colour of a Spire card” only with a Spire card.
 - Each alert has Stays in its window: 3 to 15 seconds (6 at first). Present rain stays at least as long as its presents need.

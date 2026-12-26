@@ -35,7 +35,8 @@ RULES = {
                "look": "letters", "chat": True, "texts": ["🏆 NEW RECORD! Level {hype.level}!"], "pick": "random",
                "on_bar": True, "once": True},
     "louder": True,
-    "bar": {"on": True, "where": "top", "shows": "all"},
+    "bar": {"on": True, "where": "top", "shows": "all", "box": 1},
+    "box": 1,                   # the box (Alerts › Boxes) of its alerts; box 1 while that one isn't open in OBS
     "best": {"level": 0, "total": 0, "date": 0, "from": ""},
     "try_level": 4,
 }
@@ -276,8 +277,9 @@ class Hype:
         if obs is not None:
             look = one["look"] if one["look"] in obs.variations else "card"
             title = TITLES[stage] if stage != "level" else f"Level {values['hype.level']}!"
+            box = alerts.box_for({"box": self._rules_of(self.train)["box"]})
             obs.show(title, fill(one["text"], values)[:150], "", ICONS[stage], seconds=SECONDS, variation=look, kind="hype",
-                     card={"plate": "Hype", "tint": "orange", "orb": values["hype.level"]})
+                     card={"plate": "Hype", "tint": "orange", "orb": values["hype.level"]}, **({"box": str(box)} if box != 1 else {}))
         sound, player = alerts.sound_of(one), self.plugin.player
         if sound and player is not None:
             player.play(sound, self.plugin.streamer, alert=True)
@@ -325,7 +327,11 @@ class Hype:
             now["under"] = f"{values['hype.people']} people · {values['hype.bits']} bits · {values['hype.subs']} subs" + \
                 (" · Top: " + ", ".join(f"{name} ({what})" for name, what in top) if top and bar["shows"] == "all" else "")
             now["top"] = []
-        obs.hype(now)
+        box = alerts.box_for(bar)
+        if box != 1 and "hype_box" in getattr(obs, "show_takes", lambda: ())():
+            obs.hype(now, box=str(box))
+        else:
+            obs.hype(now)
 
     # ------------------------------------------------------------ Try a hype train
     def try_it(self, level=None, told=lambda text: None, rules=None):
