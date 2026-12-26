@@ -10,6 +10,16 @@ What's new in the Stream helper plugin for Music Player, newest first.
   rules for this giveaway only (who can join, when joining closes; the standard stays in Giveaways › Rules), everyone who joined with
   Find a name and ✕, the winner with the time to answer and what they said in chat since they were drawn, The roll on stream again,
   and the last giveaways with Mark as given.
+- Goals, a page of its own: as many goals as you like for ❤ followers, ★ subs and 💎 Bits, each one a source of its own in OBS
+  (with OBS overlay 1.14.0: /goal/1, /goal/2, …; Copy link or Add to OBS), never inside the alerts or another box. A goal of subs
+  counts subs or sub points (Tier 1 = 1, Tier 2 = 2, Tier 3 = 6) and keeps its own count: + for a new sub, + each gifted sub (a tick),
+  − when a sub ends and isn't renewed (with Twitch 1.14.0); Twitch's own total is looked at every 5 minutes, so it can't drift (your
+  own sub is left out, unless you tick it). Followers: all of them, or new ones from now on. Bits: from now on or this stream, with
+  Bits for Power-ups and rewards too. Its look: Bar, Slim or Counter, its own colour, a style of its own or as the other sources,
+  hide it while nothing changes, show who helped last (“+1 NightOwl”). Reached, at the goal itself: gold with confetti in its source,
+  a sound of Sound effects and a text in chat if you like; then a new goal higher by a step, start again from 0, or stop. It ends
+  when it's reached, by hand or on a date. ⋯: start again, change the count, end it now, remove. Try it shows it reached in OBS.
+  Words for commands: {goal.1.now}, {goal.1.target}, {goal.1.left} and {goal.1.text}.
 
 **1.16.0** (2026-12-26)
 - A hype train's alerts have Stays too: each moment (Begins, New level, Ends, Record) its own, 3 to 15 seconds (6 at first).

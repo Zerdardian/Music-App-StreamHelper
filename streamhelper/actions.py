@@ -205,7 +205,7 @@ class Run:
             "obs.scene": self._scene_now, "obs.live": lambda: "yes" if plugin.live else "no", "obs.recording": self._recording,
             "obs.muted.*": self._muted, "shot.number": lambda: plugin.screenshots.words(self.shot or plugin.screenshots.last())["shot.number"],
             "shot.who": lambda: plugin.screenshots.words(self.shot or plugin.screenshots.last())["shot.who"], "var.*": plugin.variables.get,
-            "last.*": plugin.alert_list.last, "lol.*": plugin.league.word,
+            "last.*": plugin.alert_list.last, "lol.*": plugin.league.word, "goal.*": plugin.goals.word,
             **{f"schedule.{key}": (lambda key=key: plugin.schedule.word("schedule." + key)) for key in ("next", "when", "week", "back")},
             **{f"giveaway.{key}": (lambda key=key: plugin.giveaways.word("giveaway." + key)) for key in ("prize", "word", "count", "who")},
             "did": lambda: "yes" if self.did else "no",

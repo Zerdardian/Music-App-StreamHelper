@@ -1,4 +1,4 @@
-"""Our pages in Settings: 10 in the sidebar of the player (PAGES), each with tabs on top. A tab holds one or more of the parts that were pages
+"""Our pages in Settings: 11 in the sidebar of the player (PAGES), each with tabs on top. A tab holds one or more of the parts that were pages
 of their own before (PARTS, still used everywhere to say which one): Who can request and Blocked are with Rules, for example."""
 
 import tkinter as tk
@@ -12,13 +12,14 @@ PARTS = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Credi
          *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
          "Settings › Discord", "Settings › Microphone", "Settings › League of Legends", "Settings › League in OBS",
          "Settings › League alerts", "Settings › Schedule", "Settings › Patch notes", "Screenshots", "Commands › On Discord", "Clips",
-         "Moderation › Log on Discord", *(f"Giveaways › {name}" for name in GIVEAWAYS))
+         "Moderation › Log on Discord", *(f"Giveaways › {name}" for name in GIVEAWAYS), "Goals")
 # Each page: its tabs, each with its parts (one page with one tab has no tabs on top).
 GROUPS = (
     ("Overview", (("Overview", ("Overview",)),)),
     ("Commands", (("Commands", ("Commands",)), ("Timers", ("Timers",)), ("On Discord", ("Commands › On Discord",)))),
     ("Rewards", (("Rewards", ("Rewards",)),)),
     ("Giveaways", tuple((name, (f"Giveaways › {name}",)) for name in GIVEAWAYS)),
+    ("Goals", (("Goals", ("Goals",)),)),
     ("Alerts", (("Alerts", ("Alerts",)), ("Events", ("Events",)), ("Credits", ("Credits",)), ("Screenshots", ("Screenshots",)), ("Clips", ("Clips",)))),
     ("Chat", tuple((name, (f"Chat › {name}",)) for name in CHAT_TABS)),
     ("Moderation", (("Moderation", ("Moderation",)), ("Log on Discord", ("Moderation › Log on Discord",)))),

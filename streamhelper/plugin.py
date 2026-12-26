@@ -63,6 +63,7 @@ from .patchnotes import PatchNotes
 from .commandlist import CommandList
 from .ready import Ready
 from .hype import Hype
+from .goals import Goals
 from .breakclips import BreakClips
 from .shoutclips import ShoutClips
 from .modlog import ModLog
@@ -147,6 +148,7 @@ DEFAULTS = {
     "screenshots": {},          # what's different from RULES in screenshots.py
     "ready": {},                # “Ready to go live?”: what's different from RULES in ready.py
     "hype": {},                 # a hype train: RULES of hype.py
+    "goals": [],                # the goals for followers, subs and Bits: see goals.py
     "clips": {},                # clips during the break: RULES of breakclips.py
     "shout_clips": {},          # a shoutout with a clip: RULES of shoutclips.py
 }
@@ -187,6 +189,7 @@ class StreamHelper:
         self.mod_log = ModLog(self)
         self.ready = Ready(self)
         self.hype = Hype(self)
+        self.goals = Goals(self)
         self.break_clips = BreakClips(self)
         self.shout_clips = ShoutClips(self)
         self.song_player = SongPlayer(self)
@@ -410,13 +413,15 @@ class StreamHelper:
         self.standard.worked(word, rest, message, values)
 
     def needs(self):
-        return self.ours.needs() | self.alert_list.needs() | self.hype.needs() | self.moderation.needs() | self.chat_log.needs() | self.polls.needs() | self.ads.needs() | self.deck.needs() | self.schedule.needs() | self.mod_log.needs()
+        return self.ours.needs() | self.alert_list.needs() | self.hype.needs() | self.moderation.needs() | self.chat_log.needs() | self.polls.needs() | self.ads.needs() | self.deck.needs() | self.schedule.needs() | self.mod_log.needs() | self.goals.needs()
 
     def alerts(self):
-        return [*dict.fromkeys((*self.alert_list.wanted(), *self.hype.wanted(), *self.moderation.wanted(), *self.chat_log.wanted(), *self.polls.wanted(), *self.mod_log.wanted()))]
+        return [*dict.fromkeys((*self.alert_list.wanted(), *self.hype.wanted(), *self.moderation.wanted(), *self.chat_log.wanted(), *self.polls.wanted(), *self.mod_log.wanted(), *self.goals.wanted()))]
 
     def alert(self, about):
-        if about["kind"] == "held":
+        if about["kind"] == "sub_end":          # (a sub that wasn't renewed: only for the goals)
+            self.goals.heard(about)
+        elif about["kind"] == "held":
             self.moderation.held_event(about)
         elif about["kind"] in ("poll", "prediction"):
             self.polls.heard(about)
@@ -425,6 +430,7 @@ class StreamHelper:
         elif about["kind"] == "moderate":
             self.mod_log.heard(about)
         else:
+            self.goals.heard(about)
             self.hype.counted(about)
             self.viewers.alert(about)
             self.chat_log.alert(about)
@@ -454,6 +460,7 @@ class StreamHelper:
     def powerup_used(self, key, use):
         self._log_reward(key, use, use["bits"])
         self._count_bits(use)
+        self.goals.powerup(use)
         self.rewards_list.used(key, use, use["bits"])
 
     def _count_bits(self, use):
@@ -516,6 +523,7 @@ class StreamHelper:
             new = live and self.settings["live_at"] < (self.twitch.stream["began"] or time.time()) - INTERRUPTED
             self.questions.live_changed(live, new)
             self.polls.live_changed(live)
+            self.goals.live_changed(live and new)
             self.stream_log.live_changed(live, new)
             if new:
                 self.timers.stream_started()

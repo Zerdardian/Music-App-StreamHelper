@@ -32,9 +32,11 @@ FIRST = [("days", "how many days they were away")]     # (a first-time chatter, 
 LOL = ("player", "rank", "lp", "champion", "kda", "mastery", "time", "wins", "losses", "match", "kills", "deaths", "assists", "victim", "killer",
        "streak", "objective", "result")        # {lol.…}: see league.py
 LAST = ("follower", "sub", "gift", "raid", "bits_amount", "bits")      # {last.…}: see alerts.py
+GOAL = [("goal.1.now", "how far goal 1 is (of the page Goals; goal.2 is the 2nd, and so on)"), ("goal.1.target", "what goal 1 is at"),
+        ("goal.1.left", "how many goal 1 still needs"), ("goal.1.text", "the text of goal 1")]
 GIVEAWAY = ("prize", "word", "count", "who", "chances", "why", "seconds")       # {giveaway.…}: see giveaway.py
 HYPE = ("level", "percent", "time", "top", "people", "bits", "subs", "record_date", "record", "is_record")     # {hype.…}: see hype.py
-FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30}|last\.(?:%s)|lol\.(?:%s)|hype\.(?:%s)|giveaway\.(?:%s))\}" % ("|".join(
+FIELD = re.compile(r"\{random(?::([^{}\n]*))?\}|\{(%s|[1-9]|var\.\w{1,30}|last\.(?:%s)|lol\.(?:%s)|hype\.(?:%s)|giveaway\.(?:%s)|goal\.(?:\d{1,3}\.)?(?:now|target|left|text))\}" % ("|".join(
     re.escape(name) for name, _ in ALWAYS + VIEWER + REWARD + SOUND + OBS + ALERT + MODERATION + POLL + ADS[1:] + LIVE + FIRST), "|".join(LAST), "|".join(LOL), "|".join(HYPE), "|".join(GIVEAWAY)), re.I)
 ABOUT_THEM = ("{their_game}", "{their_link}")       # Twitch has to be asked for these
 
@@ -80,6 +82,9 @@ def fill(text, values):
             value = get(name) if get is not None else match[0]
         elif name.casefold().startswith("obs.muted."):
             get = values.get("obs.muted.*")
+            value = get(name) if get is not None else match[0]
+        elif re.match(r"goal\.\d", name, re.I):
+            get = values.get("goal.*")
             value = get(name) if get is not None else match[0]
         elif name.casefold().startswith("lol."):
             get = values.get("lol.*")

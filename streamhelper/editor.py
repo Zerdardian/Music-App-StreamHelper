@@ -19,7 +19,7 @@ from .textcard import TextCard
 from .alerts import LAST
 from .league import ABOUT as LEAGUE_WORDS
 from .ours import LEAGUE, MOST_VOLUME
-from .words import ALWAYS, MODERATION, OBS, VIEWER, var_name, var_words
+from .words import ALWAYS, GOAL, MODERATION, OBS, VIEWER, var_name, var_words
 from .modal import wait_over
 
 SIZE = (960, 700)
@@ -687,7 +687,7 @@ class Editor:
 
     @property
     def words(self):
-        return [*(VIEWER if self.VIEWER else ()), *ALWAYS, *self.more_words]
+        return [*(VIEWER if self.VIEWER else ()), *ALWAYS, *GOAL, *self.more_words]
 
     @property
     def more_words(self):
