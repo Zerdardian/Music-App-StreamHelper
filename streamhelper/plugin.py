@@ -122,6 +122,7 @@ DEFAULTS = {
     "live_at": 0,               # when we last knew that the channel was live (time.time())
     "alerts": {},               # see alerts.py
     "alert_rules": {},
+    "alert_boxes": [{"number": 1, "name": "Main"}],    # sources in OBS for the alerts (?box=2): an alert picks one, see alerts.py
     "last_alerts": {},          # {last.follower} and so on
     "events": [],               # what happened, see events.py
     "event_rules": {},

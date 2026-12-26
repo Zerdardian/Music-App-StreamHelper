@@ -3,6 +3,9 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.16.0** (2026-12-26)
+- Boxes for the alerts, as in Sound effects: more than one browser source in OBS (?box=2, or its name), each with its own
+  alerts. Alerts › Boxes: Copy link, Add a box, Rename and Remove; an alert picks its box in its window (Shows in). Box 1 is the
+  main one: an alert goes there while its own box isn't in a scene. Needs OBS overlay 1.13.0.
 - Gifted subs and the new looks of OBS overlay 1.13.0 (Gift box, Present rain, From → To, Confetti cannon): who gave and who
   got them go along. With Present rain (full screen) and “Name who got them”, the presents open with the names, and the alert
   stays a little longer to read them.

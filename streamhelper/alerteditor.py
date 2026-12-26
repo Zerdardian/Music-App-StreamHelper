@@ -84,6 +84,11 @@ class AlertEditor(Editor):
         self._head(left, "THE ALERT")
         self.look = Choice(self._row(left, "Looks like"), alerts.looks(), one["look"], 23)
         self.look.pack(side="right")
+        self.box = None
+        if len(alerts.boxes) > 1:           # (more than one source in OBS: the Alerts page, Boxes)
+            self.box = Choice(self._row(left, "Shows in"), {box["number"]: f"Box {box['number']} · {box['name']}" for box in alerts.boxes},
+                              one.get("box", 1), 23, unknown=lambda value: "Box 1 · Main")
+            self.box.pack(side="right")
         self.name = self._field(left, "Text", one["text"])
         self.knows_words(self.name)
         row = self._row(left, "Sound")
@@ -170,6 +175,8 @@ class AlertEditor(Editor):
                "try": {**self.item.get("try", {}), **self._try_values()}}
         if self.picture is not None:
             now["picture"] = self.picture.get()
+        if self.box is not None:
+            now["box"] = self.box.value
         if self.tick is not None:
             now[TICKS[self.kind][0]] = self.tick.get()
         if self.least is not None:

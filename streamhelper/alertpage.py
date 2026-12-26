@@ -2,7 +2,7 @@
 its window (alerteditor.py)."""
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, simpledialog, ttk
 
 from .alerts import KINDS, LEAST, LOL, OWN_KINDS
 from .editor import Choice
@@ -23,6 +23,8 @@ def what_more(one):
               }.get(kind, LOL[kind][1] if kind in LOL else "")]
     if kind in LEAST and one["least"] :
         parts.append(f"from {one['least']} {LEAST[kind]}")
+    if one.get("box", 1) != 1:
+        parts.append(f"in box {one['box']}")
     also = list(dict.fromkeys(ALSO.get(action["do"], "OBS") for action in one["do"]))
     if also:
         parts.append("then " + ", ".join(also))
@@ -44,6 +46,7 @@ class AlertsPage:
         self.sources = []               # (what gives the source, its link, Copy, Style…, seen or not)
         self._source_box(page, lambda: self.alerts.obs, "Add it in OBS as a Browser source (1920 × 1080). Apart from the alerts of Sound "
                          "effects: its own place, size, side and style.")
+        self._boxes_part(page)
 
         table = ttk.Frame(page)
         table.pack(fill="x", pady=(12, 0))
@@ -215,6 +218,105 @@ class AlertsPage:
         seen.grid(row=2, column=1, columnspan=3, sticky="w", pady=(2, 0))
         self.sources.append((source, link, copying, styling, seen))
 
+    # ------------------------------------------------------------ boxes: more than one source in OBS
+    def _boxes_part(self, page):
+        """Such as one for raids in the middle and one for follows in a corner: an alert picks its box in its window."""
+        c = self.colors
+        head = ttk.Frame(page)
+        head.pack(fill="x", pady=(12, 4))
+        ttk.Label(head, text="BOXES: ONE BROWSER SOURCE IN OBS EACH", style="Section.TLabel").pack(side="left")
+        self.box_open = tk.Label(head, bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 9))
+        self.box_open.pack(side="right")
+        table = self.box_table = ttk.Treeview(page, columns=("number", "name", "link"), show="headings", height=3, selectmode="browse")
+        for column, text, wide in (("number", "#", 34), ("name", "Name", 120), ("link", "Link for OBS", 380)):
+            table.heading(column, text=text, anchor="w")
+            table.column(column, width=wide, stretch=column == "link", anchor="w")
+        table.pack(fill="x")
+        table.bind("<<TreeviewSelect>>", lambda e: self._box_picked())
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=(8, 0))
+        self.box_buttons = {}
+        for key, text, command in (("copy", "Copy link", self._copy_box), ("add", "Add a box", self._add_box),
+                                   ("rename", "Rename…", self._rename_box), ("remove", "Remove", self._remove_box)):
+            button = self.box_buttons[key] = ttk.Button(row, text=text, takefocus=0, command=command)
+            button.pack(side="left", padx=(0, 8))
+        ttk.Label(page, style="Muted.TLabel", wraplength=WIDTH, justify="left",
+                  text="An alert picks its box in its window (click its name). Box 1 is the main one: an alert goes there when its own "
+                       "box isn't in a scene in OBS. The link may use the name too: ?box=raids. Each box shows its own alerts.").pack(anchor="w", pady=(6, 0))
+        self._boxes_shown = None
+        self._fill_boxes()
+
+    def _picked_box(self):
+        picked, boxes = self.box_table.selection(), self.alerts.boxes
+        number = int(picked[0]) if picked else 1
+        return next((box for box in boxes if box["number"] == number), boxes[0])
+
+    def _fill_boxes(self):
+        alerts, table = self.alerts, self.box_table
+        obs, boxes = alerts.obs, alerts.boxes
+        shown = (obs is not None, alerts.has_boxes, [(box["number"], box["name"]) for box in boxes])
+        if shown != self._boxes_shown:
+            self._boxes_shown = shown
+            picked = table.selection()
+            table.delete(*table.get_children())
+            for box in boxes:
+                link = obs.box_link(str(box["number"])) if alerts.has_boxes else "(needs OBS overlay 1.13.0 or newer)" if obs is not None else ""
+                table.insert("", "end", iid=str(box["number"]), values=(box["number"], box["name"], link))
+            table.selection_set(picked if picked and table.exists(picked[0]) else ("1",))
+            self._box_picked()
+        on = [str(box["number"]) for box in boxes if alerts.box_open(box["number"])]
+        self.box_open.configure(text=("● Open in OBS: " + ", ".join(on)) if on else "None open in OBS now" if obs is not None else "",
+                                fg=self.colors["ACCENT" if on else "MUTED"])
+
+    def _box_picked(self):
+        box, usable = self._picked_box(), self.alerts.has_boxes
+        self.box_buttons["copy"].state(["!disabled" if usable else "disabled"])
+        self.box_buttons["add"].state(["!disabled" if usable and len(self.alerts.boxes) < 9 else "disabled"])
+        for key in ("rename", "remove"):
+            self.box_buttons[key].state(["!disabled" if usable and (key == "rename" or box["number"] != 1) else "disabled"])
+
+    def _copy_box(self):
+        box, obs = self._picked_box(), self.alerts.obs
+        if obs is not None and self.alerts.has_boxes:
+            self.win.clipboard_clear()
+            self.win.clipboard_append(obs.box_link(str(box["number"])))
+            self.box_buttons["copy"].configure(text="Copied")
+            self.win.after(1500, lambda: self.box_buttons["copy"].winfo_exists() and self.box_buttons["copy"].configure(text="Copy link"))
+
+    def _ask_name(self, title, now=""):
+        name = simpledialog.askstring(title, "Its name (the link can use it too):", initialvalue=now, parent=self.win)
+        name = " ".join((name or "").split())[:24]
+        if name and any(box["name"].casefold() == name.casefold() and box["name"] != now for box in self.alerts.boxes):
+            messagebox.showinfo(title, f"There's a box called “{name}” already.", parent=self.win)
+            return ""
+        return name
+
+    def _keep_boxes(self, boxes):
+        self.alerts.change_boxes(boxes)
+        self._fill_boxes()
+        self.refresh()
+
+    def _add_box(self):
+        boxes = [dict(box) for box in self.alerts.boxes]
+        number = next(n for n in range(2, 100) if all(box["number"] != n for box in boxes))
+        name = self._ask_name("Add a box", f"Box {number}")
+        if name:
+            self._keep_boxes(boxes + [{"number": number, "name": name}])
+            self.box_table.selection_set((str(number),))
+
+    def _rename_box(self):
+        box = self._picked_box()
+        name = self._ask_name("Rename the box", box["name"])
+        if name:
+            self._keep_boxes([{**one, "name": name} if one["number"] == box["number"] else dict(one) for one in self.alerts.boxes])
+
+    def _remove_box(self):
+        box = self._picked_box()
+        if box["number"] == 1 or not messagebox.askyesno("Remove the box", f"Remove box {box['number']} · {box['name']}? Its alerts go to "
+                                                         "box 1, the main one.", parent=self.win):
+            return
+        self._keep_boxes([dict(one) for one in self.alerts.boxes if one["number"] != box["number"]])
+
     # ------------------------------------------------------------ now
     def refresh(self):
         alerts = self.alerts
@@ -262,6 +364,8 @@ class AlertsPage:
                 row["text"].insert(0, one["text"])
 
     def time_passed(self):
+        if hasattr(self, "box_table") and self.box_table.winfo_exists():
+            self._fill_boxes()
         effects = self.plugin.effects
         for source, _, _, _, seen in self.sources:
             obs = source()

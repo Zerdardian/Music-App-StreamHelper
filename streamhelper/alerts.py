@@ -237,6 +237,45 @@ class Alerts:
             return ""
         return "Twitch has to allow it first" if not all(can(scope) for scope in SCOPES.get(kind, ())) else ""
 
+    # ------------------------------------------------------------ boxes: more than one source in OBS (?box=2), as in Sound effects
+    @property
+    def boxes(self):
+        """[{"number", "name"}]: 1 is the main one, the source without ?box=."""
+        boxes = [box for box in self.plugin.settings.get("alert_boxes") or [] if isinstance(box, dict) and isinstance(box.get("number"), int)]
+        return boxes if any(box["number"] == 1 for box in boxes) else [{"number": 1, "name": "Main"}, *boxes]
+
+    @property
+    def has_boxes(self):
+        """Can the OBS overlay show more than one box? (An older one can't.)"""
+        return hasattr(self.obs, "box_link")
+
+    def change_boxes(self, boxes):
+        self.plugin.settings["alert_boxes"] = boxes
+        numbers = {box["number"] for box in self.boxes}
+        for one in self.all.values():
+            if one.get("box", 1) not in numbers:
+                one["box"] = 1
+        self.plugin.changed()
+        self.tell_boxes()
+
+    def tell_boxes(self):
+        """Their names to the OBS overlay, so that a link may say ?box=name too."""
+        obs = self.obs
+        if hasattr(obs, "name_boxes"):
+            obs.name_boxes({str(box["number"]): box["name"] for box in self.boxes})
+
+    def box_open(self, number):
+        """Is this box open in OBS now?"""
+        obs = self.obs
+        return obs is not None and (obs.box_watched(str(number)) if self.has_boxes else number == 1 and obs.watched)
+
+    def box_for(self, one):
+        """Where its alert shows: its own box while that's open in OBS, otherwise box 1 (the main one)."""
+        number = one.get("box", 1)
+        if number != 1 and self.has_boxes and any(box["number"] == number for box in self.boxes) and self.box_open(number):
+            return number
+        return 1
+
     # ------------------------------------------------------------ the other plugins
     @property
     def obs(self):
@@ -512,7 +551,11 @@ class Alerts:
         if obs is None:
             told("No alert: the plugin OBS overlay isn't on, or it's older than 1.6.0.")
         else:
-            if test and not obs.watched:
+            self.tell_boxes()
+            box = self.box_for(one)
+            if test and box != one.get("box", 1):
+                told(f"Box {one.get('box')} isn't open in OBS: the alert shows in box 1, the main one.")
+            if test and not self.box_open(box):
                 told("The alert isn't seen: its source (/events) isn't in the scene that's open in OBS.")
             look = one["look"] if one["look"] in obs.variations else "card"
             card = obs.base(look) == "spire" if hasattr(obs, "base") else look == "spire"
@@ -527,7 +570,7 @@ class Alerts:
                 shown += " To " + names_of(about["recipients"], about.get("number", 0)) + "."
             if opens:
                 seconds += math.ceil(min(NAMES, len(about["recipients"])) / 3)
-            extra = {}
+            extra = {"box": str(box)} if box != 1 else {}
             if kind == "gift" and "gift" in getattr(obs, "show_takes", lambda: ())():
                 extra["gift"] = {"from": about.get("user") or ANONYMOUS, "to": about.get("recipient") or "" if about.get("number", 1) <= 1 else "", "names": list(about.get("recipients") or ())[:NAMES],
                                  "number": about.get("number", 0), "open": opens}
