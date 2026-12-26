@@ -168,7 +168,7 @@ class StreamHelper:
         self.variables = Variables(self)
         self.event_log = Events(self)
         self.deck = Deck(self)
-        self._chat_dock = self._helper_dock = self._polls_dock = None
+        self._chat_dock = self._helper_dock = self._polls_dock = self._giveaway_dock = None
         self.alert_list = Alerts(self)
         self.standard = Standard(self)
         self.stream_commands, self.quotes = StreamCommands(self), Quotes(self)
@@ -602,11 +602,21 @@ class StreamHelper:
         return self._helper_dock
 
     def _dock(self, params):
-        """Who answers the remote control: a dock in OBS (dock=chat, helper or polls), or else the Stream Deck."""
+        """Who answers the remote control: a dock in OBS (dock=chat, helper, polls or giveaway), or else the Stream Deck."""
         dock = params.get("dock")
         if dock == "polls":
             return self.polls_dock
+        if dock == "giveaway":
+            return self.giveaway_dock
         return self.chat_dock if dock == "chat" else self.helper_dock if dock == "helper" else self.deck
+
+    @property
+    def giveaway_dock(self):
+        """The Giveaway dock in OBS (see giveawaydock.py): made when it first asks."""
+        if self._giveaway_dock is None:
+            from .giveawaydock import GiveawayDock
+            self._giveaway_dock = GiveawayDock(self)
+        return self._giveaway_dock
 
     @property
     def polls_dock(self):

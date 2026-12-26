@@ -5,7 +5,8 @@ alert source first) and has to answer in chat. One at a time. Its page is giveaw
 In the settings, "giveaway": {"rules": RULES, "texts": TEXTS, "now": the one that runs, or None, "past": [{"prize", "at", "winners"
 ([name]), "given"}]}. now: {"prize", "winners" (how many), "state" (STATES), "opened" (time.time()), "closes" (time.time(), 0: by
 hand), "people": {login: {"name", "id", "chances"}}, "won" ([login]), "tried" ([login]: drawn, didn't answer), "winner" (login, or ""),
-"until" (time.time() they have to answer by), "names" ({login: name} of those who won)}.
+"until" (time.time() they have to answer by), "names" ({login: name} of those who won), "rules" (what's different this time, see
+OWN_RULES: only for this one), "drawn" ({login: when they were drawn})}.
 """
 
 import random
@@ -39,6 +40,7 @@ WORDS = (("giveaway.prize", "what they can win"), ("giveaway.word", "the word to
          ("giveaway.who", "who can join"), ("giveaway.chances", "their chances, such as “2 chances”"),
          ("giveaway.why", "why they can't join"), ("giveaway.seconds", "seconds to answer"), ("user", "who it's about"))
 REMINDERS = {0: "Never", 2: "Every 2 minutes", 3: "Every 3 minutes", 5: "Every 5 minutes", 10: "Every 10 minutes"}
+OWN_RULES = ("who", "closes", "minutes", "people")       # what the Giveaway dock can change for one giveaway
 MOST_PAST = 100
 MOST_WINNERS = 5
 
@@ -73,6 +75,32 @@ class Giveaways:
         return self.data["now"]
 
     @property
+    def use(self):
+        """The rules of the one that runs: the standard ones, with what's different this time."""
+        own = (self.now or {}).get("rules") or {}
+        return {**self.rules, **{key: own[key] for key in OWN_RULES if key in own}}
+
+    @staticmethod
+    def own_rules(asked):
+        """What's different this time, from what the dock sends ({name: text}): (rules, what's wrong or "")."""
+        own = {}
+        if asked.get("who"):
+            if asked["who"] not in WHO:
+                return {}, "Who can join?"
+            own["who"] = asked["who"]
+        if asked.get("closes"):
+            if asked["closes"] not in CLOSES:
+                return {}, "When does joining close?"
+            own["closes"] = asked["closes"]
+        for key, low, high in (("minutes", 1, 180), ("people", 2, 10000)):
+            if asked.get(key):
+                try:
+                    own[key] = max(low, min(high, int(asked[key])))
+                except ValueError:
+                    return {}, "That isn't a number."
+        return own, ""
+
+    @property
     def past(self):
         return self.data["past"]
 
@@ -89,7 +117,7 @@ class Giveaways:
         self._changed()
 
     def _values(self, user="", **more):
-        now, rules = self.now or {}, self.rules
+        now, rules = self.now or {}, self.use
         people = (now.get("people") or {})
         values = {"user": user, "giveaway.prize": now.get("prize") or rules["prize"] or "a prize", "giveaway.word": rules["word"],
                   "giveaway.count": str(len(people)), "giveaway.who": WHO_WORD.get(rules["who"], "everyone"),
@@ -119,19 +147,20 @@ class Giveaways:
         return login == self.plugin.streamer.casefold() or login in never
 
     # ------------------------------------------------------------ the steps
-    def start(self, prize="", winners=None):
-        """Open a new one. Returns what's wrong, or ""."""
+    def start(self, prize="", winners=None, own=None):
+        """Open a new one; own: rules that are different this time (see own_rules). Returns what's wrong, or ""."""
         if self.now is not None:
             return "A giveaway is running already."
-        rules = self.rules
+        rules = {**self.rules, **(own or {})}
         prize = " ".join(str(prize or rules["prize"]).split())[:100]
         if not prize:
             return "Type what they can win first."
-        rules["prize"] = prize
+        self.rules["prize"] = prize
         winners = max(1, min(MOST_WINNERS, int(winners or rules["winners"])))
         closes = time.time() + rules["minutes"] * 60 if rules["closes"] == "minutes" else 0
         self.data["now"] = {"prize": prize, "winners": winners, "state": "open", "opened": time.time(), "closes": closes,
-                            "people": {}, "won": [], "tried": [], "winner": "", "until": 0, "names": {}, "reminded": time.time()}
+                            "people": {}, "won": [], "tried": [], "winner": "", "until": 0, "names": {}, "reminded": time.time(),
+                            "rules": dict(own or {}), "drawn": {}}
         self._say("start")
         obs = self._obs
         if obs is not None:
@@ -170,13 +199,9 @@ class Giveaways:
         login = random.choices(logins, weights=[max(1, left[one]["chances"]) for one in logins])[0]
         one = left[login]
         now["winner"] = login
+        now.setdefault("drawn", {})[login] = time.time()
         answer = int(self.rules["answer"])
-        obs = self._obs
-        if obs is not None:
-            names = [person["name"] for person in now["people"].values()] if self.rules["roll"] else []
-            random.shuffle(names)
-            obs.show("🏆 Winner", "{user} wins " + now["prize"] + (" · say something in chat!" if answer else ""), one["name"], "🏆",
-                     seconds=8, variation="card", kind="giveaway", roll=names[:30] + [one["name"]] if names else ())
+        self._show_winner(one["name"], answer)
         if answer:
             now["state"], now["until"] = "waiting", time.time() + answer
             self._say("won", one["name"])
@@ -185,6 +210,25 @@ class Giveaways:
             self._say("won_now", one["name"])
             self._won(login)
         self._tick()
+        return ""
+
+    def _show_winner(self, name, answer=0):
+        now, obs = self.now, self._obs
+        if obs is not None:
+            names = [person["name"] for person in now["people"].values()] if self.rules["roll"] else []
+            random.shuffle(names)
+            obs.show("🏆 Winner", "{user} wins " + now["prize"] + (" · say something in chat!" if answer else ""), name, "🏆",
+                     seconds=8, variation="card", kind="giveaway", roll=names[:30] + [name] if names else ())
+
+    def roll_again(self):
+        """The names roll by and the winner shows on stream once more (the one drawn now, or who won last)."""
+        now = self.now
+        login = now and (now["winner"] or (now["won"][-1] if now["won"] else ""))
+        if not login:
+            return "Nobody was drawn yet."
+        if self._obs is None:
+            return "Alerts on stream are off (Giveaways › Rules)." if not self.rules["alerts"] else "The alert source isn't there."
+        self._show_winner(now["people"].get(login, {}).get("name", now["names"].get(login, login)))
         return ""
 
     def draw_again(self):
@@ -285,7 +329,7 @@ class Giveaways:
             self.join(use.get("user", ""), use.get("user_id", ""), set(use.get("roles") or ()))
 
     def join(self, name, user_id="", roles=frozenset()):
-        now, rules = self.now, self.rules
+        now, rules = self.now, self.use
         login = str(name).casefold().lstrip("@")
         if now is None or now["state"] != "open" or not login or login in now["people"] or self._never(login):
             return
@@ -320,7 +364,7 @@ class Giveaways:
         self._say("cant", name, **{"giveaway.why": why})
 
     def _add(self, name, login, user_id, roles):
-        now, rules = self.now, self.rules
+        now, rules = self.now, self.use
         if now is None or now["state"] != "open" or login in now["people"]:
             return
         chances = 1
