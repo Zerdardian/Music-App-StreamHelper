@@ -146,6 +146,16 @@ def texts(item):
     return [text for action in every(item["do"]) if action["do"] == "say" for text in action["texts"]]
 
 
+TEXT_ONLY = ("say", "count", "set", "wait", "if", "switch", "var")
+
+
+def from_discord(kind, actions):
+    """May this kind of action run for a command used on Discord? Moderation and the chat never (their {user} is a Twitch name)."""
+    if kind.startswith(("mod_", "chat_", "poll_", "predict_")):
+        return False
+    return actions or kind in TEXT_ONLY
+
+
 def counts_itself(item):
     """Does {count} go up every time it's used? Only if nothing else changes it."""
     return not item["counter"] and not any(action["do"] in ("count", "set") for action in every(item["do"]))
@@ -192,6 +202,7 @@ class Run:
         self.mid = self.user_id = ""    # the message that started it, and who typed it (set by commands.py)
         self.in_chat = False            # is what they typed in the chat already, so Twitch let it through?
         self.shot = None                # the screenshot it took (see screenshots.py)
+        self.discord = None             # from Discord (the plugin Discord bot): None, "text" (only what's said) or "actions"
         self.trial = plugin.counters.read(item)     # the counter while testing
         twitch = plugin.twitch
         self.values = {
@@ -285,6 +296,8 @@ class Run:
             if self.plugin.settings["paused"] and not self.test and not self.paid:
                 self._settled()
                 return                          # (paused while it waited)
+            if self.discord is not None and not from_discord(action["do"], self.discord == "actions"):
+                continue
             if action["do"] == "wait":
                 self.api.after(int(action["seconds"] * 1000), lambda: self._go(actions, place + 1, then))
                 return
@@ -437,6 +450,9 @@ class Run:
         self._say_one(action, fill(self.plugin.pick(self.item["id"], action["texts"]), self.values))
 
     def _say_one(self, action, text):
+        if self.discord is not None:            # (used on Discord: the answer goes there, also without Twitch)
+            self.answer(text, action["way"])
+            return
         twitch = self.plugin.twitch
         if twitch is None or not twitch.connected():
             self.told(f"Not connected with Twitch. It would say: {text}")

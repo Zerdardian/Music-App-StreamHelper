@@ -12,6 +12,11 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - The live message through the bot: a role ping instead of @everyone (when chosen), a button “Ping me when live” that gives or
   takes that role, “Watch on Twitch”, and “Songs of this stream”. While live it changes every 5 minutes: the game, the title, how
   long it's been on and the song now. After the stream the button goes to the videos of the channel.
+- Your commands on Discord: a tick “Also on Discord, as a / command” in a command's editor (off by default). /deaths and !deaths
+  give the same answer and count the same counter, {user} is the Discord name, and the wait is shared. From Discord only the text
+  is sent, unless “Let Discord start the actions too” is ticked and the person has the role picked for it in the Discord bot;
+  moderation and chat actions never run from Discord. “Only me” commands stay on Twitch.
+- For /schedule, /goals and /commands of the Discord bot: the coming week, the goals that are on, and the link to the list.
 
 **1.18.0** (2026-12-27)
 - More in the patch notes, collected by themselves (each with its own tick in Settings › Patch notes):

@@ -931,7 +931,22 @@ class CommandEditor(Editor):
         self._head(left, "OR WHEN THEY SAY")
         self._keywords(left)
         self._shared(right, top=0)
+        self._on_discord(right)
         self._more(right)
+
+    def _on_discord(self, page):
+        """With the plugin Discord bot: this command as a / command in your Discord server too."""
+        item = self.item
+        self._head(page, "ON DISCORD")
+        self.discord = tk.BooleanVar(self.win, bool(item.get("discord")))
+        self.discord_actions = tk.BooleanVar(self.win, bool(item.get("discord_actions")))
+        ttk.Checkbutton(page, text="Also on Discord, as a / command", variable=self.discord, takefocus=0).pack(anchor="w")
+        ttk.Checkbutton(page, text="Let Discord start the actions too (sound, alert, OBS)", variable=self.discord_actions,
+                        takefocus=0).pack(anchor="w", pady=(2, 0))
+        ttk.Label(page, style="Muted.TLabel", wraplength=LEFT - 10, justify="left",
+                  text="With the plugin Discord bot: the same answer and counter, {user} is the Discord name, the wait is shared. "
+                       "Without the second tick only the text is sent; with it, only for the role chosen in Settings › Discord bot › "
+                       "Commands. Moderation and chat actions never run from Discord.").pack(anchor="w", pady=(2, 0))
 
     def _game_box(self, page, item):
         """Only while one of these games is on Twitch: type them, or choose the one that's on now or one of another command."""
@@ -948,7 +963,7 @@ class CommandEditor(Editor):
         name = word(self.name.get())
         game = ", ".join(one for one in (part.strip() for part in self.game.get().split(",")) if one and one.casefold() != ANY_GAME.casefold())
         return {"name": name, "also": [one for one in words(self.also.get()) if one != name], **self._said(), "who": self.who.value, "wait": self.wait.value,
-                "game": game[:200], **self._shared_now()}
+                "game": game[:200], **self._shared_now(), "discord": bool(self.discord.get()), "discord_actions": bool(self.discord_actions.get())}
 
     def _problem(self, now):
         chat = self.plugin.chat
