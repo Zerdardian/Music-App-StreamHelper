@@ -9,11 +9,11 @@ import os
 import re
 import time
 
-from . import secret, webhook
+from . import outlet, secret, webhook
 from .words import fill
 
 RULES = {"live": True, "mention": "everyone", "text": "{channel} is live! {title}\nPlaying {game}: {link}", "card": True, "end": "change",
-         "message": "", "content": "", "title": "", "game": "", "name": ""}
+         "message": "", "content": "", "title": "", "game": "", "name": "", "channel": "", "stream": ""}
 PICTURE = 256                   # pixels of the webhook's picture
 MENTIONS = {"": "Nobody", "everyone": "@everyone", "here": "@here"}
 ENDS = {"change": "Change it to “was live”", "new": "Post a new message", "leave": "Leave it as it is"}
@@ -24,6 +24,13 @@ PURPLE = 0x9B7FE0
 PREVIEW = "https://static-cdn.jtvnw.net/previews-ttv/live_user_{}-1280x720.jpg?t={}"
 LIVE = re.compile(r"\bis live\b", re.I)
 NOT_YET = "Paste the link of a Discord webhook first."
+UPDATE = 300                    # seconds between keeping the live message up to date (through the Discord bot)
+
+
+def lasted(seconds):
+    """“1 h 12 min”"""
+    minutes = max(0, int(seconds)) // 60
+    return f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
 
 
 def ended(text):
@@ -39,6 +46,7 @@ class Discord:
         self._link = None               # (read when it's needed)
         self._end = None                # the stream went off: when it's over (time.monotonic())
         self.problem = ""               # what went wrong the last time, or ""
+        self._update = None             # when the live message is kept up to date next (time.monotonic()), through the bot
 
     # ------------------------------------------------------------ the settings
     def rule(self, name):
@@ -103,23 +111,49 @@ class Discord:
                 "link": f"https://twitch.tv/{login}",
                 **{f"schedule.{key}": (lambda key=key: webhook.plain(self.plugin.schedule.word("schedule." + key))) for key in ("next", "when", "week", "back")}}, login
 
-    def body(self, title, game, live=True, mention=True):
-        """The message, as Discord takes it."""
+    def body(self, title, game, live=True, mention=True, bot=None):
+        """The message, as Discord takes it. bot: the Discord bot's outbox, when it goes through the bot: then its role is pinged
+        (if chosen), there are buttons, and while live it says how long and what plays."""
         values, login = self.values(title, game)
         text = fill(self.rule("text"), values).strip()
         if not live:
             text = ended(text)
         call = MENTIONS.get(self.rule("mention"), "") if mention and live else ""
-        body = {"content": (call + " " + text if call else text)[:webhook.LONGEST], "allowed_mentions": {"parse": ["everyone"] if call else []}}
+        allowed = {"parse": ["everyone"] if call else []}
+        options = bot.live_options() if bot is not None else {}
+        if call and options.get("role") and options.get("ping_role"):
+            call, allowed = f"<@&{options['role']}>", {"parse": [], "roles": [options["role"]]}
+        body = {"content": (call + " " + text if call else text)[:webhook.LONGEST], "allowed_mentions": allowed}
         if self.rule("card"):
             card = {"title": values["title"][:256], "url": values["link"], "description": values["game"][:300], "color": PURPLE}
             if live:
                 card["image"] = {"url": PREVIEW.format(login, int(time.time()))}
+            if bot is not None and live and options.get("update"):
+                began = (getattr(self.plugin.twitch, "stream", None) or {}).get("began") or 0
+                lines = [f"🎮 {values['game']}" + (f" · ⏱ live for {lasted(time.time() - began)}" if began else "")]
+                if options.get("song"):
+                    song = self.api.current_song()
+                    if song is not None and song.get("playing"):
+                        lines.append(f"🎵 Now: **{webhook.plain(song['title'])}**" + (f" – {webhook.plain(song['artist'])}" if song.get("artist") else ""))
+                card["description"] = "\n".join(lines)[:600]
+                card["footer"] = {"text": "changed every 5 minutes while live"}
             body["embeds"] = [card]
+        if bot is not None:
+            buttons = [{"type": 2, "style": 5, "label": "Watch on Twitch" if live else "Watch it on Twitch",
+                        "url": values["link"] if live else values["link"] + "/videos"}]
+            if live and options.get("role") and options.get("button"):
+                buttons.append({"type": 2, "style": 1, "label": "Ping me when live", "emoji": {"name": "🔔"}, "custom_id": "live:role"})
+            if not live and self.rule("stream"):
+                buttons.append({"type": 2, "style": 2, "label": "Songs of this stream", "custom_id": "songs:" + self.rule("stream")})
+            body["components"] = [{"type": 1, "components": buttons}]
         return body
 
-    def _send(self, work, done=lambda answer: None, told=lambda problem: None):
-        link = self.link
+    def where(self, kind="live"):
+        """The webhook's link, or the bot's channel (see outlet.py)."""
+        return outlet.target(self.plugin, kind, self.link)
+
+    def _send(self, work, done=lambda answer: None, told=lambda problem: None, kind="live", link=None):
+        link = self.where(kind) if link is None else link
         if not link:
             told(NOT_YET)
             return
@@ -146,25 +180,42 @@ class Discord:
     def stream_started(self):
         """(A new stream, not one that started again after a short drop.)"""
         self._end = None
-        if not self.rule("live") or not self.link:
+        if not self.rule("live") or not self.where():
             return
 
         def about(title, game):
-            body = self.body(title, game)
+            where = self.where()
+            bot = where.outbox if outlet.via_bot(where) else None
+            stream = self.plugin.stream_log.current if hasattr(self.plugin, "stream_log") else None
+            self.plugin.settings["discord"]["stream"] = stream["id"] if stream else ""
+            body = self.body(title, game, bot=bot)
 
-            def posted(message):
-                for key, value in (("message", message), ("content", body["content"]), ("title", title), ("game", game)):
+            def posted(answer):
+                for key, value in (("message", str(answer.get("id") or "")), ("content", body["content"]), ("title", title), ("game", game),
+                                   ("channel", str(answer.get("channel_id") or where.channel) if bot is not None else "")):
                     self.plugin.settings["discord"][key] = value
                 self.plugin.changed()
-            self._send(lambda link: webhook.post(link, body), posted)
+                self._update = time.monotonic() + UPDATE if bot is not None and bot.live_options().get("update") else None
+            self._send(lambda link: outlet.answer(link, body), posted, link=where)
         self._about(about)
 
     def stream_ended(self):
         """(It went off: if it stays off a while, it's over.)"""
         self._end = time.monotonic() + DROP
 
+    def _where_posted(self):
+        """Where the live message is: through the bot (its channel) or the webhook."""
+        channel = self.rule("channel")
+        if channel:
+            outbox = outlet.bot(self.plugin)
+            return outlet.Target(outbox, channel, self.link) if outbox is not None else ""
+        return self.link
+
     def look(self):
         """(Every second.)"""
+        if self._update is not None and time.monotonic() >= self._update:
+            self._update = None
+            self._keep_up()
         if self._end is None:
             return
         if self.plugin.live:
@@ -173,29 +224,51 @@ class Discord:
             self._end = None
             self._over()
 
+    def _keep_up(self):
+        """(Through the bot, every 5 minutes while live.) The game, the title, how long, and the song now."""
+        where, message = self._where_posted(), self.rule("message")
+        if not self.plugin.live or not outlet.via_bot(where) or not message:
+            return
+        options = where.outbox.live_options()
+        if not options.get("update"):
+            return
+
+        def about(title, game):
+            body = self.body(title or self.rule("title"), game or self.rule("game"), bot=where.outbox, mention=False)
+            body["content"] = self.rule("content")
+            body.pop("allowed_mentions", None)
+            self._send(lambda link: outlet.edit(link, message, body), link=where)
+            self._update = time.monotonic() + UPDATE
+        self._about(about)
+
     def _over(self):
+        self._update = None
         end, message = self.rule("end"), self.rule("message")
         if end == "leave" or not self.rule("live"):
             return
         title, game = self.rule("title"), self.rule("game")
-        body = self.body(title, game, live=False)
+        where = self._where_posted() if end == "change" else self.where()
+        bot = where.outbox if outlet.via_bot(where) else None
+        body = self.body(title, game, live=False, bot=bot)
         if end == "change" and message:
-            self._send(lambda link: webhook.edit(link, message, body))
+            self._send(lambda link: outlet.edit(link, message, body), link=where)
         elif end == "new":
-            self._send(lambda link: webhook.post(link, body))
+            self._send(lambda link: outlet.post(link, body), link=where)
 
     # ------------------------------------------------------------ by hand
     def test(self, told):
         """A message as it would be, without calling anybody."""
         def about(title, game):
-            body = self.body(title, game, mention=False)
+            where = self.where()
+            body = self.body(title, game, mention=False, bot=where.outbox if outlet.via_bot(where) else None)
             body["content"] = "(A test of Stream helper) " + body["content"]
-            self._send(lambda link: webhook.post(link, body), told=lambda problem: told(problem or "Sent! Look in your channel on Discord."))
+            self._send(lambda link: outlet.post(link, body), told=lambda problem: told(problem or "Sent! Look in your channel on Discord."), link=where)
         self._about(about)
 
     def act(self, action, run):
         """The action "Post to Discord"."""
-        if not self.link:
+        where = self.where("action")
+        if not where:
             run.told("Not posted: paste the link of a Discord webhook first, in Settings › Discord.")
             return
         values = {**run.values, **{key: (lambda v=value: webhook.plain(v() if callable(v) else v)) for key, value in run.values.items()
@@ -203,7 +276,7 @@ class Discord:
         text = fill(action["text"], values).strip()[:webhook.LONGEST]
         if not text:
             return
-        self._send(lambda link: webhook.post(link, {"content": text, "allowed_mentions": {"parse": []}}))
+        self._send(lambda link: outlet.post(link, {"content": text, "allowed_mentions": {"parse": []}}), link=where)
         run.told(f"Posted on Discord: {text}")
 
 

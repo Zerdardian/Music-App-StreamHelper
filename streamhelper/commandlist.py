@@ -17,7 +17,7 @@ import os
 import re
 import types
 
-from . import secret, webhook
+from . import outlet, secret, webhook
 from .actions import texts
 from .commands import games
 
@@ -116,6 +116,10 @@ class CommandList:
         message = self.posted().get("link", "")
         return {"link": self.rule("invite") or message, "message": message}
 
+    def where(self, part=LIST):
+        """The webhook, or the Discord bot's channel for the list (the list for mods stays on its own webhook: it's for mods only)."""
+        return outlet.target(self.plugin, "commandlist", self.link(part)) if part == LIST else self.link(part)
+
     def link(self, part=LIST):
         """The webhook that the list is posted with."""
         if part == MODS:
@@ -206,7 +210,7 @@ class CommandList:
 
     def post(self, told, again=False, part=LIST):
         """Post the list, or change the one that's there. again: post a new one (the old one stays). told(problem or "")."""
-        link = self.link(part)
+        link = self.where(part)
         if not link:
             told("There's no webhook yet." if part == LIST else "The list for mods has no webhook yet.")
             return
@@ -240,12 +244,12 @@ class CommandList:
     def _send(link, bodies, before, title):
         """(In the background.) Change the messages that are there, post the ones that are new, take away those left over."""
         thread, ids = before.get("thread", ""), list(before.get("messages", []))
-        there = webhook.in_thread(link, thread) if thread else link
+        there = outlet.in_thread(link, thread) if thread else link
         kept, first = [], None
         for n, body in enumerate(bodies):
             if n < len(ids):
                 try:
-                    webhook.edit(there, ids[n], body)
+                    outlet.edit(there, ids[n], body)
                     kept.append(ids[n])
                     continue
                 except OSError as exc:
@@ -257,24 +261,24 @@ class CommandList:
                         return CommandList._send(link, bodies, {}, title)
                     ids = ids[:n]
             if thread:
-                answer = webhook.answer(there, body)
+                answer = outlet.answer(there, body)
             else:
                 try:
-                    answer = webhook.answer(link, body)
+                    answer = outlet.answer(link, body)
                 except webhook.Forum:
-                    answer = webhook.answer(link, {**body, "thread_name": title[:100]})
+                    answer = outlet.answer(link, {**body, "thread_name": title[:100]})
                     thread = str(answer.get("channel_id") or "")
-                    there = webhook.in_thread(link, thread)
+                    there = outlet.in_thread(link, thread)
             kept.append(str(answer.get("id") or ""))
             first = first or answer
         for gone in ids[len(bodies):]:
             try:
-                webhook.remove(there, gone)
+                outlet.remove(there, gone)
             except OSError:
                 pass
         link_to = before.get("link", "")
         if first is not None and not link_to:
-            guild = str(webhook.about(link).get("guild_id") or "")
+            guild = str(outlet.about(link).get("guild_id") or "")
             channel = str(first.get("channel_id") or thread)
             link_to = f"https://discord.com/channels/{guild}/{channel}/{kept[0]}" if guild and channel else ""
         return {"messages": kept, "thread": thread, "link": link_to}
@@ -284,7 +288,7 @@ class CommandList:
         if not self.rule("auto"):
             return
         for part in self.parts():
-            if part not in self._busy and self.link(part) and self.changed_since(part) and not self.failed(part):
+            if part not in self._busy and self.where(part) and self.changed_since(part) and not self.failed(part):
                 self._post_by_itself(part)
 
     def _post_by_itself(self, part):

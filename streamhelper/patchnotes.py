@@ -33,7 +33,7 @@ import time
 import urllib.request
 from datetime import datetime
 
-from . import secret, webhook
+from . import outlet, secret, webhook
 from .actions import texts
 
 PARTS = {"emotes": ("emotes_twitch", "emotes_7tv", "emotes_bttv", "emotes_ffz"), "goals": ("goals",), "schedule": ("schedule",),
@@ -921,12 +921,12 @@ class PatchNotes:
         thread = ""
         for body, files in messages:
             if thread:
-                webhook.post(webhook.in_thread(link, thread), body, files)
+                outlet.post(outlet.in_thread(link, thread), body, files)
                 continue
             try:
-                webhook.post(link, body, files)
+                outlet.post(link, body, files)
             except webhook.Forum:
-                answer = webhook.answer(link, {**body, "thread_name": name[:100]}, files)
+                answer = outlet.answer(link, {**body, "thread_name": name[:100]}, files)
                 thread = str(answer.get("channel_id") or answer.get("id") or "")
                 if not thread:
                     break
@@ -934,7 +934,7 @@ class PatchNotes:
 
     def post(self, told):
         """Post the list, then start a new one. told(problem or "", posted count)."""
-        link, now = self.link, self.now()
+        link, now = outlet.target(self.plugin, "patchnotes", self.link), self.now()
         layout = self.layout(now)
         count = self.count(layout)
         if not link:
@@ -969,7 +969,7 @@ class PatchNotes:
                                    lambda pictures, error: done(layout, self.messages(layout, pictures or {})))
 
     def test(self, told):
-        link = self.link
+        link = outlet.target(self.plugin, "patchnotes", self.link)
         if not link:
             told(NOT_YET)
             return

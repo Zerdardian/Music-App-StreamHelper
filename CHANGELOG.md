@@ -2,6 +2,17 @@
 
 What's new in the Stream helper plugin for Music Player, newest first.
 
+**1.19.0** (2026-12-27)
+- With the new plugin “Discord bot” (1.0.0) on and connected, Stream helper's messages to Discord go through your own bot, each
+  kind to the channel chosen in Settings › Discord bot › Messages: the live message, the patch notes, the schedule, the list of
+  commands, the clips, the screenshots and the action “Post to Discord” (the moderator log stays on its webhook unless you choose
+  otherwise; the list for mods always does). A kind without a channel, or with “Webhook”, goes as before. Without that plugin,
+  or with it off, nothing changes: the webhooks work as always.
+- When the bot can't send (offline, no right in that channel), the webhook is used instead, if there is one (a tick there).
+- The live message through the bot: a role ping instead of @everyone (when chosen), a button “Ping me when live” that gives or
+  takes that role, “Watch on Twitch”, and “Songs of this stream”. While live it changes every 5 minutes: the game, the title, how
+  long it's been on and the song now. After the stream the button goes to the videos of the channel.
+
 **1.18.0** (2026-12-27)
 - More in the patch notes, collected by themselves (each with its own tick in Settings › Patch notes):
   - 😺 Emotes: your channel's own, compared with the last post: new, gone and renamed. Twitch's own for subs (with their tier),

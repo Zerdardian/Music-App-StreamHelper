@@ -12,7 +12,7 @@ import os
 import random
 import time
 
-from . import webhook
+from . import outlet, webhook
 
 RULES = {"keep": 500, "folder": "", "slides": True, "slide_seconds": 6, "slides_end": False}
 KEEPS = {100: "The last 100", 500: "The last 500", 1000: "The last 1000", 0: "All of them"}
@@ -197,7 +197,7 @@ class Screenshots:
     def post(self, one, text, told=lambda problem: None):
         """On Discord, with the webhook of Settings › Discord."""
         discord = self.plugin.discord
-        if not discord.link:
+        if not discord.where("screenshots"):
             told("Paste the link of a Discord webhook first, in Settings › Discord.")
             return
         path, text = self.path(one), webhook.plain(text)[:webhook.LONGEST]
@@ -207,15 +207,15 @@ class Screenshots:
                 data = file.read()
             body = {"content": text, "allowed_mentions": {"parse": []}}
             try:
-                return webhook.post_file(link, body, "screenshot.png", data)
+                return outlet.post_file(link, body, "screenshot.png", data)
             except webhook.Forum:
-                return webhook.post_file(link, {**body, "thread_name": (text or "Screenshot")[:90]}, "screenshot.png", data)
+                return outlet.post_file(link, {**body, "thread_name": (text or "Screenshot")[:90]}, "screenshot.png", data)
 
         def posted(answer):
             one["discord"] = True
             self._save()
             self._show()
-        discord._send(work, posted, told)
+        discord._send(work, posted, told, kind="screenshots")
 
     def words(self, one):
         """{shot.number}, {shot.who}: of this one."""

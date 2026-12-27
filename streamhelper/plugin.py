@@ -680,6 +680,8 @@ def activate(api):
         api.after(wait, _plugin.patch_notes.check)
     api.share("rising", _plugin.rewards_list.rising)
     api.share("rewards_changed", _plugin.others_changed)
+    from .for_discord import ForDiscord
+    api.share("for_discord", ForDiscord(_plugin))      # (for the plugin “Discord bot”)
     api.add_remote(read=_plugin.remote_read, act=_plugin.remote_act, state=_plugin.remote_state)
     if hasattr(api, "add_secret"):      # (confidential: never in a backup; after restoring, the player asks to fill them in again)
         from .tabs import PARTS

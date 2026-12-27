@@ -13,7 +13,7 @@ import time
 import types
 from datetime import datetime, timezone
 
-from . import secret, webhook
+from . import outlet, secret, webhook
 
 RULES = {"on": False, "hook": "own", "commands": True, "stream": True, "ours": True, "twitch": True, "practice": False, "thread": {}}
 THREAD = "Moderator log"           # (the name of its post, in a forum channel)
@@ -114,6 +114,10 @@ class ModLog:
     def same_look(self, told):
         """Put the name and picture of the live message (Settings › Discord) on its webhook too."""
         self.plugin.schedule.same_look.__func__(types.SimpleNamespace(plugin=self.plugin, api=self.api, own_link=self.link()), told)
+
+    def where(self):
+        """Its webhook, or the Discord bot's channel for it (a webhook by default: the log is for mods)."""
+        return outlet.target(self.plugin, "modlog", self.link())
 
     def link(self):
         return self.plugin.command_list.mods_link if self.rule("hook") == "mods" else self.own_link
@@ -267,7 +271,7 @@ class ModLog:
         self.send()
 
     def send(self, told=None):
-        link = self.link()
+        link = self.where()
         if self._sending or not self.waiting or not link:
             if told is not None:
                 told("" if self.waiting or not link else "Nothing to send.")
@@ -295,14 +299,14 @@ class ModLog:
         def work():
             if thread:
                 try:
-                    return webhook.answer(webhook.in_thread(link, thread), body), thread
+                    return outlet.answer(outlet.in_thread(link, thread), body), thread
                 except OSError as exc:
                     if not any(code in str(exc) for code in ("(10003)", "isn't there any more")):
                         raise
             try:
-                return webhook.answer(link, body), ""
+                return outlet.answer(link, body), ""
             except webhook.Forum:
-                answer = webhook.answer(link, {**body, "thread_name": THREAD})
+                answer = outlet.answer(link, {**body, "thread_name": THREAD})
                 return answer, str(answer.get("channel_id") or "")
 
         def done(answer, error):
@@ -318,10 +322,10 @@ class ModLog:
         return hashlib.sha1(link.encode()).hexdigest()[:12]
 
     def try_it(self, told):
-        if not self.link():
+        if not self.where():
             told("Paste the link of a webhook first." if self.rule("hook") == "own" else
                  "The list for mods has no webhook yet (Commands › On Discord).")
             return
         card = {"title": "🧪 The moderator log works", "description": "From now on, what's chosen in Moderation › Log on Discord shows up here.",
                 "color": GREEN, "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"), "footer": {"text": "Stream helper"}}
-        self._post(self.link(), [card], lambda answer, error: told(f"Not sent: {error}" if error else "Sent: look in Discord."))
+        self._post(self.where(), [card], lambda answer, error: told(f"Not sent: {error}" if error else "Sent: look in Discord."))

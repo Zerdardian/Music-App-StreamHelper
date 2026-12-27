@@ -6,7 +6,7 @@ import re
 import time
 from datetime import datetime
 
-from . import webhook
+from . import outlet, webhook
 from .actions import ALERT_SECONDS
 from .ours import MOST_VOLUME
 from .words import uptime
@@ -169,7 +169,8 @@ class StreamCommands:
     def to_webhook(self, values, user_id="", kept=None, told=lambda problem: None):
         """user_id: of values["user"]. kept: {"link", "text", "name", "picture"}, None: as it was saved."""
         kept = kept or self.plugin.ours.setting("clip", "webhook") or {}
-        if not kept.get("link"):
+        where = outlet.target(self.plugin, "clips", kept.get("link"))
+        if not where:
             return
         fill = self.plugin.ours._fill
         values = {"song": "", **values}
@@ -185,7 +186,7 @@ class StreamCommands:
 
         def send(viewer, problem):              # (without a picture if Twitch doesn't answer)
             picture = viewer["picture"] if viewer else ""
-            self.api.run_in_background(lambda: webhook.send(kept["link"], text, values, name, picture), done)
+            self.api.run_in_background(lambda: outlet.send(where, text, values, name, picture), done)
         if kept.get("picture", True) and self.plugin.twitch is not None:
             self.channel.viewer(values["user"], send, user_id=user_id)
         else:

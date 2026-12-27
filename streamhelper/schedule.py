@@ -12,7 +12,7 @@ import winreg
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 
-from . import secret, webhook
+from . import outlet, secret, webhook
 
 SCHEDULE = "channel:manage:schedule"
 AGAIN = 15 * 60                 # seconds between reading it from Twitch
@@ -302,7 +302,7 @@ class Schedule:
 
     # ------------------------------------------------------------ the week on Discord
     def _post_if_due(self):
-        if not self.rule("post") or not self.link():
+        if not self.rule("post") or not outlet.target(self.plugin, "schedule", self.link()):
             return
         now = datetime.now()
         week = f"{now.isocalendar()[0]}-{now.isocalendar()[1]}"
@@ -316,13 +316,15 @@ class Schedule:
         self.read(lambda: self.post(lambda problem: self.api.log(f"the week on Discord: {problem or 'posted'}")))
 
     def post(self, told):
-        """Post the week now. told(problem or "")."""
-        link = self.link()
+        """Post the week now (through the Discord bot when it has a channel for it). told(problem or "")."""
+        link = outlet.target(self.plugin, "schedule", self.link())
         if not link:
             told("There's no webhook yet.")
             return
         body = self.week_post()
-        self.api.run_in_background(lambda: webhook.post(link, body), lambda answer, error: told(str(error) if error else ""))
+        if outlet.via_bot(link) and outlet.is_forum(link):
+            body = {**body, "thread_name": "📅 The week"}
+        self.api.run_in_background(lambda: outlet.post(link, body), lambda answer, error: told(str(error) if error else ""))
 
     def same_look(self, told):
         """Put the name and picture of the live message (Settings › Discord) on the own webhook too."""
