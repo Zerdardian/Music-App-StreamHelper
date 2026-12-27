@@ -104,7 +104,17 @@ class PatchNotesPage:
 
         below = ttk.Frame(page)
         below.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(16, 0))
+        self.plan_box = tk.Frame(below, bg="#2a3550", highlightthickness=1, highlightbackground=c["ACCENT"], padx=10, pady=6)
+        self.plan_line = tk.Label(self.plan_box, bg="#2a3550", fg=c["FG"], font=("Segoe UI Semibold", 10), anchor="w", justify="left")
+        self.plan_line.grid(row=0, column=0, sticky="w")
+        self.plan_more = tk.Label(self.plan_box, bg="#2a3550", fg=c["MUTED"], font=("Segoe UI", 9), anchor="w", justify="left", wraplength=HALF * 2 - 160)
+        self.plan_more.grid(row=1, column=0, sticky="w")
+        self.plan_box.columnconfigure(0, weight=1)
+        ttk.Button(self.plan_box, text="Change…", takefocus=0, command=self._post_later).grid(row=0, column=1, rowspan=2, padx=(8, 0))
+        ttk.Button(self.plan_box, text="Don't post", takefocus=0, command=self._drop_plan).grid(row=0, column=2, rowspan=2, padx=(8, 0))
+        self._plan_shown = None
         head = ttk.Frame(below)
+        self._below_head = head
         head.pack(fill="x")
         ttk.Label(head, text="WAITING TO BE POSTED", style="Section.TLabel").pack(side="left")
         self.since = ttk.Label(head, style="Muted.TLabel")
@@ -141,6 +151,7 @@ class PatchNotesPage:
         self.post_button = ttk.Button(row, text="Post patch notes", style="Accent.TButton", takefocus=0, command=self._post)
         self.post_button.pack(side="left")
         ttk.Button(row, text="Preview…", takefocus=0, command=self._preview).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="Post later…", takefocus=0, command=self._post_later).pack(side="left", padx=(8, 0))
         for text, command in (("＋ A line of my own", self._add_own), ("＋ A section", self._add_section),
                               ("Back to the standard order", self._standard), ("Clear the list", self._clear)):
             ttk.Button(row, text=text, takefocus=0, command=command).pack(side="left", padx=(8, 0))
@@ -174,6 +185,7 @@ class PatchNotesPage:
 
     def refresh(self, quiet=False):
         self.where.refresh()
+        self.show_plan()
         notes = self.notes.saved
         layout = self.notes.layout()
         now = (repr(layout), notes["since"])
@@ -542,6 +554,42 @@ class PatchNotesPage:
                 self._show_once()
                 self.refresh()
         self.notes.post(told)
+
+    # ------------------------------------------------------------ post later (220)
+    def show_plan(self):
+        """The planned post above the list, or nothing."""
+        self.notes.told = self._plan_told
+        shown = self.notes.plan_text()
+        if shown == self._plan_shown or not self.plan_box.winfo_exists():
+            return
+        self._plan_shown = shown
+        if shown is None:
+            self.plan_box.pack_forget()
+            return
+        line, more, problem = shown
+        color, edge = ("#3a2228", "#e05a5a") if problem else ("#2a3550", self.colors["ACCENT"])
+        self.plan_box.configure(bg=color, highlightbackground=edge)
+        self.plan_line.configure(text=line, bg=color, fg="#ff8a8a" if problem else self.colors["FG"])
+        self.plan_more.configure(text=more, bg=color)
+        self.plan_box.pack(fill="x", pady=(0, 10), before=self._below_head)
+
+    def _plan_told(self, said, problem):
+        if self.posted.winfo_exists():
+            self.posted.configure(text=said)
+            self.refresh()
+
+    def _post_later(self):
+        if not self._ready():
+            return
+        from .patchnoteslater import PlanWindow
+        PlanWindow(self)
+
+    def _drop_plan(self):
+        plan = self.notes.plan()
+        if plan and messagebox.askyesno("Post later", f"Don't post the patch notes planned for {self.notes.when_text(plan['at'])}?"
+                                        + ("\n\nThe weekly plan stops too." if plan["weekly"] else ""), parent=self.win):
+            self.notes.drop_plan()
+            self.show_plan()
 
     def _open_posted(self):
         from .patchnotesposted import PostedWindow

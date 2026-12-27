@@ -3,6 +3,14 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.19.0** (2026-12-27)
+- Patch notes: post later. “Post later…” next to Preview… plans the post for a day and a time (up to 4 weeks ahead), such as
+  just before the stream: with what's new by then (new lines are added up to the minute it posts), or only what's in the list
+  now (what comes after stays for the next post). When the player isn't running then, it posts as soon as it starts (up to 12
+  hours late) or asks first. “Every week” posts at the same day and time each week, only when there's something new. The plan
+  shows above the list with Change… and Don't post; Post still posts right away (and a plan for once is gone then). It posts
+  what Post would post at that moment: the title, intro, sign-off, ping and picture as they are set then. When it's posted,
+  a note in the player; nothing new, nothing posted (and it says so); when it can't post, it tries 3 times over 15 minutes,
+  then the plan stays with a red ⚠ and why.
 - Patch notes: an intro and a sign-off. The intro is a few words above the cards, in the same message as the ping; the sign-off
   goes at the end of the last card, so it's always under everything. Both have a standard (Settings › Patch notes › The message)
   and a “this time” one next to this time's title, which goes back to the standard after posting. {words} work in both:

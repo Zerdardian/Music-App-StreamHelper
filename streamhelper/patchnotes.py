@@ -14,7 +14,8 @@ own ([{"id", "text"}]), notes, sections, made (ids given out), title (the standa
 standard: back to that after posting), ping (one of PING), role (its id, for "role"), collect ({group: True/False}), last ({"at", "count",
 "thread"} of the last post), name (put on the webhook), picture (on the first card: one of PICTURES), preview (Post opens the preview
 first), intro and outro (the standard intro above the cards and sign-off under them, with {words}: see WORDS) and intro_once and
-outro_once (this time's: "" for the standard, back to that after posting, like the title).
+outro_once (this time's: "" for the standard, back to that after posting, like the title), plan (a planned post, or None: see
+plan_post()).
 The picture put on the webhook is kept as patchnotes_picture.png, only to show it; the user's own picture for the first card as
 patchnotes_banner.png.
 
@@ -63,6 +64,11 @@ WORDS = [("date", "the day it's posted, such as “27 Dec”"), ("channel", "you
          ("goal.1.now", "how far goal 1 is"), ("goal.1.target", "what goal 1 is at"), ("goal.1.text", "the text of goal 1"),
          ("quote", "one of your quotes"), ("random", "1 to 100, or {random:1-6}, {random:yes|no}")]      # in the intro and the sign-off
 TEXTS = {"intro": 1500, "outro": 1000}  # characters: the intro shares the first message with the ping (Discord takes 2000)
+LATE = 12 * 3600                # seconds a planned post may still go late, when the player wasn't running at its time
+GRACE = 180                     # seconds late that still count as on time (not "the player wasn't running")
+TRIES, TRY_AGAIN = 3, 300       # a planned post that can't go: tried this often, so many seconds apart
+AWAKE = 40                      # seconds after starting before a planned post goes (Sound effects and Twitch are there by then)
+WEEK = 7 * 86400
 MARKS = re.compile(r"([\\*_~`|])")
 CHANNEL = re.compile(r"(<#\d+>)")      # a link to a channel: Discord shows it as #name, and nobody is called
 
@@ -173,13 +179,16 @@ class PatchNotes:
         self.problem = ""
         self._twitch_emotes = None      # the channel's own emotes ([…] as channel.emotes() of Twitch gives them), once Twitch told
         self._emotes_asked = -1e9       # (time.monotonic())
+        self._born = time.monotonic()
+        self._planned_going = False     # a planned post is being sent
+        self.told = None                # told(text, problem?) of the page, while it's shown: a planned post went or didn't
 
     @property
     def saved(self):
         notes = self.plugin.settings.setdefault("patch_notes", {})
         for key, value in (("base", {}), ("since", 0), ("edits", {}), ("own", []), ("notes", {}), ("sections", []), ("title", TITLE), ("once", ""), ("ping", ""), ("role", ""),
                            ("collect", {}), ("last", {}), ("picture", ""), ("preview", True), ("posted", []),
-                           ("intro", ""), ("outro", ""), ("intro_once", ""), ("outro_once", "")):
+                           ("intro", ""), ("outro", ""), ("intro_once", ""), ("outro_once", ""), ("plan", None)):
             notes.setdefault(key, value)
         for group in PARTS:
             notes["collect"].setdefault(group, True)
@@ -1001,10 +1010,15 @@ class PatchNotes:
             ids.append(str(answer.get("id") or ""))
         return {"thread": thread, "ids": [i for i in ids if i], "channel": channel}
 
-    def post(self, told):
-        """Post the list, then start a new one. told(problem or "", posted count)."""
-        link, now = outlet.target(self.plugin, "patchnotes", self.link), self.now()
-        layout = self.layout(now)
+    def post(self, told, plan=None):
+        """Post the list, then start a new one. told(problem or "", posted count). plan: when it's the planned post (see plan_post());
+        with "what" "now" it posts what was in the list when it was planned, and what came after stays in the list."""
+        link = outlet.target(self.plugin, "patchnotes", self.link)
+        if plan is not None and plan.get("what") == "now" and plan.get("layout") is not None:
+            now, layout = plan["now"], plan["layout"]
+        else:
+            now = self.now()
+            layout = self.layout(now)
         count = self.count(layout)
         if not link:
             told(NOT_YET, 0)
@@ -1030,8 +1044,10 @@ class PatchNotes:
                 self._remember(record)
             self.problem = "" if error is None else str(error) or "It didn't work."
             if error is None:
-                self.clear(now)
+                self._clear_posted(now, layout) if plan is not None and plan.get("what") == "now" else self.clear(now)
                 self.saved.update(once="", intro_once="", outro_once="")
+                if plan is None and self.saved["plan"] and not self.saved["plan"].get("weekly"):
+                    self.saved["plan"] = None           # (posted now: the plan is gone)
                 self.saved["last"] = {"at": time.time(), "count": count, "thread": thread}
                 self.plugin.save()
                 self.api.log(f"Patch notes: posted {count} line{'s' * (count != 1)} on Discord" + (" as a new thread" if thread else ""))
@@ -1039,6 +1055,136 @@ class PatchNotes:
                 self.api.log(f"Patch notes: {self.problem}")
             told(self.problem, count if error is None else 0)
         self.api.run_in_background(work, over)
+
+    def _clear_posted(self, now, layout):
+        """After posting what was in the list when it was planned: what came after that stays."""
+        notes, keys = self.saved, {line["key"] for _, lines in layout for line in lines}
+        notes["base"].update(now)
+        notes["own"] = [one for one in self._own() if f"own:{one['id']}" not in keys]
+        for name in ("edits", "notes"):
+            notes[name] = {key: value for key, value in notes[name].items() if key not in keys}
+        for section in self.sections():
+            section["keys"] = [key for key in section["keys"] if key not in keys]
+        notes["since"] = time.time()
+        self.plugin.save()
+
+    # ------------------------------------------------------------ post later (220)
+    def plan(self):
+        """The planned post: {"at", "what" ("then": the list as it is then, "now": only what's in it now), "late" ("post" up to
+        LATE late, or "ask"), "weekly", "tries", "next" (not before), "problem" (it gave up: shown with a red ⚠), "asked"}, or None."""
+        return self.saved["plan"] or None
+
+    def plan_post(self, at, what="then", late="post", weekly=False):
+        """Plan the post for at (time.time()). Returns why it can't, or ""."""
+        if at <= time.time():
+            return "That time has passed already."
+        plan = {"at": float(at), "what": "then" if weekly or what != "now" else "now", "late": late if late in ("post", "ask") else "post",
+                "weekly": bool(weekly), "tries": 0, "next": 0, "problem": "", "asked": False}
+        if plan["what"] == "now":
+            now = self.now()
+            layout = self.layout(now)
+            if not self.count(layout):
+                return "There's nothing in the list now: choose “with what's new by then”."
+            plan.update(now=now, layout=json.loads(json.dumps(layout)))
+        self.saved["plan"] = plan
+        self.plugin.save()
+        self.api.log(f"Patch notes: planned for {self.when_text(plan['at'])}" + (", every week" if weekly else ""))
+        return ""
+
+    def drop_plan(self):
+        if self.saved["plan"]:
+            self.saved["plan"] = None
+            self.plugin.save()
+            self.api.log("Patch notes: the planned post is off")
+
+    @staticmethod
+    def when_text(at):
+        day, today = datetime.fromtimestamp(at), datetime.now()
+        name = {0: "Today", 1: "Tomorrow"}.get((day.date() - today.date()).days, f"{DAYS[day.weekday()]} {day.day} {datetime.strftime(day, '%B')}")
+        return f"{name}, {day:%H:%M}"
+
+    def plan_text(self):
+        """(The line at the top of the list, more words under it, is it a problem?) or None."""
+        plan = self.plan()
+        if plan is None:
+            return None
+        what = "with what's new by then" if plan["what"] == "then" else f"only the {self.count(plan['layout'])} lines in the list when it was planned"
+        more = [what, "every week, only when there's something new" if plan["weekly"] else "",
+                "if the player isn't running then: asks first" if plan["late"] == "ask" else "", self.ping_name()[:-1].replace(" gets pinged", " is pinged")]
+        if plan["problem"]:
+            return f"⚠ Planned for {self.when_text(plan['at'])}: not posted", plan["problem"], True
+        trying = f" (trying again: {plan['tries']} of {TRIES})" if plan["tries"] else ""
+        return f"🕕 Planned: {self.when_text(plan['at'])}{trying}", " · ".join(part for part in more if part), False
+
+    def look_plan(self):
+        """(Every second.) Post the planned post when it's time."""
+        plan = self.plan()
+        if plan is None or plan["problem"] or self._planned_going or time.monotonic() - self._born < AWAKE:
+            return
+        moment = time.time()
+        if moment < plan["at"] or moment < plan["next"]:
+            return
+        late = moment - plan["at"]
+        if late > LATE and not plan["tries"]:
+            if plan["weekly"]:
+                self._planned_done(f"The planned patch notes of {self.when_text(plan['at'])} weren't posted: the player wasn't running.", True)
+            else:
+                plan["problem"] = (f"The player wasn't running then, and more than {LATE // 3600} hours later is too late. Post it now, or "
+                                   "plan it again.")
+                self.plugin.save()
+                self._say("Planned patch notes weren't posted: the player wasn't running then.", True)
+            return
+        if late > GRACE and plan["late"] == "ask" and not plan["asked"] and not plan["tries"]:
+            plan["asked"] = True
+            self.plugin.save()
+            from tkinter import messagebox
+            if not messagebox.askyesno("Planned patch notes", f"The patch notes were planned for {self.when_text(plan['at'])}, but the "
+                                       "player wasn't running then.\n\nPost them now?", parent=self.api.root):
+                self._planned_done("The planned patch notes weren't posted: you said no.", False)
+                return
+        self._planned_going = True
+
+        def told(problem, count):
+            self._planned_going = False
+            if self.plan() is not plan:         # (taken off while it was posting)
+                return
+            if not problem:
+                self._planned_done(f"Patch notes posted: {self.saved['posted'][0]['title'] if self.saved['posted'] else ''}", False, True)
+            elif problem == "There's nothing to post yet.":
+                self._planned_done("Planned patch notes: there was nothing new, so nothing was posted.", False)
+            else:
+                plan["tries"] += 1
+                if plan["tries"] >= TRIES:
+                    plan["problem"] = f"Tried {TRIES} times: {problem}"
+                    self._say(f"Planned patch notes couldn't be posted: {problem}", True)
+                else:
+                    plan["next"] = time.time() + TRY_AGAIN
+                self.plugin.save()
+        self.post(told, plan)
+
+    def _planned_done(self, said, problem, posted=False):
+        """The planned post went (or won't): weekly, the same time next week; else the plan is gone."""
+        plan = self.plan()
+        if plan is not None and plan["weekly"]:
+            at = plan["at"]
+            while at <= time.time():
+                at += WEEK
+            plan.update(at=at, tries=0, next=0, problem="", asked=False)
+        else:
+            self.saved["plan"] = None
+        self.plugin.save()
+        self._say(said, problem, posted)
+
+    def _say(self, said, problem, posted=False):
+        self.api.log(said)
+        self.api.flash(("✅ " if posted else "⚠ " if problem else "") + said)
+        if posted or problem:
+            self.api.notify("Stream helper", said)
+        if self.told is not None:
+            try:
+                self.told(said, problem)
+            except Exception:
+                self.told = None
 
     # ------------------------------------------------------------ posted: change or remove afterwards (219)
     def _record(self, link, layout, title):

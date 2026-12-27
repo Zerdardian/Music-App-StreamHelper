@@ -316,6 +316,7 @@ class StreamHelper:
         self.ready.look()
         self.hype.look()
         self.break_clips.look()
+        self.patch_notes.look_plan()
         if self.live and time.time() - self.settings["live_at"] > 300:
             self.settings["live_at"] = time.time()
             self.save_soon()
