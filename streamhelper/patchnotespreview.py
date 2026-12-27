@@ -39,8 +39,9 @@ def pieces(text):
 
 
 class Preview:
-    def __init__(self, page, layout, messages, post):
-        """post(): Post was clicked here."""
+    def __init__(self, page, layout, messages, post, changing=""):
+        """post(): Post was clicked here. changing: the title of a post that's being changed (Change… of Posted): then its button
+        saves the change, and nobody gets pinged again."""
         self.page, self.notes, self.plugin = page, page.notes, page.plugin
         self.layout, self.messages, self._post = layout, messages, post
         self.card, self._pictures = 0, []
@@ -50,9 +51,10 @@ class Preview:
         top = tk.Frame(win, bg=c["PANEL"], padx=14, pady=8)
         top.pack(fill="x")
         thread = bool(self.notes.saved["last"].get("thread"))
-        title = self.notes.title()
+        title = changing or self.notes.title()
         self.where = tk.Label(top, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9), anchor="w", justify="left", wraplength=380,
-                              text=(f"# A forum channel: posted as a new thread “{title}”" if thread else
+                              text=(f"# Changed in place: “{title}” (Discord shows “(edited)”)" if changing else
+                                    f"# A forum channel: posted as a new thread “{title}”" if thread else
                                     f"# Your patch notes channel (in a forum channel: a new thread “{title}”)"))
         self.where.pack(side="left", fill="x", expand=True)
         self.next = ttk.Button(top, text="▶", width=3, takefocus=0, command=lambda: self.show(self.card + 1))
@@ -65,11 +67,13 @@ class Preview:
         bottom = tk.Frame(win, bg=c["PANEL"], padx=14, pady=10)
         bottom.pack(side="bottom", fill="x")
         call = self.notes.ping()[0]
-        warn = {"@everyone": "⚠ Pings @everyone", "@here": "⚠ Pings @here"}.get(call, f"⚠ Pings the role {self.notes.saved['role']}" if call else "")
+        warn = "" if changing else \
+            {"@everyone": "⚠ Pings @everyone", "@here": "⚠ Pings @here"}.get(call, f"⚠ Pings the role {self.notes.saved['role']}" if call else "")
         self.warning = tk.Label(bottom, bg=c["PANEL"], fg=YELLOW if warn else c["MUTED"], font=("Segoe UI", 9),
-                                text=warn or "Nobody gets pinged")
+                                text=warn or ("Nobody gets pinged again" if changing else "Nobody gets pinged"))
         self.warning.pack(side="left")
-        ttk.Button(bottom, text="Post", style="Accent.TButton", takefocus=0, command=self._posting).pack(side="right")
+        ttk.Button(bottom, text="Save on Discord" if changing else "Post", style="Accent.TButton", takefocus=0,
+                   command=self._posting).pack(side="right")
         ttk.Button(bottom, text="Back", takefocus=0, command=win.destroy).pack(side="right", padx=8)
         ttk.Button(bottom, text="Copy as text", takefocus=0, command=self._copy).pack(side="right")
         self.told = tk.Label(bottom, bg=c["PANEL"], fg=c["MUTED"], font=("Segoe UI", 9))

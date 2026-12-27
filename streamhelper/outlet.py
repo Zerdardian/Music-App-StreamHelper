@@ -91,11 +91,11 @@ def in_thread(where, thread):
     return Target(where.outbox, thread, webhook.in_thread(where.fallback, thread) if where.fallback else "")
 
 
-def edit(where, message, body):
+def edit(where, message, body, files=()):
     if not via_bot(where):
-        return webhook.edit(where, message, body)
+        return webhook.edit(where, message, body, files)
     try:
-        where.outbox.edit(where.channel, message, body)
+        where.outbox.edit(where.channel, message, body, files)
     except Exception as exc:
         raise OSError("That message isn't there any more." if getattr(exc, "status", 0) == 404 else str(exc)) from None
 

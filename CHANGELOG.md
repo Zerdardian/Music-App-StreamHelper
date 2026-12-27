@@ -3,6 +3,11 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.19.0** (2026-12-27)
+- Patch notes: change or remove them after posting. “Posted…” next to “Last posted” shows the last 20 you posted. Change… opens
+  the post with its title, picture and every line (words and note, ✕ to take one out), with Preview… and “Save on Discord”: the
+  same messages are changed in place (Discord shows “(edited)”), cards are added or taken away when needed, and nobody is pinged
+  again. Remove takes all its messages away. Only through the webhook or the Discord bot that posted it; when that changed, the
+  list says why in one line.
 - The live message through the Discord bot also says how many watch, next to how long you've been live (a tick on the bot's Messages
   page; 0 isn't shown). After the stream, “Watch it on Twitch” and the card's title go to that stream's video (VOD), when Twitch keeps
   it; else to your videos page, as before. (Needs Twitch 1.15.0.)

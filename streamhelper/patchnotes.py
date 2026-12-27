@@ -54,8 +54,15 @@ ROLE = re.compile(r"\d{5,25}")
 PURPLE = 0x9B7FE0
 LONGEST = 3900                  # characters in one card (Discord takes 4096)
 NOT_YET = "Paste the link of a Discord webhook first."
+MOST_POSTED = 20                # posts kept to change or remove later
 MARKS = re.compile(r"([\\*_~`|])")
 CHANNEL = re.compile(r"(<#\d+>)")      # a link to a channel: Discord shows it as #name, and nobody is called
+
+
+def _print(link):
+    """A fingerprint of a webhook's link (the link itself is a secret: it stays in its encrypted file)."""
+    import hashlib
+    return hashlib.sha256(link.partition("?")[0].encode()).hexdigest()[:16] if link else ""
 
 
 def md(text):
@@ -163,7 +170,7 @@ class PatchNotes:
     def saved(self):
         notes = self.plugin.settings.setdefault("patch_notes", {})
         for key, value in (("base", {}), ("since", 0), ("edits", {}), ("own", []), ("notes", {}), ("sections", []), ("title", TITLE), ("once", ""), ("ping", ""), ("role", ""),
-                           ("collect", {}), ("last", {}), ("picture", ""), ("preview", True)):
+                           ("collect", {}), ("last", {}), ("picture", ""), ("preview", True), ("posted", [])):
             notes.setdefault(key, value)
         for group in PARTS:
             notes["collect"].setdefault(group, True)
@@ -848,7 +855,7 @@ class PatchNotes:
         self.saved["picture"] = choice if choice in PICTURES else ""
         self.plugin.save()
 
-    def messages(self, layout, pictures=None):
+    def messages(self, layout, pictures=None, title=None, call=None, since=None):
         """[(body, files)] to post: one message for each card, the first with the title (more if it's too long for one). files:
         [(name, bytes)]. A picture for the first card is an embed of its own, with the title, above the words; the new emotes are
         a picture under the section of the emotes (the embed ends there, and the words after it are in the next one)."""
@@ -877,12 +884,17 @@ class PatchNotes:
                 size += len(piece) + 2
         if card:
             cards.append(card)
-        since = time.localtime(self.saved["since"] or time.time())
-        out, (call, allowed) = [], self.ping()
+        since = time.localtime((self.saved["since"] if since is None else since) or time.time())
+        title = self.title() if title is None else title
+        if call is None:
+            call, allowed = self.ping()
+        else:                               # (a change of a post: nobody gets pinged again)
+            allowed = {"parse": []}
+        out = []
         for n, card in enumerate(cards):
             embeds, files, text = [], [], ""
             if n == 0 and "first.png" in pictures:
-                embeds.append({"title": self.title(), "image": {"url": "attachment://first.png"}, "color": PURPLE})
+                embeds.append({"title": title, "image": {"url": "attachment://first.png"}, "color": PURPLE})
                 files.append(("first.png", pictures["first.png"]))
             for piece, emotes in card:
                 text = (text + "\n\n" + piece) if text else piece
@@ -893,7 +905,7 @@ class PatchNotes:
             if text:
                 embeds.append({"description": text, "color": PURPLE})
             if n == 0 and "first.png" not in pictures:
-                embeds[0]["title"] = self.title()
+                embeds[0]["title"] = title
             if n == len(cards) - 1:
                 embeds[-1]["footer"] = {"text": f"{count} change{'s' * (count != 1)} since {since.tm_mday} {time.strftime('%b', since)}"}
             body = {"embeds": embeds, "allowed_mentions": {"parse": []}}
@@ -921,20 +933,22 @@ class PatchNotes:
     @staticmethod
     def _send(link, messages, name):
         """(In the background.) Post them one after the other ([(body, files)]). In a forum channel the first starts a thread called
-        name, and the others go in it. Returns whether it became a thread."""
-        thread = ""
+        name, and the others go in it. Returns {"thread": its id or "", "ids": [the messages' ids], "channel": where they are}."""
+        thread, ids, channel = "", [], ""
         for body, files in messages:
             if thread:
-                outlet.post(outlet.in_thread(link, thread), body, files)
+                ids.append(outlet.post(outlet.in_thread(link, thread), body, files))
                 continue
             try:
-                outlet.post(link, body, files)
+                answer = outlet.answer(link, body, files)
+                channel = channel or str(answer.get("channel_id") or "")
             except webhook.Forum:
                 answer = outlet.answer(link, {**body, "thread_name": name[:100]}, files)
-                thread = str(answer.get("channel_id") or answer.get("id") or "")
+                thread = channel = str(answer.get("channel_id") or "")
                 if not thread:
                     break
-        return bool(thread)
+            ids.append(str(answer.get("id") or ""))
+        return {"thread": thread, "ids": [i for i in ids if i], "channel": channel}
 
     def post(self, told):
         """Post the list, then start a new one. told(problem or "", posted count)."""
@@ -948,21 +962,205 @@ class PatchNotes:
             told("There's nothing to post yet.", 0)
             return
         wanted, name = self.picture_lines(layout), self.title()
+        record = self._record(link, layout, name)
 
         def work():
-            return self._send(link, self.messages(layout, self.make_pictures(wanted)), name)
+            pictures = self.make_pictures(wanted)
+            sent = self._send(link, self.messages(layout, pictures), name)
+            self._keep_pictures(record["id"], pictures)
+            return sent
 
-        def over(thread, error):
+        def over(sent, error):
+            thread = bool(sent and sent["thread"])
+            if error is None:
+                record.update(ids=sent["ids"], thread=sent["thread"], channel=sent["channel"], pictures=sorted(self._kept_pictures(record["id"])))
+                self._remember(record)
             self.problem = "" if error is None else str(error) or "It didn't work."
             if error is None:
                 self.clear(now)
                 self.saved["once"] = ""
-                self.saved["last"] = {"at": time.time(), "count": count, "thread": bool(thread)}
+                self.saved["last"] = {"at": time.time(), "count": count, "thread": thread}
                 self.plugin.save()
                 self.api.log(f"Patch notes: posted {count} line{'s' * (count != 1)} on Discord" + (" as a new thread" if thread else ""))
             else:
                 self.api.log(f"Patch notes: {self.problem}")
             told(self.problem, count if error is None else 0)
+        self.api.run_in_background(work, over)
+
+    # ------------------------------------------------------------ posted: change or remove afterwards (219)
+    def _record(self, link, layout, title):
+        """What's kept of a post, to change or remove it later (without the webhook's link: only a fingerprint of it)."""
+        call, _allowed = self.ping()
+        via = "bot" if outlet.via_bot(link) else "webhook"
+        return {"id": self._new_id("p"), "at": time.time(), "title": title, "count": self.count(layout), "via": via,
+                "hook": _print(link) if via == "webhook" else "", "bot_channel": link.channel if via == "bot" else "",
+                "call": call, "since": self.saved["since"], "ids": [], "thread": "", "channel": "", "pictures": [],
+                "layout": [{"name": self.name_of(section), "lines": [{"sign": line["sign"], "words": line["words"], "note": line["note"],
+                                                                                **({"key": line["key"]} if line["key"] == "emotes:new" else {})}
+                                                                     for line in lines if not line["off"]]}
+                           for section, lines in layout if any(not line["off"] for line in lines)]}
+
+    def _remember(self, record):
+        posted = self.saved["posted"]
+        posted.insert(0, record)
+        for gone in posted[MOST_POSTED:]:
+            self._forget_pictures(gone["id"])
+        del posted[MOST_POSTED:]
+
+    @property
+    def _pictures_dir(self):
+        return os.path.join(self.api.data_dir, "patchnotes_posted")
+
+    def _keep_pictures(self, pid, pictures):
+        """(In the background.) The pictures of a post, so a change can send them again."""
+        if not pictures:
+            return
+        os.makedirs(self._pictures_dir, exist_ok=True)
+        for name, data in pictures.items():
+            with open(os.path.join(self._pictures_dir, f"{pid}-{name}"), "wb") as f:
+                f.write(data)
+
+    def _kept_pictures(self, pid):
+        """{name: bytes} of a post's pictures."""
+        found = {}
+        for name in ("first.png", "emotes.png"):
+            path = os.path.join(self._pictures_dir, f"{pid}-{name}")
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    found[name] = f.read()
+        return found
+
+    def _forget_pictures(self, pid):
+        for name in ("first.png", "emotes.png"):
+            try:
+                os.remove(os.path.join(self._pictures_dir, f"{pid}-{name}"))
+            except OSError:
+                pass
+
+    def posted(self):
+        return list(self.saved["posted"])
+
+    def why_not(self, record):
+        """Why this post can't be changed or removed now, or ""."""
+        if not record.get("ids"):
+            return "Its messages weren't kept (posted before this version)."
+        if record["via"] == "bot":
+            return "" if outlet.bot(self.plugin) is not None else "Posted by the Discord bot: turn it on to change this post."
+        if not self.link:
+            return "Its webhook isn't there any more."
+        return "" if _print(self.link) == record["hook"] else "Posted with another webhook than the one now: it can't be changed."
+
+    def where_text(self, record):
+        """“#patch-notes · forum thread · 2 cards · pinged @everyone”."""
+        parts = []
+        if record["via"] == "bot":
+            outbox = outlet.bot(self.plugin)
+            name = outbox.channel_name(record["bot_channel"]) if outbox is not None else ""
+            parts.append(f"#{name}" if name else "by the Discord bot")
+        else:
+            parts.append("by its webhook")
+        if record.get("thread"):
+            parts.append("forum thread")
+        cards = len(record.get("ids") or ())
+        parts.append(f"{cards} card{'s' * (cards != 1)}")
+        if record.get("call"):
+            pinged = record["call"] if record["call"].startswith("@") else "a role"
+            parts.append(f"pinged {pinged}")
+        return " · ".join(parts)
+
+    def _target(self, record):
+        """Where the post's messages are now (a webhook link or the bot's channel), in the thread if it's one."""
+        if record["via"] == "bot":
+            outbox = outlet.bot(self.plugin)
+            return outlet.Target(outbox, record["thread"] or record["bot_channel"], "")
+        return webhook.in_thread(self.link, record["thread"]) if record.get("thread") else self.link
+
+    def change(self, pid, title, layout, picture, told):
+        """Change a post in place: its title, its lines (layout as kept: [{"name", "lines": [{"sign", "words", "note"}]}]) and its
+        picture ("keep", "none", or a file). Nobody is pinged again. told(problem or "")."""
+        record = next((one for one in self.saved["posted"] if one["id"] == pid), None)
+        if record is None:
+            told("That post isn't in the list any more.")
+            return
+        why = self.why_not(record)
+        if why:
+            told(why)
+            return
+        where = self._target(record)
+        sections = [({"id": f"s{n}", "name": part["name"]}, [{"key": "", **line, "off": False} for line in part["lines"]])
+                    for n, part in enumerate(layout)]
+        pictures = self._kept_pictures(pid)
+        if picture == "none":
+            pictures.pop("first.png", None)
+        elif picture not in ("keep", "", None):
+            try:
+                with open(picture, "rb") as f:
+                    made = as_png(f.read(BIGGEST + 1))
+            except OSError:
+                made = None
+            if not made:
+                told("That picture can't be read.")
+                return
+            pictures["first.png"] = made
+        title = " ".join(str(title).split())[:250] or record["title"]
+        messages = self.messages(sections, pictures, title, record.get("call", ""), record.get("since"))
+        if not any(lines for _, lines in sections):
+            told("Nothing would be left: use Remove to take the post away.")
+            return
+
+        def work():
+            ids = list(record["ids"])
+            kept = []
+            for n, (body, files) in enumerate(messages):
+                if n < len(ids):
+                    outlet.edit(where, ids[n], body if files else {**body, "attachments": []}, files)     # (no files: the old ones go)
+                    kept.append(ids[n])
+                else:
+                    kept.append(outlet.post(where, body, files))
+            for extra in ids[len(messages):]:
+                try:
+                    outlet.remove(where, extra)
+                except OSError:
+                    pass
+            self._forget_pictures(pid)
+            self._keep_pictures(pid, pictures)
+            return kept
+
+        def over(kept, error):
+            if error is None:
+                record.update(title=title, layout=layout, ids=[i for i in kept if i], pictures=sorted(pictures),
+                              count=sum(len(part["lines"]) for part in layout))
+                self.plugin.save()
+                self.api.log(f"Patch notes: changed “{title}” on Discord")
+            told("" if error is None else str(error) or "It didn't work.")
+        self.api.run_in_background(work, over)
+
+    def remove_post(self, pid, told):
+        """Take every message of a post away. told(problem or "", it was a thread)."""
+        record = next((one for one in self.saved["posted"] if one["id"] == pid), None)
+        if record is None:
+            told("That post isn't in the list any more.", False)
+            return
+        why = self.why_not(record)
+        if why:
+            told(why, False)
+            return
+        where = self._target(record)
+
+        def work():
+            for message in reversed(record["ids"]):
+                try:
+                    outlet.remove(where, message)
+                except OSError as exc:
+                    if "isn't there any more" not in str(exc):
+                        raise
+        def over(_answer, error):
+            if error is None:
+                self.saved["posted"] = [one for one in self.saved["posted"] if one["id"] != pid]
+                self._forget_pictures(pid)
+                self.plugin.save()
+                self.api.log(f"Patch notes: removed “{record['title']}” from Discord")
+            told("" if error is None else str(error) or "It didn't work.", bool(record.get("thread")))
         self.api.run_in_background(work, over)
 
     def look(self, done):

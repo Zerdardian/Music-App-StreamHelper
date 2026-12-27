@@ -134,8 +134,12 @@ class PatchNotesPage:
         ttk.Checkbutton(below, text="Always show the preview before posting", variable=self.always, takefocus=0,
                         command=self._keep_always).pack(anchor="w", pady=(8, 0))
         pages._note(below, "Post then opens the preview first; Post in it sends.", 0, HALF * 2)
-        self.posted = ttk.Label(below, style="Muted.TLabel")
-        self.posted.pack(anchor="w", pady=(6, 0))
+        row = ttk.Frame(below)
+        row.pack(fill="x", pady=(6, 0))
+        ttk.Button(row, text="Posted…", takefocus=0, command=self._open_posted).pack(side="left")
+        self.posted = ttk.Label(row, style="Muted.TLabel")
+        self.posted.pack(side="left", padx=(10, 0))
+        ttk.Label(row, text="change or remove what you posted", style="Muted.TLabel").pack(side="right")
         self._shown = None              # the preview, while it's open
         self.refresh()
 
@@ -522,6 +526,10 @@ class PatchNotesPage:
                 self._show_once()
                 self.refresh()
         self.notes.post(told)
+
+    def _open_posted(self):
+        from .patchnotesposted import PostedWindow
+        PostedWindow(self)
 
     def _keep_title(self):
         title = " ".join(self.title.get().split())[:200]

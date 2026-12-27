@@ -139,8 +139,12 @@ def in_thread(link, thread):
     return _with(link, thread_id=thread)
 
 
-def edit(link, message, body):
-    """(In the background.) Change a message that this webhook sent."""
+def edit(link, message, body, files=()):
+    """(In the background.) Change a message that this webhook sent. With files, they take the place of the ones it had."""
+    if files:
+        data, kind = _multipart(body, list(files))
+        _ask(_with(link, f"/messages/{message}"), data, "PATCH", kind)
+        return
     _ask(_with(link, f"/messages/{message}"), body, "PATCH")
 
 
