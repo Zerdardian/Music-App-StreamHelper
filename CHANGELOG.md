@@ -3,6 +3,9 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.19.0** (2026-12-27)
+- The live message through the Discord bot also says how many watch, next to how long you've been live (a tick on the bot's Messages
+  page; 0 isn't shown). After the stream, “Watch it on Twitch” and the card's title go to that stream's video (VOD), when Twitch keeps
+  it; else to your videos page, as before. (Needs Twitch 1.15.0.)
 - With the new plugin “Discord bot” (1.0.0) on and connected, Stream helper's messages to Discord go through your own bot, each
   kind to the channel chosen in Settings › Discord bot › Messages: the live message, the patch notes, the schedule, the list of
   commands, the clips, the screenshots and the action “Post to Discord” (the moderator log stays on its webhook unless you choose

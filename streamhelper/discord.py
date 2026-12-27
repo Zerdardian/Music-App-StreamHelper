@@ -111,9 +111,10 @@ class Discord:
                 "link": f"https://twitch.tv/{login}",
                 **{f"schedule.{key}": (lambda key=key: webhook.plain(self.plugin.schedule.word("schedule." + key))) for key in ("next", "when", "week", "back")}}, login
 
-    def body(self, title, game, live=True, mention=True, bot=None):
+    def body(self, title, game, live=True, mention=True, bot=None, viewers=0, vod=""):
         """The message, as Discord takes it. bot: the Discord bot's outbox, when it goes through the bot: then its role is pinged
-        (if chosen), there are buttons, and while live it says how long and what plays."""
+        (if chosen), there are buttons, and while live it says how long, how many watch and what plays. vod: the link of the stream's
+        video, after the stream (else the channel's videos)."""
         values, login = self.values(title, game)
         text = fill(self.rule("text"), values).strip()
         if not live:
@@ -125,12 +126,14 @@ class Discord:
             call, allowed = f"<@&{options['role']}>", {"parse": [], "roles": [options["role"]]}
         body = {"content": (call + " " + text if call else text)[:webhook.LONGEST], "allowed_mentions": allowed}
         if self.rule("card"):
-            card = {"title": values["title"][:256], "url": values["link"], "description": values["game"][:300], "color": PURPLE}
+            card = {"title": values["title"][:256], "url": values["link"] if live or not vod else vod, "description": values["game"][:300],
+                    "color": PURPLE}
             if live:
                 card["image"] = {"url": PREVIEW.format(login, int(time.time()))}
             if bot is not None and live and options.get("update"):
                 began = (getattr(self.plugin.twitch, "stream", None) or {}).get("began") or 0
-                lines = [f"🎮 {values['game']}" + (f" · ⏱ live for {lasted(time.time() - began)}" if began else "")]
+                lines = [f"🎮 {values['game']}" + (f" · ⏱ live for {lasted(time.time() - began)}" if began else "")
+                         + (f" · 👀 {viewers} watching" if viewers and options.get("viewers", True) else "")]
                 if options.get("song"):
                     song = self.api.current_song()
                     if song is not None and song.get("playing"):
@@ -140,7 +143,7 @@ class Discord:
             body["embeds"] = [card]
         if bot is not None:
             buttons = [{"type": 2, "style": 5, "label": "Watch on Twitch" if live else "Watch it on Twitch",
-                        "url": values["link"] if live else values["link"] + "/videos"}]
+                        "url": values["link"] if live else vod or values["link"] + "/videos"}]
             if live and options.get("role") and options.get("button"):
                 buttons.append({"type": 2, "style": 1, "label": "Ping me when live", "emoji": {"name": "🔔"}, "custom_id": "live:role"})
             if not live and self.rule("stream"):
@@ -169,6 +172,30 @@ class Discord:
             told(self.problem)
         self.api.run_in_background(lambda: work(link), over)
 
+    def _now(self, then):
+        """then({"viewers", "stream_id", …}) of the stream now ({} when Twitch (1.15.0 or newer) can't say). Keeps the stream's id."""
+        channel = getattr(self.plugin.twitch, "channel", None)
+        if channel is None or not hasattr(channel, "live_now"):
+            then({})
+            return
+
+        def done(now, problem):
+            now = now if now and not problem else {}
+            if now.get("stream_id"):
+                self.plugin.settings["discord"]["stream_id"] = now["stream_id"]
+            then(now)
+        channel.live_now(done)
+
+    def _vod(self, then):
+        """then(the link of this stream's video, or "")."""
+        channel = getattr(self.plugin.twitch, "channel", None)
+        if channel is None or not hasattr(channel, "vod"):
+            then("")
+            return
+        saved = self.plugin.settings["discord"]
+        channel.vod(lambda found, problem: then(found["link"] if found and not problem else ""), saved.get("stream_id") or "",
+                    float(saved.get("began") or 0))
+
     def _about(self, then):
         """then(title, game) of the stream now."""
         channel = getattr(self.plugin.twitch, "channel", None)
@@ -190,6 +217,8 @@ class Discord:
             bot = where.outbox if outlet.via_bot(where) else None
             stream = self.plugin.stream_log.current if hasattr(self.plugin, "stream_log") else None
             self.plugin.settings["discord"]["stream"] = stream["id"] if stream else ""
+            self.plugin.settings["discord"]["stream_id"] = ""
+            self.plugin.settings["discord"]["began"] = (getattr(self.plugin.twitch, "stream", None) or {}).get("began") or time.time()
             body = self.body(title, game, bot=bot)
 
             def posted(answer):
@@ -236,11 +265,14 @@ class Discord:
             return
 
         def about(title, game):
-            body = self.body(title or self.rule("title"), game or self.rule("game"), bot=where.outbox, mention=False)
-            body["content"] = self.rule("content")
-            body.pop("allowed_mentions", None)
-            self._send(lambda link: outlet.edit(link, message, body), link=where)
+            def now(stream):
+                body = self.body(title or self.rule("title"), game or self.rule("game"), bot=where.outbox, mention=False,
+                                 viewers=stream.get("viewers") or 0)
+                body["content"] = self.rule("content")
+                body.pop("allowed_mentions", None)
+                self._send(lambda link: outlet.edit(link, message, body), link=where)
             self._update = time.monotonic() + UPDATE
+            self._now(now)
         self._about(about)
 
     def _over(self):
@@ -251,11 +283,14 @@ class Discord:
         title, game = self.rule("title"), self.rule("game")
         where = self._where_posted() if end == "change" else self.where()
         bot = where.outbox if outlet.via_bot(where) else None
-        body = self.body(title, game, live=False, bot=bot)
-        if end == "change" and message:
-            self._send(lambda link: outlet.edit(link, message, body), link=where)
-        elif end == "new":
-            self._send(lambda link: outlet.post(link, body), link=where)
+
+        def found(vod):
+            body = self.body(title, game, live=False, bot=bot, vod=vod)
+            if end == "change" and message:
+                self._send(lambda link: outlet.edit(link, message, body), link=where)
+            elif end == "new":
+                self._send(lambda link: outlet.post(link, body), link=where)
+        self._vod(found)
 
     # ------------------------------------------------------------ by hand
     def test(self, told):
