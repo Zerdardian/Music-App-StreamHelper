@@ -33,10 +33,11 @@ class ForDiscord:
     def webhook_links(self):
         """{kind: the link of its webhook} (kinds as in the bot's Messages page), only those with one."""
         plugin, links = self.plugin, {}
-        for kind, link in (("live", lambda: plugin.discord.link), ("patchnotes", lambda: plugin.patch_notes.link),
-                           ("schedule", plugin.schedule.link), ("commandlist", plugin.command_list.link), ("modlog", plugin.mod_log.link),
-                           ("clips", lambda: (plugin.ours.setting("clip", "webhook") or {}).get("link", "")),
-                           ("screenshots", lambda: plugin.discord.link), ("action", lambda: plugin.discord.link)):
+        hooks = plugin.webhooks
+        for kind, link in (("live", lambda: hooks.link("live")), ("patchnotes", lambda: hooks.link("patch")),
+                           ("schedule", lambda: hooks.link("schedule")), ("commandlist", lambda: hooks.link("list")),
+                           ("modlog", lambda: hooks.link("modlog")), ("clips", lambda: hooks.link("clip")),
+                           ("screenshots", lambda: hooks.link("screenshots")), ("action", lambda: hooks.link("action"))):
             try:
                 found = link()
             except Exception:

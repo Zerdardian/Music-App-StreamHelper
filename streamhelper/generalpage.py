@@ -9,7 +9,7 @@ from . import streamdeck
 from .leaguepage import LeaguePage
 from .rewardpage import ForAll
 
-TABS = ("General", "Stream together", "Discord", "Microphone", "League of Legends", "League in OBS", "Schedule", "Patch notes")
+TABS = ("General", "Stream together", "Discord", "Microphone", "League of Legends", "League in OBS", "Schedule", "Patch notes", "Webhooks")
 APART = (2, 3, 5, 10, 15, 20, 30)
 HALF = 290                      # pixels of text in a column
 ALERTS = (("one_by_one", "One after another, the biggest first"), ("hold_break", "Keep them during “Break…”, for after it"),
@@ -39,6 +39,8 @@ class AllSettings:
         self.schedule = SchedulePage(pages, self.frames["Schedule"])
         from .patchnotespage import PatchNotesPage
         self.patch_notes = Moved(pages, self.frames["Patch notes"], "patch", lambda frame: PatchNotesPage(pages, frame))
+        from .webhookspage import WebhooksPage
+        self.webhooks = WebhooksPage(pages, self.frames["Webhooks"])
 
     def show(self, name):
         """Go to one of its pages."""
@@ -53,6 +55,9 @@ class AllSettings:
 
     def patch_notes_shown(self):
         self.patch_notes.shown()
+
+    def webhooks_shown(self):
+        self.webhooks.refresh()
 
     # ------------------------------------------------------------ General
     def _general(self, page):
@@ -186,6 +191,7 @@ class AllSettings:
         self.league.refresh()
         self.discord.refresh()
         self.patch_notes.ensure()
+        self.webhooks.refresh()
         self.micpage.refresh()
 
 

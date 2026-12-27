@@ -201,7 +201,7 @@ class StreamLogPage:
         from . import webhook
         discord = self.plugin.discord
         if not discord.link:
-            self.told.configure(text="Paste the link of a Discord webhook first, in Settings › Discord.")
+            self.told.configure(text="Give Live on Discord a webhook first, in Settings › Webhooks.")
             return
         posts = self.log.posts(self.stream)
         self.told.configure(text="Posting…")

@@ -1,11 +1,8 @@
-"""The tab Moderation › Log on Discord (see modlog.py): the webhook, what goes in the log, and a test message."""
+"""The tab Moderation › Log on Discord (see modlog.py): what goes in the log, and a test message."""
 
 import tkinter as tk
 from tkinter import ttk
 
-from .editor import Choice
-from .modlog import HOOKS
-from .textbox import entry
 
 ORANGE = "#e0a030"
 WIDE = 560
@@ -24,24 +21,8 @@ class ModLogPage:
         self.on = tk.BooleanVar(self.win, rules["on"])
         ttk.Checkbutton(page, text="Keep a moderator log on Discord", variable=self.on, takefocus=0,
                         command=lambda: (self.log.change(on=bool(self.on.get())), self.refresh())).pack(anchor="w", pady=(12, 0))
-        row = ttk.Frame(page)
-        row.pack(fill="x", pady=(10, 0))
-        ttk.Label(row, text="Webhook", width=10).pack(side="left")
-        self.hook = Choice(row, HOOKS, rules["hook"], 44, self._hook_chosen)
-        self.hook.pack(side="left")
-        self.own = ttk.Frame(page)
-        line = ttk.Frame(self.own)
-        line.pack(fill="x", padx=(82, 0))
-        self.link = entry(c, line, self.log.own_link, 34)
-        self.link.configure(show="•")
-        self.link.pack(side="left", ipady=3)
-        self.link.bind("<FocusOut>", lambda e: self._keep_link())
-        self.link.bind("<Return>", lambda e: self._keep_link())
-        ttk.Button(line, text="Same name and picture", takefocus=0, command=self._same_look).pack(side="left", padx=(8, 0))
-        ttk.Label(self.own, style="Muted.TLabel", wraplength=WIDE - 82, justify="left",
-                  text="The link of a webhook (Discord: the channel's settings › Integrations › Webhooks › Copy Webhook URL). Kept "
-                       "encrypted on this PC, and never in a backup.").pack(anchor="w", padx=(82, 0), pady=(4, 0))
-        self.mods_note = ttk.Label(page, style="Muted.TLabel", wraplength=WIDE - 82, justify="left")
+        from .webhookspage import WhereLine
+        self.where = WhereLine(pages, page, "modlog", WIDE).pack(fill="x", pady=(10, 0))
         self.after_hook = ttk.Frame(page)
         self.after_hook.pack(fill="x")
 
@@ -70,37 +51,12 @@ class ModLogPage:
         ttk.Button(row, text="Send a test message", takefocus=0, command=self._try).pack(side="left")
         self.told = ttk.Label(self.after_hook, style="Muted.TLabel", wraplength=WIDE, justify="left")
         self.told.pack(anchor="w", pady=(6, 0))
-        self._hook_chosen(keep=False)
         self.refresh()
 
     def alive(self):
         return self.told.winfo_exists()
 
-    def _hook_chosen(self, keep=True):
-        if keep:
-            self.log.change(hook=self.hook.value)
-        if self.hook.value == "own":
-            self.mods_note.pack_forget()
-            self.own.pack(fill="x", pady=(6, 0), before=self.after_hook)
-        else:
-            self.own.pack_forget()
-            self.mods_note.pack(anchor="w", padx=(82, 0), pady=(4, 0), before=self.after_hook)
-        self.refresh()
-
-    def _keep_link(self):
-        problem = self.log.set_link(self.link.get())
-        self.told.configure(text=problem or self._state())
-        return problem
-
-    def _same_look(self):
-        if self._keep_link():
-            return
-        self.told.configure(text="Sending…")
-        self.log.same_look(lambda problem: self.alive() and self.told.configure(text=problem or "Done: the same name and picture."))
-
     def _try(self):
-        if self.hook.value == "own" and self._keep_link():
-            return
         self.told.configure(text="Sending…")
         self.log.try_it(lambda text: self.alive() and self.told.configure(text=text))
 
@@ -109,8 +65,7 @@ class ModLogPage:
         if not log.rule("on"):
             return "Off."
         if not log.link():
-            return "Paste the link of a webhook first." if log.rule("hook") == "own" else \
-                "The list for mods has no webhook yet: paste it in Commands › On Discord, or choose its own webhook."
+            return "Give it a webhook first: Webhooks…."
         if log.problem:
             return log.problem
         return f"On. {log.sent} sent since the player started." if log.sent else "On."
@@ -120,12 +75,9 @@ class ModLogPage:
             return
         log = self.log
         self.on.set(log.rule("on"))
-        self.hook.set_value(log.rule("hook"))
+        self.where.refresh()
         for key, var in self.ticks.items():
             var.set(log.rule(key))
-        mods = self.plugin.command_list
-        self.mods_note.configure(text="With the webhook of the list for mods: no new link needed." if mods.mods_link else
-                                 "The list for mods has no webhook yet: paste it in Commands › On Discord (“In a list of their own”).")
         missing = log.missing()
         twitch = self.plugin.twitch
         if missing:

@@ -151,6 +151,7 @@ DEFAULTS = {
     "goals": [],                # the goals for followers, subs and Bits: see goals.py
     "clips": {},                # clips during the break: RULES of breakclips.py
     "shout_clips": {},          # a shoutout with a clip: RULES of shoutclips.py
+    "webhooks": {},             # Settings › Webhooks: see webhooks.py
 }
 
 
@@ -187,6 +188,8 @@ class StreamHelper:
         self.patch_notes = PatchNotes(self)
         self.command_list = CommandList(self)
         self.mod_log = ModLog(self)
+        from .webhooks import Webhooks
+        self.webhooks = Webhooks(self)          # (all of them in one place: Settings › Webhooks)
         self.ready = Ready(self)
         self.hype = Hype(self)
         self.goals = Goals(self)
@@ -565,6 +568,11 @@ class StreamHelper:
         self.change(tabs={**self.settings.get("tabs", {}), GROUPS[group][0]: tab})
         self.api.open_settings(group)
 
+    def open_webhooks(self):
+        """Settings › Webhooks (all webhooks, see webhooks.py)."""
+        from .tabs import PARTS
+        self.open_part(PARTS.index("Settings › Webhooks"))
+
     def make_tool(self, host):
         return ModTool(self, host)
 
@@ -684,16 +692,20 @@ def activate(api):
     api.share("for_discord", ForDiscord(_plugin))      # (for the plugin “Discord bot”)
     from .lent import Lent
     api.share("discord_pages", Lent(_plugin))           # (its Discord pages, shown in the Discord bot when that's on)
+    api.share("open_webhooks", _plugin.open_webhooks)   # (for the Discord bot's Messages page)
     api.add_remote(read=_plugin.remote_read, act=_plugin.remote_act, state=_plugin.remote_state)
     if hasattr(api, "add_secret"):      # (confidential: never in a backup; after restoring, the player asks to fill them in again)
         from .tabs import PARTS
         to = lambda part: (lambda: _plugin.open_part(PARTS.index(part)))
-        for file, name, part in (("discord_webhook.bin", "Discord: the webhook of the live message", "Settings › Discord"),
-                                 ("schedule_webhook.bin", "Discord: the webhook of the schedule", "Settings › Schedule"),
-                                 ("patchnotes_webhook.bin", "Discord: the webhook of the patch notes", "Settings › Patch notes"),
-                                 ("command_list_webhook.bin", "Discord: the webhook of the list of commands", "Commands › On Discord"),
-                                 ("command_list_mods_webhook.bin", "Discord: the webhook of the list of commands for mods", "Commands › On Discord"),
-                                 ("modlog_webhook.bin", "Discord: the webhook of the moderator log", "Moderation › Log on Discord"),
+        hooks = "Settings › Webhooks"
+        for file, name, part in (("discord_webhook.bin", "Discord: the webhook of the live message", hooks),
+                                 ("schedule_webhook.bin", "Discord: the webhook of the schedule", hooks),
+                                 ("patchnotes_webhook.bin", "Discord: the webhook of the patch notes", hooks),
+                                 ("command_list_webhook.bin", "Discord: the webhook of the list of commands", hooks),
+                                 ("command_list_mods_webhook.bin", "Discord: the webhook of the list of commands for mods", hooks),
+                                 ("modlog_webhook.bin", "Discord: the webhook of the moderator log", hooks),
+                                 ("screenshots_webhook.bin", "Discord: the webhook of the screenshots", hooks),
+                                 ("action_webhook.bin", "Discord: the webhook of “Post to Discord”", hooks),
                                  ("riot.key", "Riot key (League of Legends)", "Settings › League of Legends")):
             api.add_secret(file, name, to(part))
     api.add_block("waiting", "Waiting for you", lambda block: WaitingBlock(_plugin, block), place="side", height=140)

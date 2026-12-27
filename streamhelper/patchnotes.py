@@ -186,6 +186,10 @@ class PatchNotes:
             secret.save(self._file, link, self.api.log)
         return ""
 
+    def where(self):
+        """Its webhook, or the Discord bot's channel for the patch notes (see outlet.py)."""
+        return outlet.target(self.plugin, "patchnotes", self.link)
+
     # ------------------------------------------------------------ the webhook's own name and picture (Discord shows them with every post)
     @property
     def picture(self):

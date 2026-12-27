@@ -231,7 +231,7 @@ class Ready:
 
     def _discord(self, number):
         discord = self.plugin.discord
-        fix = ("Fill in…", lambda: self.plugin.open_part(self._part("Settings › Discord")))
+        fix = ("Fill in…", lambda: self.plugin.open_part(self._part("Settings › Webhooks")))
         if not discord.rule("live"):
             return self._set(number, "discord", "skip", "Not checked: the live message is off")
         link = discord.link

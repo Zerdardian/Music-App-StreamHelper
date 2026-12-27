@@ -293,9 +293,9 @@ class Card(ObsCard, ModCard, ChatCard, PollCard):
         row = self._row()
         box = self._entry(row, self.action["text"], 30)
         box.pack(side="left", fill="x", expand=True, ipady=3)
-        self._label(self.page, "With the webhook of Settings › Discord. Nobody is called with @ by this.").pack(anchor="w", pady=(4, 0))
-        if not self.editor.plugin.discord.link:
-            self._label(self.page, "Paste the link of a Discord webhook first, in Settings › Discord.").pack(anchor="w", pady=(2, 0))
+        self._label(self.page, "With the webhook of “Post to Discord” (Settings › Webhooks). Nobody is called with @ by this.").pack(anchor="w", pady=(4, 0))
+        if not self.editor.plugin.discord.where("action"):
+            self._label(self.page, "Give “Post to Discord” a webhook first, in Settings › Webhooks.").pack(anchor="w", pady=(2, 0))
         self.box, self.get = box, lambda: {"do": "discord", "text": " ".join(box.get().split())}
 
     def _wall(self):
@@ -1040,10 +1040,8 @@ class Webhook:
         self.alert = tk.BooleanVar(editor.win, bool(plugin.ours.setting("clip", "alert")))
         ttk.Checkbutton(left, text="An alert on stream: “… made a clip”", variable=self.alert, takefocus=0).pack(anchor="w", pady=(4, 0))
         editor._head(left, "ALSO TO DISCORD, OR ANOTHER WEBHOOK")
-        self.link = entry(editor.colors, left, kept.get("link", ""))
-        self.link.pack(fill="x", ipady=3)
-        ttk.Label(left, style="Muted.TLabel", wraplength=LEFT - 10, justify="left", text="Discord: a channel's settings › Integrations › "
-                  "Webhooks › Copy Webhook URL. Keep it to yourself.").pack(anchor="w", pady=(4, 6))
+        from .webhookspage import WhereLine
+        self.where = WhereLine(editor, left, "clip", LEFT + 120).pack(fill="x", pady=(0, 6))
         self.text = self._entry(left, "It says", kept.get("text") or webhook.TEXT)
         self.name = self._entry(left, "Name", kept.get("name", webhook.NAME))
         self.picture = tk.BooleanVar(editor.win, kept.get("picture", True))
@@ -1068,19 +1066,19 @@ class Webhook:
 
     def now(self):
         """(No name: that of the webhook.)"""
-        return {"link": self.link.get().strip(), "text": " ".join(self.text.get().split()) or webhook.TEXT,
+        return {"link": self.editor.plugin.webhooks.own_link("clip"), "text": " ".join(self.text.get().split()) or webhook.TEXT,
                 "name": " ".join(self.name.get().split()), "picture": bool(self.picture.get()),
                 "song": bool(self.song.get())}
 
     def problem(self):
-        return webhook.problem(self.now()["link"])
+        return ""               # (its link: Settings › Webhooks)
 
     def save(self):
         self.editor.plugin.ours.change_standard("clip", webhook=self.now(), length=self.length.value, alert=bool(self.alert.get()))
 
     def _test(self):
         now, plugin = self.now(), self.editor.plugin
-        wrong = self.problem() or ("" if now["link"] else "Paste the link first.")
+        wrong = "" if now["link"] else "Give !clip a webhook first: Webhooks…."
         self.told.configure(text=wrong or "Sending…")
         if not wrong:
             plugin.stream_commands.to_webhook({"user": plugin.streamer, "link": "https://www.twitch.tv/" + plugin.streamer, "title": "A test",

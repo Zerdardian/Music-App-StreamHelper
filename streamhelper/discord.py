@@ -149,8 +149,10 @@ class Discord:
         return body
 
     def where(self, kind="live"):
-        """The webhook's link, or the bot's channel (see outlet.py)."""
-        return outlet.target(self.plugin, kind, self.link)
+        """The webhook's link, or the bot's channel (see outlet.py). The screenshots and the action have a webhook of their own, or this one
+        (Settings › Webhooks)."""
+        link = self.plugin.webhooks.link(kind) if kind in ("screenshots", "action") else self.link
+        return outlet.target(self.plugin, kind, link)
 
     def _send(self, work, done=lambda answer: None, told=lambda problem: None, kind="live", link=None):
         link = self.where(kind) if link is None else link
@@ -269,14 +271,15 @@ class Discord:
         """The action "Post to Discord"."""
         where = self.where("action")
         if not where:
-            run.told("Not posted: paste the link of a Discord webhook first, in Settings › Discord.")
+            run.told("Not posted: give “Post to Discord” a webhook first, in Settings › Webhooks.")
             return
         values = {**run.values, **{key: (lambda v=value: webhook.plain(v() if callable(v) else v)) for key, value in run.values.items()
                                    if key in ("user", "target", "text") or key.isdigit()}}
         text = fill(action["text"], values).strip()[:webhook.LONGEST]
         if not text:
             return
-        self._send(lambda link: outlet.post(link, {"content": text, "allowed_mentions": {"parse": []}}), link=where)
+        body = {"content": text, "allowed_mentions": {"parse": []}, **self.plugin.webhooks.username("action")}
+        self._send(lambda link: outlet.post(link, body), link=where)
         run.told(f"Posted on Discord: {text}")
 
 

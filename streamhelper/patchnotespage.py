@@ -31,8 +31,6 @@ class PatchNotesPage:
         self._typing = self._entry = None       # what's being typed in the list: (what, key), see _type(); and its box
         self._typing_y = 0
         self._bottom = 0
-        self.chosen = ""                # a picture file chosen, not yet on the webhook
-        self._face = None               # (the PhotoImage shown)
         for column in (0, 1):
             page.columnconfigure(column, weight=1, uniform="half")
         page.rowconfigure(1, weight=1)
@@ -40,46 +38,15 @@ class PatchNotesPage:
         for column, half in enumerate((left, right)):
             half.grid(row=0, column=column, sticky="new", padx=(0, 26) if not column else 0)
 
-        pages._head(left, "ITS OWN WEBHOOK", 0)
-        row = ttk.Frame(left)
-        row.pack(fill="x", pady=(0, 4))
-        ttk.Label(row, text="Webhook").pack(side="left")
-        self.link = entry(c, row, self.notes.link, 22)
-        self.link.configure(show="•")
-        self.link.pack(side="right", ipady=3)
-        self.link.bind("<FocusOut>", lambda e: self._keep_link())
-        self.link.bind("<Return>", lambda e: self._keep_link())
-        pages._note(left, "For the channel you want them in, such as #patch-notes: a channel's settings › Integrations › Webhooks › Copy "
-                          "Webhook URL. Keep it to yourself: it's kept encrypted on this PC. In a forum channel each post becomes a thread of its "
-                          "own, named after the title.", 0, HALF)
+        from .webhookspage import WhereLine
+        self.where = WhereLine(pages, left, "patch", HALF).pack(fill="x")
         row = ttk.Frame(left)
         row.pack(fill="x", pady=(8, 0))
         ttk.Button(row, text="Send a test", takefocus=0, command=self._test).pack(side="left")
         self.told = ttk.Label(row, style="Muted.TLabel", wraplength=HALF - 100, justify="left")
         self.told.pack(side="left", padx=10)
-
-        pages._head(left, "ITS NAME AND PICTURE")
-        row = ttk.Frame(left)
-        row.pack(fill="x", pady=(0, 6))
-        self.face = tk.Label(row, bg="#9b7fe0", width=6, height=3)
-        self.face.pack(side="left")
-        side = ttk.Frame(row)
-        side.pack(side="left", fill="x", expand=True, padx=(12, 0))
-        ttk.Button(side, text="Choose a picture…", takefocus=0, command=self._choose).pack(anchor="w")
-        line = ttk.Frame(side)
-        line.pack(fill="x", pady=(6, 0))
-        ttk.Label(line, text="Name").pack(side="left")
-        self.name = entry(c, line, self.notes.saved.get("name", ""), 18)
-        self.name.pack(side="right", ipady=3)
-        row = ttk.Frame(left)
-        row.pack(fill="x", pady=(2, 0))
-        ttk.Button(row, text="Put them on the webhook", takefocus=0, command=self._put_look).pack(side="left")
-        ttk.Button(left, text="Same as the live message", takefocus=0, command=self._same_look).pack(anchor="w", pady=(6, 0))
-        self.look_told = ttk.Label(left, style="Muted.TLabel", wraplength=HALF, justify="left")
-        self.look_told.pack(anchor="w", pady=(4, 0))
-        pages._note(left, "Discord shows them with every post of this webhook. “Same as the live message” uses those of Settings › Discord.",
-                    2, HALF)
-        self._show_face()
+        pages._note(left, "Its webhook, with its name and picture: Settings › Webhooks. In a forum channel each post becomes a thread of "
+                          "its own, named after the title.", 4, HALF)
 
         pages._head(right, "THE MESSAGE", 0)
         row = ttk.Frame(right)
@@ -110,8 +77,8 @@ class PatchNotesPage:
         self.picture_told = ttk.Label(right, style="Muted.TLabel", wraplength=HALF, justify="left")
         self.picture_told.pack(anchor="w")
         self._show_picture()
-        ttk.Label(right, text="Collect by themselves").pack(anchor="w", pady=(10, 4))
-        ticks = ttk.Frame(right)
+        ttk.Label(left, text="Collect by themselves").pack(anchor="w", pady=(14, 4))
+        ticks = ttk.Frame(left)
         ticks.pack(fill="x")
         for column in (0, 1):
             ticks.columnconfigure(column, weight=1, uniform="tick")
@@ -123,7 +90,7 @@ class PatchNotesPage:
             ttk.Checkbutton(cell, text=text, variable=var, takefocus=0, command=lambda k=key: self._collect(k)).pack(anchor="w")
             if about:
                 ttk.Label(cell, text=about, style="Muted.TLabel", wraplength=HALF // 2 - 10, justify="left").pack(anchor="w", padx=(22, 0))
-        pages._note(right, "New, removed and renamed ones; also a sound's command, a command's text, a price, and on or off. Emotes: "
+        pages._note(left, "New, removed and renamed ones; also a sound's command, a command's text, a price, and on or off. Emotes: "
                            "your channel's only, compared with the last post; the new ones go in one picture, side by side.", 2, HALF)
 
         below = ttk.Frame(page)
@@ -188,6 +155,7 @@ class PatchNotesPage:
         self._looking = self.win.after(LOOK, self._look)
 
     def refresh(self, quiet=False):
+        self.where.refresh()
         notes = self.notes.saved
         layout = self.notes.layout()
         now = (repr(layout), notes["since"])
@@ -510,7 +478,6 @@ class PatchNotesPage:
 
     def _ready(self):
         """Keep what's typed; False if the ping isn't right yet."""
-        self._keep_link()
         self._keep_title()
         self._keep_once()
         return not self._keep_ping()
@@ -535,10 +502,10 @@ class PatchNotesPage:
         if not self._ready():
             return
         count = self.notes.count()
-        if count and self.notes.link and self.notes.saved["preview"]:
+        if count and self.notes.where() and self.notes.saved["preview"]:
             self._preview()
             return
-        if count and self.notes.link and not messagebox.askyesno(
+        if count and self.notes.where() and not messagebox.askyesno(
                 "Post patch notes", f"Post “{self.notes.title()}” on Discord, with {count} line{'s' * (count != 1)}?\n\n{self.notes.ping_name()}",
                 parent=self.win):
             return
@@ -555,10 +522,6 @@ class PatchNotesPage:
                 self._show_once()
                 self.refresh()
         self.notes.post(told)
-
-    def _keep_link(self):
-        why = self.notes.set_link(self.link.get())
-        self.told.configure(text=why or ("Kept, encrypted on this PC." if self.notes.link else ""))
 
     def _keep_title(self):
         title = " ".join(self.title.get().split())[:200]
@@ -627,58 +590,9 @@ class PatchNotesPage:
         self.refresh()
 
     # ------------------------------------------------------------ its name and picture
-    def _show_face(self):
-        path = self.chosen or self.notes.picture
-        picture = None
-        if path:
-            try:
-                from PIL import Image, ImageDraw, ImageOps, ImageTk
-                with Image.open(path) as image:
-                    image = ImageOps.fit(ImageOps.exif_transpose(image).convert("RGBA"), (168, 168), Image.LANCZOS)
-                mask = Image.new("L", image.size, 0)
-                ImageDraw.Draw(mask).ellipse((0, 0, *image.size), fill=255)
-                back = Image.new("RGBA", image.size, (0, 0, 0, 0))
-                back.paste(image, mask=mask)
-                picture = self._face = ImageTk.PhotoImage(back.resize((56, 56), Image.LANCZOS), master=self.win)
-            except Exception:
-                picture = None
-        if picture is not None:
-            self.face.configure(image=picture, width=56, height=56, bg=self.colors["BG"])
-        else:
-            self.face.configure(image="", width=6, height=3, bg="#9b7fe0")
-
-    def _choose(self):
-        path = filedialog.askopenfilename(parent=self.win, title="A picture for the webhook",
-                                          filetypes=[("Pictures", "*.png *.jpg *.jpeg *.gif *.webp *.bmp"), ("All files", "*.*")])
-        if path:
-            self.chosen = path
-            self._show_face()
-            self.look_told.configure(text="Not on the webhook yet.")
-
-    def _looked(self, problem, done):
-        if not self.look_told.winfo_exists():
-            return
-        self.look_told.configure(text=problem or done)
-        if not problem:
-            self.chosen = ""
-            self.name.delete(0, "end")
-            self.name.insert(0, self.notes.saved.get("name", ""))
-        self._show_face()
-
-    def _put_look(self):
-        self._keep_link()
-        self.look_told.configure(text="Sending…")
-        self.notes.set_look(self.name.get(), self.chosen, lambda problem: self._looked(problem, "Done: Discord shows them with the next post."))
-
-    def _same_look(self):
-        self._keep_link()
-        self.look_told.configure(text="Sending…")
-        self.notes.same_look(lambda problem: self._looked(problem, "Done: the same name and picture as the live message."))
-
     def _test(self):
-        self._keep_link()
-        if not self.notes.link:
-            self.told.configure(text="Paste the link first.")
+        if not self.notes.where():
+            self.told.configure(text="Give it a webhook first: Webhooks….")
             return
         self.told.configure(text="Sending…")
         self.notes.test(lambda problem: self.told.winfo_exists() and self.told.configure(text=problem))

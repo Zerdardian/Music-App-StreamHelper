@@ -20,6 +20,14 @@ What's new in the Stream helper plugin for Music Player, newest first.
 - With the Discord bot on, four pages move there: Settings › Discord (Live on Discord), Settings › Patch notes, Commands › On
   Discord (Command list) and Moderation › Log on Discord (Moderator log). Here they say where they went, with “Open it”. Only the
   pages move: the settings stay Stream helper's, and with the bot off the pages are back here. The weekly schedule stays here.
+- Settings › Webhooks: every webhook Stream helper posts with on one page, also without the Discord bot (the links you had are
+  there by themselves). Each with an example channel, a Test, and its name and picture. The schedule, the screenshots, the action
+  “Post to Discord” and the command list can share the live message's webhook and still post with a name of their own (the
+  picture is then the shared webhook's), or have their own webhook; the moderator log its own or the one of the list for mods.
+  “Same name and picture for all” stays. With the Discord bot on, each row says whether it's used, a backup or missing.
+- The other pages lost their webhook parts: Discord, Patch notes, Schedule, Commands › On Discord, Moderation › Log on Discord
+  and !clip's editor say in one line what they're posted with, with a button to Webhooks. Patch notes: “Collect by themselves”
+  moved to the left.
 
 **1.18.0** (2026-12-27)
 - More in the patch notes, collected by themselves (each with its own tick in Settings › Patch notes):

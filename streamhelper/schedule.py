@@ -321,7 +321,7 @@ class Schedule:
         if not link:
             told("There's no webhook yet.")
             return
-        body = self.week_post()
+        body = {**self.week_post(), **self.plugin.webhooks.username("schedule")}
         if outlet.via_bot(link) and outlet.is_forum(link):
             body = {**body, "thread_name": "📅 The week"}
         self.api.run_in_background(lambda: outlet.post(link, body), lambda answer, error: told(str(error) if error else ""))

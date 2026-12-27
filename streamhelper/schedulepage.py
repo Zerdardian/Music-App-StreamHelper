@@ -122,6 +122,7 @@ class SchedulePage:
         return self.frame.winfo_exists()
 
     def shown(self):
+        self.where.refresh()
         self.schedule.used()
         if time.time() - self.schedule.read_at > 60:
             self._read()
@@ -315,24 +316,8 @@ class SchedulePage:
         self.post_time = Choice(row, {t: t for t in POST_TIMES}, schedule.rule("post_time"), 6,
                                 lambda: schedule.change_rule("post_time", self.post_time.value))
         self.post_time.pack(side="left", padx=6)
-        row = ttk.Frame(parent)
-        row.pack(fill="x", pady=(10, 0))
-        ttk.Label(row, text="Webhook").pack(side="left")
-        self.hook = Choice(row, {False: "Same as the live message", True: "Another webhook…"}, schedule.rule("own_hook"), 22, self._hook_chosen)
-        self.hook.pack(side="right")
-        self.own = ttk.Frame(parent)
-        line = ttk.Frame(self.own)
-        line.pack(fill="x")
-        self.own_link = entry(c, line, schedule.own_link, 26)
-        self.own_link.configure(show="•")
-        self.own_link.pack(side="left", ipady=3)
-        self.own_link.bind("<FocusOut>", lambda e: self._keep_link())
-        self.own_link.bind("<Return>", lambda e: self._keep_link())
-        ttk.Label(self.own, style="Muted.TLabel", wraplength=HALF, justify="left",
-                  text="Its own link, such as for a #schedule channel. Kept encrypted on this PC.").pack(anchor="w", pady=(4, 0))
-        ttk.Button(self.own, text="Same name and picture as the live message", takefocus=0, command=self._same_look).pack(anchor="w", pady=(6, 0))
-        self.same_note = ttk.Label(parent, style="Muted.TLabel", wraplength=HALF, justify="left",
-                                   text="With the webhook of Settings › Discord: no new link needed.")
+        from .webhookspage import WhereLine
+        self.where = WhereLine(self, parent, "schedule", HALF).pack(fill="x", pady=(10, 0))
         row = self.post_row = ttk.Frame(parent)
         row.pack(fill="x", pady=(10, 0))
         ttk.Button(row, text="Post it now", takefocus=0, command=self._post_now).pack(side="left")
@@ -341,30 +326,8 @@ class SchedulePage:
         ttk.Label(parent, style="Muted.TLabel", wraplength=HALF, justify="left",
                   text="!schedule is under Commands, with its own texts. {schedule.next}, {schedule.when}, {schedule.week} and "
                        "{schedule.back} work in every text, also in timers and the live message.").pack(anchor="w", pady=(12, 0))
-        self._hook_chosen(keep=False)
-
-    def _hook_chosen(self, keep=True):
-        if keep:
-            self.schedule.change_rule("own_hook", self.hook.value)
-        if self.hook.value:
-            self.same_note.pack_forget()
-            self.own.pack(fill="x", pady=(6, 0), before=self.post_row)
-        else:
-            self.own.pack_forget()
-            self.same_note.pack(anchor="w", pady=(4, 0), before=self.post_row)
-
-    def _keep_link(self):
-        problem = self.schedule.set_own_link(self.own_link.get())
-        self.post_told.configure(text=problem or ("Kept, encrypted on this PC." if self.schedule.own_link else ""))
-
-    def _same_look(self):
-        self._keep_link()
-        self.post_told.configure(text="Sending…")
-        self.schedule.same_look(lambda problem: self.alive() and self.post_told.configure(text=problem or "Done: the same name and picture."))
 
     def _post_now(self):
-        if self.hook.value:
-            self._keep_link()
         self.post_told.configure(text="Sending…")
         self.schedule.read(lambda: self.schedule.post(lambda problem: self.alive() and self.post_told.configure(text=problem or "Posted.")))
 

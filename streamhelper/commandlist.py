@@ -238,10 +238,11 @@ class CommandList:
                     if self.apart() and self.changed_since(MODS):
                         self.post(lambda problem: None, part=MODS)
             told(str(error) if error else "")
-        self.api.run_in_background(lambda: self._send(link, bodies, before, title), over)
+        named = self.plugin.webhooks.username("list") if part == LIST else {}
+        self.api.run_in_background(lambda: self._send(link, bodies, before, title, named), over)
 
     @staticmethod
-    def _send(link, bodies, before, title):
+    def _send(link, bodies, before, title, named=None):
         """(In the background.) Change the messages that are there, post the ones that are new, take away those left over."""
         thread, ids = before.get("thread", ""), list(before.get("messages", []))
         there = outlet.in_thread(link, thread) if thread else link
@@ -258,8 +259,9 @@ class CommandList:
                     if not gone:
                         raise
                     if n == 0:          # (the first was taken away on Discord: all of it anew)
-                        return CommandList._send(link, bodies, {}, title)
+                        return CommandList._send(link, bodies, {}, title, named)
                     ids = ids[:n]
+            body = {**body, **(named or {})}         # (a name of its own, for a new message: a change keeps the name it had)
             if thread:
                 answer = outlet.answer(there, body)
             else:

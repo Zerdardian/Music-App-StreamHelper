@@ -1,8 +1,8 @@
-"""The page Settings › Discord: the webhook, the message when you go live, and what happens when the stream ends (see discord.py).
+"""The page Settings › Discord: the message when you go live, and what happens when the stream ends (see discord.py).
 On the right how the message looks in Discord."""
 
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import ttk
 
 from .discord import ENDS, MENTIONS, WORDS, ended
 from .editor import Choice
@@ -20,7 +20,6 @@ class DiscordPage:
         self.pages, self.plugin, self.win, self.colors = pages, pages.plugin, pages.win, pages.colors
         self.discord, c = self.plugin.discord, pages.colors
         self._soon = None
-        self.chosen = ""                # a picture file chosen, not yet on the webhook
         self._pictures = {}             # size -> the PhotoImage shown (Tk forgets one nothing keeps)
         for column in (0, 1):
             page.columnconfigure(column, weight=1, uniform="half")
@@ -28,48 +27,17 @@ class DiscordPage:
         for column, half in enumerate((left, right)):
             half.grid(row=0, column=column, sticky="new", padx=(0, 26) if not column else 0)
 
-        pages._head(left, "THE WEBHOOK", 0)
-        row = ttk.Frame(left)
-        row.pack(fill="x", pady=(0, 4))
-        ttk.Label(row, text="Webhook").pack(side="left")
-        self.link = entry(c, row, self.discord.link, 22)
-        self.link.configure(show="•")
-        self.link.pack(side="right", ipady=3)
-        self.link.bind("<FocusOut>", lambda e: self._keep_link())
-        self.link.bind("<Return>", lambda e: self._keep_link())
-        pages._note(left, "Discord: a channel's settings › Integrations › Webhooks › Copy Webhook URL. Keep it to yourself: it's kept encrypted on this PC.",
-                    0, HALF)
+        from .webhookspage import WhereLine
+        self.where = WhereLine(pages, left, "live", HALF).pack(fill="x")
         row = ttk.Frame(left)
         row.pack(fill="x", pady=(8, 0))
         self.test = ttk.Button(row, text="Send a test", takefocus=0, command=self._test)
         self.test.pack(side="left")
         self.told = ttk.Label(row, style="Muted.TLabel", wraplength=HALF - 100, justify="left")
         self.told.pack(side="left", padx=10)
+        pages._note(left, "Its webhook, with its name and picture: Settings › Webhooks.", 4, HALF)
 
-        pages._head(left, "ITS NAME AND PICTURE")
-        row = ttk.Frame(left)
-        row.pack(fill="x", pady=(0, 6))
-        self.face = tk.Label(row, bg=c["PANEL"], width=6, height=3)
-        self.face.pack(side="left")
-        side = ttk.Frame(row)
-        side.pack(side="left", fill="x", expand=True, padx=(12, 0))
-        ttk.Button(side, text="Choose a picture…", takefocus=0, command=self._choose).pack(anchor="w")
-        line = ttk.Frame(side)
-        line.pack(fill="x", pady=(6, 0))
-        ttk.Label(line, text="Name").pack(side="left")
-        self.name = entry(c, line, self.discord.rule("name"), 20)
-        self.name.pack(side="right", ipady=3)
-        self.name.bind("<KeyRelease>", lambda e: self._show_preview(), add="+")
-        row = ttk.Frame(left)
-        row.pack(fill="x", pady=(2, 0))
-        self.put = ttk.Button(row, text="Put them on the webhook", takefocus=0, command=self._put_look)
-        self.put.pack(side="left")
-        self.look_told = ttk.Label(left, style="Muted.TLabel", wraplength=HALF, justify="left")
-        self.look_told.pack(anchor="w", pady=(4, 0))
-        pages._note(left, "Discord shows them with every message of this webhook, also those of Add… › Post to Discord. "
-                          "A picture is made square, from its middle.", 4, HALF)
-
-        pages._head(left, "WHEN YOU GO LIVE")
+        pages._head(left, "WHEN YOU GO LIVE", 14)
         self.live = tk.BooleanVar(self.win, self.discord.rule("live"))
         ttk.Checkbutton(left, text="Post a message", variable=self.live, takefocus=0, command=lambda: self._change("live", bool(self.live.get()))).pack(anchor="w", pady=(0, 4))
         row = ttk.Frame(left)
@@ -102,7 +70,7 @@ class DiscordPage:
         note.pack(fill="x", pady=(14, 0))
         tk.Frame(note, bg=c["ACCENT"], width=3).pack(side="left", fill="y")
         tk.Label(note, bg=c["PANEL"], fg=c["FG"], font=("Segoe UI", 9), wraplength=HALF - 20, justify="left", padx=12, pady=7,
-                 text="Also as an action: Add… › Post to Discord, in commands, timers and alerts, with the same webhook. "
+                 text="Also as an action: Add… › Post to Discord, in commands, timers and alerts, with its webhook (Settings › Webhooks). "
                       "Such as a message when a raid comes in.").pack(side="left")
         self._show_faces()
         self.refresh()
@@ -135,7 +103,7 @@ class DiscordPage:
 
     def _picture(self, size):
         """The chosen picture (or the one on the webhook), round as in Discord, or None."""
-        path = self.chosen or self.discord.picture
+        path = self.discord.picture
         if not path:
             return None
         try:
@@ -152,36 +120,15 @@ class DiscordPage:
         return self._pictures[size]
 
     def _show_faces(self):
-        for label, size, color in ((self.face, 56, self.colors["BG"]), (self.shown_face, 32, DISCORD)):
+        for label, size, color in ((self.shown_face, 32, DISCORD),):
             picture = self._picture(size)
             if picture is not None:
                 label.configure(image=picture, width=size, height=size, bg=color)
             else:
                 label.configure(image="", width=6 if size > 40 else 4, height=3 if size > 40 else 2, bg="#9b7fe0")
 
-    def _choose(self):
-        path = filedialog.askopenfilename(parent=self.win, title="A picture for the webhook",
-                                          filetypes=[("Pictures", "*.png *.jpg *.jpeg *.gif *.webp *.bmp"), ("All files", "*.*")])
-        if path:
-            self.chosen = path
-            self._show_faces()
-            self.look_told.configure(text="Not on the webhook yet.")
-
-    def _put_look(self):
-        self._keep_link()
-        self.look_told.configure(text="Sending…")
-
-        def told(problem):
-            if not self.look_told.winfo_exists():
-                return
-            if not problem:
-                self.chosen = ""
-                self._show_faces()
-            self.look_told.configure(text=problem or "Done: Discord shows them from now on.")
-        self.discord.set_look(self.name.get(), self.chosen, told)
-
     def _show_preview(self):
-        self.shown_name.configure(text=" ".join(self.name.get().split()) or self.discord.rule("name") or "Your webhook")
+        self.shown_name.configure(text=self.discord.rule("name") or "Your webhook")
         values = self.discord.values(EXAMPLE_TITLE, EXAMPLE_GAME)[0]
         text = fill(" ".join(self._text().split(" ")), values).strip()
         call = MENTIONS.get(self.mention.value, "") if self.mention.value else ""
@@ -216,16 +163,10 @@ class DiscordPage:
         if text.strip() and text != self.discord.rule("text"):
             self._change("text", text)
 
-    def _keep_link(self):
-        why = self.discord.set_link(self.link.get())
-        self.told.configure(text=why or ("Kept, encrypted on this PC." if self.discord.link else ""))
-        self.refresh()
-
     def _test(self):
-        self._keep_link()
         self._keep_text()
-        if not self.discord.link:
-            self.told.configure(text="Paste the link first.")
+        if not self.discord.where():
+            self.told.configure(text="Give it a webhook first: Webhooks….")
             return
         self.told.configure(text="Sending…")
         self.discord.test(lambda problem: self.told.winfo_exists() and self.told.configure(text=problem))
@@ -238,3 +179,5 @@ class DiscordPage:
             if box.value != self.discord.rule(name) and self.discord.rule(name) in box.choices:
                 box.current(box.choices.index(self.discord.rule(name)))
         self._show_preview()
+        self._show_faces()
+        self.where.refresh()

@@ -195,17 +195,17 @@ class Screenshots:
 
     # ------------------------------------------------------------ Discord
     def post(self, one, text, told=lambda problem: None):
-        """On Discord, with the webhook of Settings › Discord."""
+        """On Discord, with its webhook (Settings › Webhooks)."""
         discord = self.plugin.discord
         if not discord.where("screenshots"):
-            told("Paste the link of a Discord webhook first, in Settings › Discord.")
+            told("Give “Screenshots” a webhook first, in Settings › Webhooks.")
             return
         path, text = self.path(one), webhook.plain(text)[:webhook.LONGEST]
 
         def work(link):
             with open(path, "rb") as file:
                 data = file.read()
-            body = {"content": text, "allowed_mentions": {"parse": []}}
+            body = {"content": text, "allowed_mentions": {"parse": []}, **self.plugin.webhooks.username("screenshots")}
             try:
                 return outlet.post_file(link, body, "screenshot.png", data)
             except webhook.Forum:

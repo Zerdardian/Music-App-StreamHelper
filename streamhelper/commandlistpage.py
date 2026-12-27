@@ -8,7 +8,6 @@ import webbrowser
 from tkinter import ttk
 
 from .commandlist import LIST, MODS, NAMES, ORDER
-from .editor import Choice
 from .textbox import entry
 
 WIDE = 560                      # pixels of text
@@ -50,24 +49,8 @@ class CommandListPage:
                        "Discord yet. Make one that never expires (Invite People › Edit invite link). Without one, {link} is the "
                        "link to the list, which only works for who's on your Discord already; {message} is always that one.").pack(
             anchor="w", padx=(82, 0), pady=(4, 0))
-        row = ttk.Frame(page)
-        row.pack(fill="x", pady=(8, 0))
-        ttk.Label(row, text="Webhook", width=10).pack(side="left")
-        self.hook = Choice(row, {False: "Same as the live message", True: "Another webhook…"}, self.list.rule("own_hook"), 24, self._hook_chosen)
-        self.hook.pack(side="left")
-        self.own = ttk.Frame(page)
-        line = ttk.Frame(self.own)
-        line.pack(fill="x")
-        self.own_link = entry(c, line, self.list.own_link, 40)
-        self.own_link.configure(show="•")
-        self.own_link.pack(side="left", ipady=3)
-        self.own_link.bind("<FocusOut>", lambda e: self._keep_link())
-        self.own_link.bind("<Return>", lambda e: self._keep_link())
-        ttk.Button(line, text="Same name and picture as the live message", takefocus=0, command=self._same_look).pack(side="left", padx=(8, 0))
-        ttk.Label(self.own, style="Muted.TLabel", wraplength=WIDE, justify="left",
-                  text="Its own link, such as for a #commands channel. Kept encrypted on this PC.").pack(anchor="w", pady=(4, 0))
-        self.same_note = ttk.Label(page, style="Muted.TLabel", wraplength=WIDE, justify="left",
-                                   text="With the webhook of Settings › Discord: no new link needed.")
+        from .webhookspage import WhereLine
+        self.where = WhereLine(pages, page, "list", WIDE).pack(fill="x", pady=(10, 6))
         self.after_hook = ttk.Frame(page)
         self.after_hook.pack(fill="x")
         self.auto = self._tick(self.after_hook, "Change it on Discord by itself when commands change (within a minute)", "auto")
@@ -84,19 +67,10 @@ class CommandListPage:
         self.mods_title.pack(side="left", ipady=3)
         self.mods_title.bind("<FocusOut>", lambda e: self._keep_title())
         self.mods_title.bind("<Return>", lambda e: self._keep_title())
-        line = ttk.Frame(self.for_mods)
-        line.pack(fill="x", pady=(8, 0))
-        ttk.Label(line, text="Webhook", width=10).pack(side="left")
-        self.mods_link = entry(c, line, self.list.mods_link, 34)
-        self.mods_link.configure(show="•")
-        self.mods_link.pack(side="left", ipady=3)
-        self.mods_link.bind("<FocusOut>", lambda e: self._keep_mods_link())
-        self.mods_link.bind("<Return>", lambda e: self._keep_mods_link())
-        ttk.Button(line, text="Same name and picture", takefocus=0, command=lambda: self._same_look(MODS)).pack(side="left", padx=(8, 0))
+        self.mods_where = WhereLine(pages, self.for_mods, "mods_list", WIDE).pack(fill="x", pady=(8, 0))
         ttk.Label(self.for_mods, style="Muted.TLabel", wraplength=WIDE, justify="left",
-                  text="The link of a webhook in a channel only mods see. Kept encrypted on this PC. The commands for mods are then "
-                       "only in this list, not in the one for everybody; !commands always sends to the one for everybody.").pack(
-            anchor="w", pady=(4, 0))
+                  text="The commands for mods are then only in this list, not in the one for everybody; !commands always sends to the "
+                       "one for everybody.").pack(anchor="w", pady=(4, 0))
         line = ttk.Frame(self.for_mods)
         line.pack(fill="x", pady=(8, 0))
         self.mods_post = ttk.Button(line, text="Post it", takefocus=0, command=lambda: self._post(False, MODS))
@@ -132,7 +106,6 @@ class CommandListPage:
         ttk.Label(page, style="Muted.TLabel", wraplength=WIDE, justify="left",
                   text="!commands is on the tab Stream of Commands, with its own texts. It goes on by itself once the list is on "
                        "Discord.").pack(anchor="w", pady=(10, 0))
-        self._hook_chosen(keep=False)
         self.refresh()
 
     def alive(self):
@@ -170,6 +143,8 @@ class CommandListPage:
                     opening.pack(side="left", padx=(8, 0))
             if not told.cget("text").endswith("…"):
                 told.configure(text=self._state(part))
+        self.where.refresh()
+        self.mods_where.refresh()
         for var, rule in ((self.auto, "auto"), (self.mods, "mods"), (self.apart, "mods_hook")):
             if var.get() != bool(self.list.rule(rule)):
                 var.set(bool(self.list.rule(rule)))
@@ -186,8 +161,7 @@ class CommandListPage:
     def _state(self, part=LIST):
         posted = self.list.posted(part)
         if not self.list.link(part):
-            return "Paste the link of a webhook first (here, or in Settings › Discord)." if part == LIST else \
-                "Paste the link of a webhook for the mods' list first."
+            return "Give it a webhook first: Webhooks…." if part == LIST else "Give the list for mods a webhook first: Webhooks…."
         if not posted:
             return "Not on Discord yet."
         if self.list.changed_since(part) and self.list.failed(part):
@@ -244,44 +218,10 @@ class CommandListPage:
             self.invite.insert(0, self.list.rule("invite"))
         self.told.configure(text=problem or self._state())
 
-    def _hook_chosen(self, keep=True):
-        if keep:
-            self.list.change_rule("own_hook", self.hook.value)
-        if self.hook.value:
-            self.same_note.pack_forget()
-            self.own.pack(fill="x", pady=(6, 0), before=self.after_hook)
-        else:
-            self.own.pack_forget()
-            self.same_note.pack(anchor="w", pady=(4, 0), before=self.after_hook)
-        self.told.configure(text=self._state())
-
-    def _keep_link(self):
-        problem = self.list.set_own_link(self.own_link.get())
-        self.told.configure(text=problem or self._state())
-
-    def _keep_mods_link(self):
-        problem = self.list.set_own_link(self.mods_link.get(), MODS)
-        self.mods_told.configure(text=problem or self._state(MODS))
-        return problem
-
-    def _same_look(self, part=LIST):
-        label = self.mods_told if part == MODS else self.told
-        if part == MODS:
-            if self._keep_mods_link():
-                return
-        else:
-            self._keep_link()
-        label.configure(text="Sending…")
-        self.list.same_look(lambda problem: self.alive() and label.configure(text=problem or "Done: the same name and picture."), part)
-
     def _post(self, again, part=LIST):
         label = self.mods_told if part == MODS else self.told
         self._keep_title()
         self._keep_invite()
-        if self.hook.value:
-            self._keep_link()
-        if part == MODS and self._keep_mods_link():
-            return
         label.configure(text="Sending…")
 
         def told(problem):

@@ -12,7 +12,7 @@ PARTS = ("Overview", "Commands", "Timers", "Rewards", "Alerts", "Events", "Credi
          *(f"Songs › {name}" for name in SONGS), "Settings › General", "Settings › Connection", "Settings › Stream together",
          "Settings › Discord", "Settings › Microphone", "Settings › League of Legends", "Settings › League in OBS",
          "Settings › League alerts", "Settings › Schedule", "Settings › Patch notes", "Screenshots", "Commands › On Discord", "Clips",
-         "Moderation › Log on Discord", *(f"Giveaways › {name}" for name in GIVEAWAYS), "Goals")
+         "Moderation › Log on Discord", *(f"Giveaways › {name}" for name in GIVEAWAYS), "Goals", "Settings › Webhooks")
 # Each page: its tabs, each with its parts (one page with one tab has no tabs on top).
 GROUPS = (
     ("Overview", (("Overview", ("Overview",)),)),
@@ -27,7 +27,7 @@ GROUPS = (
                ("Rules", ("Songs › Rules", "Songs › Who can request", "Songs › Blocked")), ("Texts", ("Songs › Questions", "Songs › Messages")))),
     ("League", (("Account", ("Settings › League of Legends",)), ("In OBS", ("Settings › League in OBS",)), ("Alerts", ("Settings › League alerts",)))),
     ("Settings", (("General", ("Settings › General", "Settings › Stream together")), ("Connection", ("Settings › Connection",)),
-                  ("Discord", ("Settings › Discord",)), ("Patch notes", ("Settings › Patch notes",)), ("Microphone", ("Settings › Microphone",)), ("Schedule", ("Settings › Schedule",)))),
+                  ("Webhooks", ("Settings › Webhooks",)), ("Discord", ("Settings › Discord",)), ("Patch notes", ("Settings › Patch notes",)), ("Microphone", ("Settings › Microphone",)), ("Schedule", ("Settings › Schedule",)))),
 )
 PAGES = tuple(name for name, _ in GROUPS)
 WHERE = {PARTS.index(part): (group, tab) for group, (_, tabs) in enumerate(GROUPS) for tab, parts in tabs for part in parts}
