@@ -3,6 +3,9 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.19.0** (2026-12-27)
+- With the Discord bot posting through webhooks of its own, Stream helper keeps their links too (encrypted), so its messages can
+  still be changed with the bot off or offline: the live message turns into “was live” (with its buttons), and patch notes the
+  bot posted can be changed or removed under Posted…. Clips through the bot show the name of who made them again.
 - Patch notes: post later. “Post later…” next to Preview… plans the post for a day and a time (up to 4 weeks ahead), such as
   just before the stream: with what's new by then (new lines are added up to the minute it posts), or only what's in the list
   now (what comes after stays for the next post). When the player isn't running then, it posts as soon as it starts (up to 12

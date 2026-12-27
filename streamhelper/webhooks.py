@@ -160,6 +160,19 @@ class Webhooks:
         path = os.path.join(self.api.data_dir, f"webhook_{key}.png")
         return path if os.path.exists(path) else ""
 
+    def bot_look(self, kind):
+        """228: (name, PNG bytes) for the Discord bot's own webhook of this kind of message (see outlet.py): as on this page."""
+        key = next((k for k, *_x, b, _s in KINDS if b == kind), "")
+        if not key:
+            return "", b""
+        picture = self.picture(key) if self.has_look(key) else ""
+        try:
+            with open(picture, "rb") as f:
+                data = f.read(8_000_000)
+        except OSError:
+            data = b""
+        return self.name(key) if self.has_look(key) else "", data
+
     def username(self, key):
         """{"username": …} for a message of a kind that shares a webhook and has a name of its own; else {}."""
         name = " ".join(self._rules(key).get("name", "").split())[:webhook.LONGEST_NAME] if self.sharing(key) else ""

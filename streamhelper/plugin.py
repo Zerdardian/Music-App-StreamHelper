@@ -190,6 +190,8 @@ class StreamHelper:
         self.mod_log = ModLog(self)
         from .webhooks import Webhooks
         self.webhooks = Webhooks(self)          # (all of them in one place: Settings › Webhooks)
+        from . import outlet
+        outlet.setup(self)                      # (228: the links of the Discord bot's own webhooks, kept)
         self.ready = Ready(self)
         self.hype = Hype(self)
         self.goals = Goals(self)

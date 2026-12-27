@@ -111,10 +111,10 @@ class Discord:
                 "link": f"https://twitch.tv/{login}",
                 **{f"schedule.{key}": (lambda key=key: webhook.plain(self.plugin.schedule.word("schedule." + key))) for key in ("next", "when", "week", "back")}}, login
 
-    def body(self, title, game, live=True, mention=True, bot=None, viewers=0, vod=""):
+    def body(self, title, game, live=True, mention=True, bot=None, viewers=0, vod="", buttons=False):
         """The message, as Discord takes it. bot: the Discord bot's outbox, when it goes through the bot: then its role is pinged
         (if chosen), there are buttons, and while live it says how long, how many watch and what plays. vod: the link of the stream's
-        video, after the stream (else the channel's videos)."""
+        video, after the stream (else the channel's videos). buttons: also without the bot (its own webhook, while it's off: 228)."""
         values, login = self.values(title, game)
         text = fill(self.rule("text"), values).strip()
         if not live:
@@ -141,7 +141,7 @@ class Discord:
                 card["description"] = "\n".join(lines)[:600]
                 card["footer"] = {"text": "changed every 5 minutes while live"}
             body["embeds"] = [card]
-        if bot is not None:
+        if bot is not None or buttons:
             buttons = [{"type": 2, "style": 5, "label": "Watch on Twitch" if live else "Watch it on Twitch",
                         "url": values["link"] if live else vod or values["link"] + "/videos"}]
             if live and options.get("role") and options.get("button"):
@@ -237,9 +237,8 @@ class Discord:
     def _where_posted(self):
         """Where the live message is: through the bot (its channel) or the webhook."""
         channel = self.rule("channel")
-        if channel:
-            outbox = outlet.bot(self.plugin)
-            return outlet.Target(outbox, channel, self.link) if outbox is not None else ""
+        if channel:             # (228: with the bot off, through its own webhook when it posted that way)
+            return outlet.posted_at(self.plugin, channel, "")
         return self.link
 
     def look(self):
@@ -285,7 +284,7 @@ class Discord:
         bot = where.outbox if outlet.via_bot(where) else None
 
         def found(vod):
-            body = self.body(title, game, live=False, bot=bot, vod=vod)
+            body = self.body(title, game, live=False, bot=bot, vod=vod, buttons=isinstance(where, outlet.Kept))
             if end == "change" and message:
                 self._send(lambda link: outlet.edit(link, message, body), link=where)
             elif end == "new":

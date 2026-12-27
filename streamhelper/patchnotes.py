@@ -1244,7 +1244,8 @@ class PatchNotes:
         if not record.get("ids"):
             return "Its messages weren't kept (posted before this version)."
         if record["via"] == "bot":
-            return "" if outlet.bot(self.plugin) is not None else "Posted by the Discord bot: turn it on to change this post."
+            return "" if outlet.posted_at(self.plugin, record["thread"] or record["bot_channel"]) else \
+                "Posted by the Discord bot: turn it on to change this post."
         if not self.link:
             return "Its webhook isn't there any more."
         return "" if _print(self.link) == record["hook"] else "Posted with another webhook than the one now: it can't be changed."
@@ -1270,8 +1271,7 @@ class PatchNotes:
     def _target(self, record):
         """Where the post's messages are now (a webhook link or the bot's channel), in the thread if it's one."""
         if record["via"] == "bot":
-            outbox = outlet.bot(self.plugin)
-            return outlet.Target(outbox, record["thread"] or record["bot_channel"], "")
+            return outlet.posted_at(self.plugin, record["thread"] or record["bot_channel"])
         return webhook.in_thread(self.link, record["thread"]) if record.get("thread") else self.link
 
     def change(self, pid, title, layout, picture, told, intro=None, outro=None):
