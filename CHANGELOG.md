@@ -17,6 +17,9 @@ What's new in the Stream helper plugin for Music Player, newest first.
   is sent, unless “Let Discord start the actions too” is ticked and the person has the role picked for it in the Discord bot;
   moderation and chat actions never run from Discord. “Only me” commands stay on Twitch.
 - For /schedule, /goals and /commands of the Discord bot: the coming week, the goals that are on, and the link to the list.
+- With the Discord bot on, four pages move there: Settings › Discord (Live on Discord), Settings › Patch notes, Commands › On
+  Discord (Command list) and Moderation › Log on Discord (Moderator log). Here they say where they went, with “Open it”. Only the
+  pages move: the settings stay Stream helper's, and with the bot off the pages are back here. The weekly schedule stays here.
 
 **1.18.0** (2026-12-27)
 - More in the patch notes, collected by themselves (each with its own tick in Settings › Patch notes):

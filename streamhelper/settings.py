@@ -25,6 +25,7 @@ from .modlogpage import ModLogPage
 from .giveawaypage import GiveawaysPage
 from .goalpage import GoalsPage
 from .commandlistpage import CommandListPage
+from .lent import Moved
 from .streamlogpage import StreamLogPage
 from .rewards import ago
 from .words import var_name
@@ -147,9 +148,9 @@ class SettingsPages:
         self.song_log = Later(lambda: StreamLogPage(self, frames[LOG_PAGE]))
         self.credits = Later(lambda: CreditsPage(self, frames[CREDITS_PAGE]))
         self.screenshots = Later(lambda: ScreenshotsPage(self, frames[SHOTS_PAGE]))
-        self.on_discord = Later(lambda: CommandListPage(self, frames[LIST_PAGE]))
+        self.on_discord = Later(lambda: Moved(self, frames[LIST_PAGE], "list", lambda frame: CommandListPage(self, frame)))
         self.clips = Later(lambda: ClipsPage(self, frames[CLIPS_PAGE]))
-        self.mod_log = Later(lambda: ModLogPage(self, frames[MODLOG_PAGE]))
+        self.mod_log = Later(lambda: Moved(self, frames[MODLOG_PAGE], "modlog", lambda frame: ModLogPage(self, frame)))
         self.giveaways = Later(lambda: GiveawaysPage(self, dict(zip(("now", "rules", "texts", "past"), (frames[n] for n in GIVEAWAY_PAGES)))))
         self.goals = Later(lambda: GoalsPage(self, frames[GOALS_PAGE]))
         self.all = Later(lambda: AllSettings(self, {name: frames[PARTS.index(f"Settings › {name}")] for name in SETTINGS_TABS}))

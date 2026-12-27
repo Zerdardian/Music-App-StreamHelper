@@ -31,13 +31,14 @@ class AllSettings:
         self._shared(self.frames["Stream together"])
         self.league = LeaguePage(pages, self.frames["League of Legends"], self.frames["League in OBS"])
         from .discordpage import DiscordPage
-        self.discord = DiscordPage(pages, self.frames["Discord"])
+        from .lent import Moved
+        self.discord = Moved(pages, self.frames["Discord"], "live", lambda frame: DiscordPage(pages, frame))
         from .micpage import MicPage
         self.micpage = MicPage(pages, self.frames["Microphone"])
         from .schedulepage import SchedulePage
         self.schedule = SchedulePage(pages, self.frames["Schedule"])
         from .patchnotespage import PatchNotesPage
-        self.patch_notes = PatchNotesPage(pages, self.frames["Patch notes"])
+        self.patch_notes = Moved(pages, self.frames["Patch notes"], "patch", lambda frame: PatchNotesPage(pages, frame))
 
     def show(self, name):
         """Go to one of its pages."""
@@ -184,6 +185,7 @@ class AllSettings:
                 var.set(key not in off)
         self.league.refresh()
         self.discord.refresh()
+        self.patch_notes.ensure()
         self.micpage.refresh()
 
 
