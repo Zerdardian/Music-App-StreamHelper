@@ -13,7 +13,8 @@ The settings are in "patch_notes": base ({part: {id: what it was}}, a part only 
 own ([{"id", "text"}]), notes, sections, made (ids given out), title (the standard one), once (this time's title, "" for the
 standard: back to that after posting), ping (one of PING), role (its id, for "role"), collect ({group: True/False}), last ({"at", "count",
 "thread"} of the last post), name (put on the webhook), picture (on the first card: one of PICTURES), preview (Post opens the preview
-first).
+first), intro and outro (the standard intro above the cards and sign-off under them, with {words}: see WORDS) and intro_once and
+outro_once (this time's: "" for the standard, back to that after posting, like the title).
 The picture put on the webhook is kept as patchnotes_picture.png, only to show it; the user's own picture for the first card as
 patchnotes_banner.png.
 
@@ -35,6 +36,7 @@ from datetime import datetime
 
 from . import outlet, secret, webhook
 from .actions import texts
+from .words import fill
 
 PARTS = {"emotes": ("emotes_twitch", "emotes_7tv", "emotes_bttv", "emotes_ffz"), "goals": ("goals",), "schedule": ("schedule",),
          "sounds": ("sounds",), "commands": ("own_commands", "commands"), "rewards": ("own_rewards", "rewards")}
@@ -55,6 +57,12 @@ PURPLE = 0x9B7FE0
 LONGEST = 3900                  # characters in one card (Discord takes 4096)
 NOT_YET = "Paste the link of a Discord webhook first."
 MOST_POSTED = 20                # posts kept to change or remove later
+WORDS = [("date", "the day it's posted, such as “27 Dec”"), ("channel", "your channel's name"),
+         ("schedule.next", "your next stream, such as “Wednesday 20:00 – League of Legends”"), ("schedule.when", "when your next stream is, such as “in 2 days”"),
+         ("schedule.week", "your streams of the coming 7 days"), ("goal.1.left", "how many goal 1 still needs (goal.2 is the 2nd, and so on)"),
+         ("goal.1.now", "how far goal 1 is"), ("goal.1.target", "what goal 1 is at"), ("goal.1.text", "the text of goal 1"),
+         ("quote", "one of your quotes"), ("random", "1 to 100, or {random:1-6}, {random:yes|no}")]      # in the intro and the sign-off
+TEXTS = {"intro": 1500, "outro": 1000}  # characters: the intro shares the first message with the ping (Discord takes 2000)
 MARKS = re.compile(r"([\\*_~`|])")
 CHANNEL = re.compile(r"(<#\d+>)")      # a link to a channel: Discord shows it as #name, and nobody is called
 
@@ -170,7 +178,8 @@ class PatchNotes:
     def saved(self):
         notes = self.plugin.settings.setdefault("patch_notes", {})
         for key, value in (("base", {}), ("since", 0), ("edits", {}), ("own", []), ("notes", {}), ("sections", []), ("title", TITLE), ("once", ""), ("ping", ""), ("role", ""),
-                           ("collect", {}), ("last", {}), ("picture", ""), ("preview", True), ("posted", [])):
+                           ("collect", {}), ("last", {}), ("picture", ""), ("preview", True), ("posted", []),
+                           ("intro", ""), ("outro", ""), ("intro_once", ""), ("outro_once", "")):
             notes.setdefault(key, value)
         for group in PARTS:
             notes["collect"].setdefault(group, True)
@@ -743,6 +752,41 @@ class PatchNotes:
             self.saved["once"] = once
             self.plugin.save()
 
+    # ------------------------------------------------------------ an intro and a sign-off (221)
+    def words_of(self, which):
+        """The intro or the sign-off ("intro" or "outro") of the next post as typed, with its {words}: this time's, else the standard."""
+        notes = self.saved
+        return notes[which + "_once"] if notes[which + "_once"].strip() else notes[which]
+
+    def text(self, which):
+        """The same, with the {words} filled in ("": none)."""
+        return self.fill_words(self.words_of(which))[:TEXTS[which]]
+
+    def set_text(self, which, text, once=False):
+        """The standard one, or this time's (once: "" or the standard one is the standard)."""
+        text = str(text).strip()[:TEXTS[which] * 2]
+        if once:
+            key, text = which + "_once", "" if text == self.saved[which] else text
+        else:
+            key = which
+        if text != self.saved[key]:
+            self.saved[key] = text
+            self.plugin.save()
+
+    def fill_words(self, text):
+        """{date}, {channel}, {schedule.next}, {goal.1.left}, {quote}… in what the user typed."""
+        if not text.strip():
+            return ""
+        day, plugin = time.localtime(), self.plugin
+        text = re.sub(r"\{date\}", f"{day.tm_mday} {time.strftime('%b', day)}", text, flags=re.I)
+        part = lambda name: getattr(plugin, name, None)
+        values = {"channel": webhook.plain(plugin.streamer or ""),
+                  **{f"schedule.{key}": (lambda key=key: webhook.plain(part("schedule").word("schedule." + key)) if part("schedule") else "")
+                     for key in ("next", "when", "week", "back")},
+                  "goal.*": lambda name: webhook.plain(part("goals").word(name)) if part("goals") else "",
+                  "quote": lambda: webhook.plain(part("quotes").word()) if part("quotes") else ""}
+        return "\n".join(fill(line, values) for line in text.splitlines()).strip()
+
     # ------------------------------------------------------------ who a post pings
     def ping(self):
         """(What goes before it in the message, allowed_mentions): only what was chosen can ping."""
@@ -855,11 +899,14 @@ class PatchNotes:
         self.saved["picture"] = choice if choice in PICTURES else ""
         self.plugin.save()
 
-    def messages(self, layout, pictures=None, title=None, call=None, since=None):
+    def messages(self, layout, pictures=None, title=None, call=None, since=None, intro=None, outro=None):
         """[(body, files)] to post: one message for each card, the first with the title (more if it's too long for one). files:
         [(name, bytes)]. A picture for the first card is an embed of its own, with the title, above the words; the new emotes are
-        a picture under the section of the emotes (the embed ends there, and the words after it are in the next one)."""
+        a picture under the section of the emotes (the embed ends there, and the words after it are in the next one). The intro goes
+        in the first message, after the ping; the sign-off at the end of the last card (intro, outro: None for the next post's)."""
         pictures = pictures or {}
+        intro = self.text("intro") if intro is None else intro
+        outro = self.text("outro") if outro is None else outro
         blocks, count = [], 0
         for section, lines in layout:
             said = []
@@ -873,6 +920,8 @@ class PatchNotes:
                 count += len(said)
                 emotes = any(line["key"] == "emotes:new" and not line["off"] for line in lines) and "emotes.png" in pictures
                 blocks.append((f"**{md(self.name_of(section))}**\n" + "\n".join(said), emotes))
+        if outro and blocks:
+            blocks.append((outro, False))
         cards, card, size = [], [], 0
         for block, emotes in blocks:
             pieces = [block] if len(block) <= LONGEST else [block[i:i + LONGEST] for i in range(0, len(block), LONGEST)]
@@ -909,15 +958,15 @@ class PatchNotes:
             if n == len(cards) - 1:
                 embeds[-1]["footer"] = {"text": f"{count} change{'s' * (count != 1)} since {since.tm_mday} {time.strftime('%b', since)}"}
             body = {"embeds": embeds, "allowed_mentions": {"parse": []}}
-            if n == 0 and call:            # (only the first one pings; in a forum, it starts the thread)
-                body.update(content=call, allowed_mentions=allowed)
+            if n == 0 and (call or intro):     # (only the first one pings; in a forum, it starts the thread)
+                body.update(content=" ".join(part for part in (call, intro) if part), allowed_mentions=allowed)
             out.append((body, files))
         return out
 
     def plain(self, layout):
         """The patch notes as plain text (Copy as text in the preview): for somewhere else."""
         unmark = lambda text: re.sub(r"\\(.)", r"\1", text.replace("**", "")).replace("@\u200b", "@")
-        out = [self.title(), ""]
+        out = [self.title(), ""] + ([unmark(self.text("intro")), ""] if self.text("intro") else [])
         for section, lines in layout:
             said = [line for line in lines if not line["off"]]
             if not said:
@@ -928,6 +977,8 @@ class PatchNotes:
                 if line["note"]:
                     out.append("   ↳ " + line["note"])
             out.append("")
+        if self.text("outro"):
+            out.append(unmark(self.text("outro")))
         return "\n".join(out).strip() + "\n"
 
     @staticmethod
@@ -962,11 +1013,13 @@ class PatchNotes:
             told("There's nothing to post yet.", 0)
             return
         wanted, name = self.picture_lines(layout), self.title()
+        intro, outro = self.text("intro"), self.text("outro")
         record = self._record(link, layout, name)
+        record.update(intro=intro, outro=outro)
 
         def work():
             pictures = self.make_pictures(wanted)
-            sent = self._send(link, self.messages(layout, pictures), name)
+            sent = self._send(link, self.messages(layout, pictures, intro=intro, outro=outro), name)
             self._keep_pictures(record["id"], pictures)
             return sent
 
@@ -978,7 +1031,7 @@ class PatchNotes:
             self.problem = "" if error is None else str(error) or "It didn't work."
             if error is None:
                 self.clear(now)
-                self.saved["once"] = ""
+                self.saved.update(once="", intro_once="", outro_once="")
                 self.saved["last"] = {"at": time.time(), "count": count, "thread": thread}
                 self.plugin.save()
                 self.api.log(f"Patch notes: posted {count} line{'s' * (count != 1)} on Discord" + (" as a new thread" if thread else ""))
@@ -1075,9 +1128,10 @@ class PatchNotes:
             return outlet.Target(outbox, record["thread"] or record["bot_channel"], "")
         return webhook.in_thread(self.link, record["thread"]) if record.get("thread") else self.link
 
-    def change(self, pid, title, layout, picture, told):
-        """Change a post in place: its title, its lines (layout as kept: [{"name", "lines": [{"sign", "words", "note"}]}]) and its
-        picture ("keep", "none", or a file). Nobody is pinged again. told(problem or "")."""
+    def change(self, pid, title, layout, picture, told, intro=None, outro=None):
+        """Change a post in place: its title, its lines (layout as kept: [{"name", "lines": [{"sign", "words", "note"}]}]), its
+        picture ("keep", "none", or a file) and its intro and sign-off (None: as they were; with {words}). Nobody is pinged again.
+        told(problem or "")."""
         record = next((one for one in self.saved["posted"] if one["id"] == pid), None)
         if record is None:
             told("That post isn't in the list any more.")
@@ -1103,7 +1157,9 @@ class PatchNotes:
                 return
             pictures["first.png"] = made
         title = " ".join(str(title).split())[:250] or record["title"]
-        messages = self.messages(sections, pictures, title, record.get("call", ""), record.get("since"))
+        intro = record.get("intro", "") if intro is None else self.fill_words(intro)[:TEXTS["intro"]]
+        outro = record.get("outro", "") if outro is None else self.fill_words(outro)[:TEXTS["outro"]]
+        messages = self.messages(sections, pictures, title, record.get("call", ""), record.get("since"), intro, outro)
         if not any(lines for _, lines in sections):
             told("Nothing would be left: use Remove to take the post away.")
             return
@@ -1113,6 +1169,7 @@ class PatchNotes:
             kept = []
             for n, (body, files) in enumerate(messages):
                 if n < len(ids):
+                    body = {"content": "", **body}        # (an intro taken away goes)
                     outlet.edit(where, ids[n], body if files else {**body, "attachments": []}, files)     # (no files: the old ones go)
                     kept.append(ids[n])
                 else:
@@ -1128,7 +1185,7 @@ class PatchNotes:
 
         def over(kept, error):
             if error is None:
-                record.update(title=title, layout=layout, ids=[i for i in kept if i], pictures=sorted(pictures),
+                record.update(title=title, intro=intro, outro=outro, layout=layout, ids=[i for i in kept if i], pictures=sorted(pictures),
                               count=sum(len(part["lines"]) for part in layout))
                 self.plugin.save()
                 self.api.log(f"Patch notes: changed “{title}” on Discord")

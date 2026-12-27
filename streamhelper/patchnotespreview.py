@@ -122,9 +122,17 @@ class Preview:
         tk.Label(head, text="APP", bg=BADGE, fg="white", font=("Segoe UI Semibold", 7), padx=3).pack(side="left", padx=(5, 0))
         tk.Label(head, text=f"Today at {time.strftime('%H:%M')}", bg=DISCORD_BG, fg=MUTED, font=("Segoe UI", 8)).pack(side="left", padx=(6, 0))
         if body.get("content"):
-            call = body["content"]
-            name = call if call.startswith("@") else f"@role {self.notes.saved['role']}"
-            tk.Label(side, text=name, bg=MENTION_BG, fg=MENTION_FG, font=("Segoe UI", 10), padx=2).pack(anchor="w", pady=(2, 0))
+            ping = re.match(r"(@everyone|@here|<@&(\d+)>)\s*", body["content"])
+            intro = body["content"][ping.end():] if ping else body["content"]
+            line = tk.Frame(side, bg=DISCORD_BG)
+            line.pack(fill="x", pady=(2, 0))
+            if ping:
+                name = f"@role {ping[2]}" if ping[2] else ping[1]
+                tk.Label(line, text=name, bg=MENTION_BG, fg=MENTION_FG, font=("Segoe UI", 10), padx=2).pack(side="left", anchor="n")
+            if intro:                       # (the intro, after the ping)
+                words = tk.Frame(line, bg=DISCORD_BG)
+                words.pack(side="left", fill="x", expand=True, padx=(4, 0) if ping else 0)
+                self._words(words, intro, DISCORD_BG)
         for embed in body["embeds"]:
             self._embed(side, embed, files)
         self.canvas.yview_moveto(0)
@@ -147,8 +155,8 @@ class Preview:
         if embed.get("footer"):
             tk.Label(box, text=embed["footer"]["text"], bg=EMBED_BG, fg=MUTED, font=("Segoe UI", 8), anchor="w").pack(fill="x", pady=(8, 0))
 
-    def _words(self, parent, text):
-        box = tk.Text(parent, bg=EMBED_BG, fg=TEXT, font=("Segoe UI", 10), relief="flat", borderwidth=0, highlightthickness=0,
+    def _words(self, parent, text, bg=EMBED_BG):
+        box = tk.Text(parent, bg=bg, fg=TEXT, font=("Segoe UI", 10), relief="flat", borderwidth=0, highlightthickness=0,
                       wrap="word", height=1, width=10, cursor="arrow", padx=0, pady=2, spacing1=1, spacing3=1)
         box.tag_configure("bold", font=("Segoe UI Semibold", 10), foreground=NAME)
         box.tag_configure("italic", font=("Segoe UI", 10, "italic"))

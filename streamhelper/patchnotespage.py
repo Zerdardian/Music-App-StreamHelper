@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .editor import Choice
-from .patchnotes import PICTURES, PING
+from .patchnotes import PICTURES, PING, WORDS
 from .textbox import entry
 
 HALF = 290                      # pixels of text in a column
@@ -57,6 +57,15 @@ class PatchNotesPage:
         self.title.bind("<FocusOut>", lambda e: self._keep_title())
         self.title.bind("<Return>", lambda e: self._keep_title())
         pages._note(right, "{date} is the day it's posted, {channel} your channel's name.", 0, HALF)
+        self.texts, self._typing_in = {}, None      # {(which, once): entry}; the last one typed in, for Words…
+        for which, text in (("intro", "Standard intro (above the cards)"), ("outro", "Standard sign-off (under the last card)")):
+            ttk.Label(right, text=text).pack(anchor="w", pady=(6, 2))
+            self._text_box(right, which, False).pack(fill="x", ipady=3)
+        row = ttk.Frame(right)
+        row.pack(fill="x", pady=(4, 0))
+        self.words_button = ttk.Button(row, text="{ } Words…", takefocus=0, command=self._words_menu)
+        self.words_button.pack(side="left")
+        ttk.Label(row, text="{schedule.next}, {goal.1.left}, {date}, …  Empty: none.", style="Muted.TLabel").pack(side="left", padx=(8, 0))
         row = ttk.Frame(right)
         row.pack(fill="x", pady=(8, 0))
         ttk.Label(row, text="Ping").pack(side="left")
@@ -116,12 +125,17 @@ class PatchNotesPage:
         self.canvas.bind("<ButtonRelease-1>", self._dropped)
         row = ttk.Frame(below)
         row.pack(fill="x", pady=(10, 0))
-        ttk.Label(row, text="This time's title").pack(side="left")
+        ttk.Label(row, text="This time's title", width=18).pack(side="left")
         self.once = entry(c, row, self.notes.title(), 40)
         self.once.pack(side="left", padx=(8, 0), ipady=3)
         self.once.bind("<FocusOut>", lambda e: self._keep_once())
         self.once.bind("<Return>", lambda e: self._keep_once())
-        ttk.Label(row, text="Only for the next post: after it, the standard title again.", style="Muted.TLabel").pack(side="left", padx=(8, 0))
+        ttk.Label(row, text="Only for the next post: after it, the standard ones again.", style="Muted.TLabel").pack(side="left", padx=(8, 0))
+        for which, text in (("intro", "This time's intro"), ("outro", "This time's sign-off")):
+            row = ttk.Frame(below)
+            row.pack(fill="x", pady=(4, 0))
+            ttk.Label(row, text=text, width=18).pack(side="left")
+            self._text_box(row, which, True, 60).pack(side="left", padx=(8, 0), ipady=3)
         row = ttk.Frame(below)
         row.pack(fill="x", pady=(8, 0))
         self.post_button = ttk.Button(row, text="Post patch notes", style="Accent.TButton", takefocus=0, command=self._post)
@@ -484,6 +498,8 @@ class PatchNotesPage:
         """Keep what's typed; False if the ping isn't right yet."""
         self._keep_title()
         self._keep_once()
+        for which, once in self.texts:
+            self._keep_text(which, once)
         return not self._keep_ping()
 
     def _preview(self, then_post=False):
@@ -542,10 +558,48 @@ class PatchNotesPage:
         self.notes.set_once(self.once.get())
 
     def _show_once(self):
-        """The title of the next post: the standard one unless it was changed for this time."""
+        """The title, intro and sign-off of the next post: the standard ones unless changed for this time."""
         if self.once.winfo_exists():
             self.once.delete(0, "end")
             self.once.insert(0, self.notes.title())
+            for (which, once), box in self.texts.items():
+                if once:
+                    box.delete(0, "end")
+                    box.insert(0, self.notes.words_of(which))
+
+    # ------------------------------------------------------------ the intro and the sign-off (221)
+    def _text_box(self, parent, which, once, width=36):
+        box = entry(self.colors, parent, self.notes.words_of(which) if once else self.notes.saved[which], width)
+        self.texts[which, once] = box
+        box.bind("<FocusOut>", lambda e: self._keep_text(which, once), add="+")
+        box.bind("<Return>", lambda e: self._keep_text(which, once), add="+")
+        box.bind("<FocusIn>", lambda e: setattr(self, "_typing_in", box), add="+")
+        self.plugin.api.field_menu(box, WORDS)
+        return box
+
+    def _keep_text(self, which, once):
+        box = self.texts[which, once]
+        if not box.winfo_exists():
+            return
+        before = self.notes.words_of(which)
+        self.notes.set_text(which, box.get(), once)
+        if not once and self.notes.words_of(which) != before or once and not self.notes.saved[which + "_once"]:
+            self._show_once()           # (this time's shows the standard one again)
+
+    def _words_menu(self):
+        """{ } Words…: a word for the box typed in last (else the standard intro)."""
+        box = self._typing_in if self._typing_in is not None and self._typing_in.winfo_exists() else self.texts["intro", False]
+        menu = tk.Menu(self.win, tearoff=0)
+        for name, about in WORDS:
+            menu.add_command(label=f"{{{name}}}   {about}", command=lambda n=name: self._put_word(box, n))
+        menu.tk_popup(self.words_button.winfo_rootx(), self.words_button.winfo_rooty() + self.words_button.winfo_height())
+
+    def _put_word(self, box, name):
+        box.insert("insert", "{%s}" % name)
+        box.focus_set()
+        for (which, once), one in self.texts.items():
+            if one is box:
+                self._keep_text(which, once)
 
     def _show_role(self):
         role = self.ping.value == "role"

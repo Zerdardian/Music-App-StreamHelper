@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .editor import Choice
+from .patchnotes import TEXTS, WORDS
 from .textbox import entry
 
 SIGNS = {"+": "＋", "-": "－", "~": "✎", "own": "•"}
@@ -120,7 +121,7 @@ class ChangeWindow:
     def __init__(self, posted, record):
         self.posted, self.notes, self.plugin, self.record = posted, posted.notes, posted.plugin, record
         c = self.colors = posted.colors
-        win = self.win = self.plugin.api.open_window(f"Change “{record['title']}”", "660x600")
+        win = self.win = self.plugin.api.open_window(f"Change “{record['title']}”", "660x660")
         win.minsize(520, 400)
         top = tk.Frame(win, bg=c["BG"], padx=16, pady=10)
         top.pack(fill="x")
@@ -139,6 +140,14 @@ class ChangeWindow:
         self.picture.pack(side="left")
         self.picture_told = tk.Label(row, bg=c["BG"], fg=c["MUTED"], font=("Segoe UI", 9))
         self.picture_told.pack(side="left", padx=8)
+        self.texts = {}             # the intro and the sign-off (221)
+        for which, text in (("intro", "Intro"), ("outro", "Sign-off")):
+            row = tk.Frame(top, bg=c["BG"])
+            row.pack(fill="x", pady=(8, 0))
+            tk.Label(row, text=text, bg=c["BG"], fg=c["FG"], font=("Segoe UI", 10), width=8, anchor="w").pack(side="left")
+            box = self.texts[which] = entry(c, row, record.get(which, ""), 50)
+            box.pack(side="left", fill="x", expand=True, ipady=3)
+            self.plugin.api.field_menu(box, WORDS)
 
         bottom = tk.Frame(win, bg=c["BG"], padx=16, pady=10)
         bottom.pack(side="bottom", fill="x")
@@ -227,7 +236,8 @@ class ChangeWindow:
         if self.picture.value == "none":
             pictures.pop("first.png", None)
         title = " ".join(self.title.get().split()) or self.record["title"]
-        messages = self.notes.messages(sections, pictures, title, self.record.get("call", ""), self.record.get("since"))
+        intro, outro = (self.notes.fill_words(self.texts[which].get())[:TEXTS[which]] for which in ("intro", "outro"))
+        messages = self.notes.messages(sections, pictures, title, self.record.get("call", ""), self.record.get("since"), intro, outro)
         from .patchnotespreview import Preview
         Preview(self.posted.page, sections, messages, self._save, changing=title)
 
@@ -249,4 +259,5 @@ class ChangeWindow:
             self.posted.say(f"Changed “{self.record['title']}” on Discord.")
             self.posted.fill()
             self.win.destroy()
-        self.notes.change(self.record["id"], self.title.get(), layout, self._which_picture(), told)
+        self.notes.change(self.record["id"], self.title.get(), layout, self._which_picture(), told,
+                          self.texts["intro"].get(), self.texts["outro"].get())

@@ -3,6 +3,11 @@
 What's new in the Stream helper plugin for Music Player, newest first.
 
 **1.19.0** (2026-12-27)
+- Patch notes: an intro and a sign-off. The intro is a few words above the cards, in the same message as the ping; the sign-off
+  goes at the end of the last card, so it's always under everything. Both have a standard (Settings › Patch notes › The message)
+  and a “this time” one next to this time's title, which goes back to the standard after posting. {words} work in both:
+  {date}, {channel}, {schedule.next}, {goal.1.left}, {quote} and more (type { or use “{ } Words…”). Empty: none, as before.
+  They're in the preview, in Copy as text, and in Change… of a posted one (still without pinging again).
 - Patch notes: change or remove them after posting. “Posted…” next to “Last posted” shows the last 20 you posted. Change… opens
   the post with its title, picture and every line (words and note, ✕ to take one out), with Preview… and “Save on Discord”: the
   same messages are changed in place (Discord shows “(edited)”), cards are added or taken away when needed, and nobody is pinged
